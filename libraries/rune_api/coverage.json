@@ -1,0 +1,1015 @@
+{
+  "adapters": 732,
+  "components": [
+    "KitAccordion",
+    "KitBadge",
+    "KitBarChart",
+    "KitButton",
+    "KitCallout",
+    "KitCard",
+    "KitCheckbox",
+    "KitCodeEditor",
+    "KitCollapsible",
+    "KitColorPicker",
+    "KitCopyButton",
+    "KitDateField",
+    "KitDatePicker",
+    "KitDateTimeField",
+    "KitDescriptionList",
+    "KitDialog",
+    "KitDivider",
+    "KitDockDropPreview",
+    "KitDrawer",
+    "KitField",
+    "KitFindBar",
+    "KitHeadlessAlertDialog",
+    "KitHeadlessButton",
+    "KitHeadlessCheckbox",
+    "KitHeadlessCombobox",
+    "KitHeadlessDateField",
+    "KitHeadlessDatePicker",
+    "KitHeadlessDateTimeField",
+    "KitHeadlessDialog",
+    "KitHeadlessDisclosure",
+    "KitHeadlessErasedCombobox",
+    "KitHeadlessErasedNodeGraph",
+    "KitHeadlessErasedShortcutRecorder",
+    "KitHeadlessFieldGroup",
+    "KitHeadlessHeadlessDiff",
+    "KitHeadlessHoverCard",
+    "KitHeadlessListbox",
+    "KitHeadlessMarkdownSlots",
+    "KitHeadlessMenu",
+    "KitHeadlessNodeGraph",
+    "KitHeadlessNumberField",
+    "KitHeadlessPopover",
+    "KitHeadlessRadioGroup",
+    "KitHeadlessRadioItem",
+    "KitHeadlessRangeSlider",
+    "KitHeadlessSegmented",
+    "KitHeadlessSelect",
+    "KitHeadlessShortcutRecorder",
+    "KitHeadlessSlider",
+    "KitHeadlessSwitch",
+    "KitHeadlessTabStrip",
+    "KitHeadlessTable",
+    "KitHeadlessTabs",
+    "KitHeadlessTextField",
+    "KitHeadlessTimeField",
+    "KitHeadlessToast",
+    "KitHeadlessToastRegion",
+    "KitHeadlessToggle",
+    "KitHeadlessTooltip",
+    "KitHeadlessTree",
+    "KitHoverCard",
+    "KitIconButton",
+    "KitKeybind",
+    "KitLineChart",
+    "KitLink",
+    "KitListRow",
+    "KitListView",
+    "KitLoader",
+    "KitMarkdown",
+    "KitMasterDetail",
+    "KitMenu",
+    "KitMenubar",
+    "KitNumberField",
+    "KitNumberPad",
+    "KitPage",
+    "KitPopover",
+    "KitProgress",
+    "KitProgressCircle",
+    "KitRadioGroup",
+    "KitRadioItem",
+    "KitRangeSlider",
+    "KitRollingText",
+    "KitScrollOverflow",
+    "KitSegmentedControl",
+    "KitSelect",
+    "KitSidebarHeader",
+    "KitSidebarRow",
+    "KitSidebarSectionView",
+    "KitSidebarView",
+    "KitSkeleton",
+    "KitSlider",
+    "KitSpinner",
+    "KitSplitPane",
+    "KitSplitView",
+    "KitSwitch",
+    "KitTextArea",
+    "KitTextField",
+    "KitTextInput",
+    "KitTimeField",
+    "KitToast",
+    "KitToastRegion",
+    "KitToolbar",
+    "KitTooltip",
+    "KitTreeItem",
+    "KitWindowTitlebar"
+  ],
+  "coverage": {
+    "linux": {
+      "crates": {
+        "rune": {
+          "callback_candidates": 1019,
+          "callback_candidates_without_adapter": 806,
+          "callback_gaps": {
+            "callback_has_extra_bounds": 30,
+            "callback_is_fn_mut_or_fn_once": 103,
+            "callback_is_fn_pointer": 119,
+            "callback_not_stored": 10,
+            "callback_reads_state": 1,
+            "callback_state_not_mut_s": 189,
+            "callback_state_predicate": 4,
+            "callback_state_value_provider": 19,
+            "callback_value_provider": 35,
+            "method_generics_not_only_s": 66,
+            "no_callback_parameter": 14,
+            "non_consuming_receiver_returns_value": 51,
+            "state_has_bounds": 2,
+            "trait_method": 1,
+            "unsafe_or_async_function": 8,
+            "unsupported_callback_argument": 31,
+            "unsupported_callback_return": 2,
+            "unsupported_parameter": 30,
+            "unsupported_return": 4,
+            "unsupported_type_generics": 87
+          },
+          "callback_roles": {
+            "event": 458,
+            "lens": 1,
+            "non_event": 134,
+            "provider": 213
+          },
+          "components": 0,
+          "constructors": 1514,
+          "constructors_with_adapter": 54,
+          "exported": 3319,
+          "fields": 4437,
+          "functions_with_adapter": 0,
+          "items": 3319,
+          "kinds": {
+            "constant": {
+              "exported": 347,
+              "items": 347,
+              "missing": 0
+            },
+            "enum": {
+              "exported": 623,
+              "items": 623,
+              "missing": 0
+            },
+            "function": {
+              "exported": 730,
+              "items": 730,
+              "missing": 0
+            },
+            "static": {
+              "exported": 1,
+              "items": 1,
+              "missing": 0
+            },
+            "struct": {
+              "exported": 1501,
+              "items": 1501,
+              "missing": 0
+            },
+            "trait": {
+              "exported": 47,
+              "items": 47,
+              "missing": 0
+            },
+            "type_alias": {
+              "exported": 68,
+              "items": 68,
+              "missing": 0
+            },
+            "union": {
+              "exported": 2,
+              "items": 2,
+              "missing": 0
+            }
+          },
+          "methods": 10373,
+          "methods_with_adapter": 160,
+          "missing": 0,
+          "trait_items": 122,
+          "unresolved": 2,
+          "variants": 3377
+        },
+        "rune_kit": {
+          "callback_candidates": 957,
+          "callback_candidates_without_adapter": 439,
+          "callback_gaps": {
+            "callback_has_extra_bounds": 8,
+            "callback_is_fn_mut_or_fn_once": 37,
+            "callback_is_fn_pointer": 1,
+            "callback_not_stored": 1,
+            "callback_state_not_mut_s": 54,
+            "callback_state_predicate": 10,
+            "callback_state_value_provider": 31,
+            "callback_value_provider": 143,
+            "method_generics_not_only_s": 7,
+            "no_callback_parameter": 7,
+            "non_consuming_receiver_returns_value": 16,
+            "trait_method": 1,
+            "unsupported_callback_argument": 2,
+            "unsupported_callback_return": 8,
+            "unsupported_parameter": 28,
+            "unsupported_return": 2,
+            "unsupported_type_generics": 83
+          },
+          "callback_roles": {
+            "event": 88,
+            "lens": 32,
+            "non_event": 65,
+            "provider": 254
+          },
+          "components": 105,
+          "constructors": 620,
+          "constructors_with_adapter": 25,
+          "exported": 1567,
+          "fields": 1353,
+          "functions_with_adapter": 8,
+          "items": 1567,
+          "kinds": {
+            "constant": {
+              "exported": 128,
+              "items": 128,
+              "missing": 0
+            },
+            "enum": {
+              "exported": 295,
+              "items": 295,
+              "missing": 0
+            },
+            "function": {
+              "exported": 480,
+              "items": 480,
+              "missing": 0
+            },
+            "static": {
+              "exported": 44,
+              "items": 44,
+              "missing": 0
+            },
+            "struct": {
+              "exported": 539,
+              "items": 539,
+              "missing": 0
+            },
+            "trait": {
+              "exported": 8,
+              "items": 8,
+              "missing": 0
+            },
+            "type_alias": {
+              "exported": 73,
+              "items": 73,
+              "missing": 0
+            }
+          },
+          "methods": 6700,
+          "methods_with_adapter": 485,
+          "missing": 0,
+          "trait_items": 24,
+          "unresolved": 0,
+          "variants": 1244
+        }
+      },
+      "total": {
+        "callback_candidates": 1976,
+        "callback_candidates_without_adapter": 1245,
+        "callback_gaps": {
+          "callback_has_extra_bounds": 38,
+          "callback_is_fn_mut_or_fn_once": 140,
+          "callback_is_fn_pointer": 120,
+          "callback_not_stored": 11,
+          "callback_reads_state": 1,
+          "callback_state_not_mut_s": 243,
+          "callback_state_predicate": 14,
+          "callback_state_value_provider": 50,
+          "callback_value_provider": 178,
+          "method_generics_not_only_s": 73,
+          "no_callback_parameter": 21,
+          "non_consuming_receiver_returns_value": 67,
+          "state_has_bounds": 2,
+          "trait_method": 2,
+          "unsafe_or_async_function": 8,
+          "unsupported_callback_argument": 33,
+          "unsupported_callback_return": 10,
+          "unsupported_parameter": 58,
+          "unsupported_return": 6,
+          "unsupported_type_generics": 170
+        },
+        "callback_roles": {
+          "event": 546,
+          "lens": 33,
+          "non_event": 199,
+          "provider": 467
+        },
+        "components": 105,
+        "constructors": 2117,
+        "constructors_with_adapter": 79,
+        "exported": 4872,
+        "fields": 5773,
+        "functions_with_adapter": 8,
+        "items": 4872,
+        "kinds": {
+          "constant": {
+            "exported": 475,
+            "items": 475,
+            "missing": 0
+          },
+          "enum": {
+            "exported": 911,
+            "items": 911,
+            "missing": 0
+          },
+          "function": {
+            "exported": 1210,
+            "items": 1210,
+            "missing": 0
+          },
+          "static": {
+            "exported": 45,
+            "items": 45,
+            "missing": 0
+          },
+          "struct": {
+            "exported": 2034,
+            "items": 2034,
+            "missing": 0
+          },
+          "trait": {
+            "exported": 54,
+            "items": 54,
+            "missing": 0
+          },
+          "type_alias": {
+            "exported": 141,
+            "items": 141,
+            "missing": 0
+          },
+          "union": {
+            "exported": 2,
+            "items": 2,
+            "missing": 0
+          }
+        },
+        "methods": 17039,
+        "methods_with_adapter": 645,
+        "missing": 0,
+        "trait_items": 145,
+        "unresolved": 2,
+        "variants": 4579
+      }
+    },
+    "macos": {
+      "crates": {
+        "rune": {
+          "callback_candidates": 1011,
+          "callback_candidates_without_adapter": 798,
+          "callback_gaps": {
+            "callback_has_extra_bounds": 30,
+            "callback_is_fn_mut_or_fn_once": 97,
+            "callback_is_fn_pointer": 119,
+            "callback_not_stored": 9,
+            "callback_reads_state": 1,
+            "callback_state_not_mut_s": 189,
+            "callback_state_predicate": 4,
+            "callback_state_value_provider": 19,
+            "callback_value_provider": 35,
+            "function_not_in_linux_exports": 6,
+            "method_generics_not_only_s": 65,
+            "no_callback_parameter": 8,
+            "non_consuming_receiver_returns_value": 51,
+            "trait_method": 1,
+            "type_not_in_linux_exports": 10,
+            "unsafe_or_async_function": 1,
+            "unsupported_callback_argument": 31,
+            "unsupported_callback_return": 2,
+            "unsupported_parameter": 30,
+            "unsupported_return": 4,
+            "unsupported_type_generics": 86
+          },
+          "callback_roles": {
+            "event": 453,
+            "lens": 1,
+            "non_event": 131,
+            "provider": 213
+          },
+          "components": 0,
+          "constructors": 1372,
+          "constructors_with_adapter": 54,
+          "exported": 2873,
+          "fields": 3267,
+          "functions_with_adapter": 0,
+          "items": 2943,
+          "kinds": {
+            "constant": {
+              "exported": 277,
+              "items": 277,
+              "missing": 0
+            },
+            "enum": {
+              "exported": 610,
+              "items": 613,
+              "missing": 3
+            },
+            "function": {
+              "exported": 690,
+              "items": 739,
+              "missing": 49
+            },
+            "static": {
+              "exported": 1,
+              "items": 1,
+              "missing": 0
+            },
+            "struct": {
+              "exported": 1191,
+              "items": 1207,
+              "missing": 16
+            },
+            "trait": {
+              "exported": 47,
+              "items": 47,
+              "missing": 0
+            },
+            "type_alias": {
+              "exported": 57,
+              "items": 59,
+              "missing": 2
+            }
+          },
+          "methods": 9851,
+          "methods_with_adapter": 160,
+          "missing": 70,
+          "trait_items": 122,
+          "unresolved": 2,
+          "variants": 3329
+        },
+        "rune_kit": {
+          "callback_candidates": 957,
+          "callback_candidates_without_adapter": 439,
+          "callback_gaps": {
+            "callback_has_extra_bounds": 8,
+            "callback_is_fn_mut_or_fn_once": 37,
+            "callback_is_fn_pointer": 1,
+            "callback_not_stored": 1,
+            "callback_state_not_mut_s": 54,
+            "callback_state_predicate": 10,
+            "callback_state_value_provider": 31,
+            "callback_value_provider": 143,
+            "method_generics_not_only_s": 7,
+            "no_callback_parameter": 7,
+            "non_consuming_receiver_returns_value": 16,
+            "trait_method": 1,
+            "unsupported_callback_argument": 2,
+            "unsupported_callback_return": 8,
+            "unsupported_parameter": 28,
+            "unsupported_return": 2,
+            "unsupported_type_generics": 83
+          },
+          "callback_roles": {
+            "event": 88,
+            "lens": 32,
+            "non_event": 65,
+            "provider": 254
+          },
+          "components": 105,
+          "constructors": 620,
+          "constructors_with_adapter": 25,
+          "exported": 1567,
+          "fields": 1353,
+          "functions_with_adapter": 8,
+          "items": 1567,
+          "kinds": {
+            "constant": {
+              "exported": 128,
+              "items": 128,
+              "missing": 0
+            },
+            "enum": {
+              "exported": 295,
+              "items": 295,
+              "missing": 0
+            },
+            "function": {
+              "exported": 480,
+              "items": 480,
+              "missing": 0
+            },
+            "static": {
+              "exported": 44,
+              "items": 44,
+              "missing": 0
+            },
+            "struct": {
+              "exported": 539,
+              "items": 539,
+              "missing": 0
+            },
+            "trait": {
+              "exported": 8,
+              "items": 8,
+              "missing": 0
+            },
+            "type_alias": {
+              "exported": 73,
+              "items": 73,
+              "missing": 0
+            }
+          },
+          "methods": 6700,
+          "methods_with_adapter": 485,
+          "missing": 0,
+          "trait_items": 24,
+          "unresolved": 0,
+          "variants": 1244
+        }
+      },
+      "total": {
+        "callback_candidates": 1968,
+        "callback_candidates_without_adapter": 1237,
+        "callback_gaps": {
+          "callback_has_extra_bounds": 38,
+          "callback_is_fn_mut_or_fn_once": 134,
+          "callback_is_fn_pointer": 120,
+          "callback_not_stored": 10,
+          "callback_reads_state": 1,
+          "callback_state_not_mut_s": 243,
+          "callback_state_predicate": 14,
+          "callback_state_value_provider": 50,
+          "callback_value_provider": 178,
+          "function_not_in_linux_exports": 6,
+          "method_generics_not_only_s": 72,
+          "no_callback_parameter": 15,
+          "non_consuming_receiver_returns_value": 67,
+          "trait_method": 2,
+          "type_not_in_linux_exports": 10,
+          "unsafe_or_async_function": 1,
+          "unsupported_callback_argument": 33,
+          "unsupported_callback_return": 10,
+          "unsupported_parameter": 58,
+          "unsupported_return": 6,
+          "unsupported_type_generics": 169
+        },
+        "callback_roles": {
+          "event": 541,
+          "lens": 33,
+          "non_event": 196,
+          "provider": 467
+        },
+        "components": 105,
+        "constructors": 1975,
+        "constructors_with_adapter": 79,
+        "exported": 4426,
+        "fields": 4603,
+        "functions_with_adapter": 8,
+        "items": 4496,
+        "kinds": {
+          "constant": {
+            "exported": 405,
+            "items": 405,
+            "missing": 0
+          },
+          "enum": {
+            "exported": 898,
+            "items": 901,
+            "missing": 3
+          },
+          "function": {
+            "exported": 1170,
+            "items": 1219,
+            "missing": 49
+          },
+          "static": {
+            "exported": 45,
+            "items": 45,
+            "missing": 0
+          },
+          "struct": {
+            "exported": 1724,
+            "items": 1740,
+            "missing": 16
+          },
+          "trait": {
+            "exported": 54,
+            "items": 54,
+            "missing": 0
+          },
+          "type_alias": {
+            "exported": 130,
+            "items": 132,
+            "missing": 2
+          }
+        },
+        "methods": 16517,
+        "methods_with_adapter": 645,
+        "missing": 70,
+        "trait_items": 145,
+        "unresolved": 2,
+        "variants": 4531
+      }
+    },
+    "windows": {
+      "crates": {
+        "rune": {
+          "callback_candidates": 1024,
+          "callback_candidates_without_adapter": 811,
+          "callback_gaps": {
+            "callback_has_extra_bounds": 30,
+            "callback_is_fn_mut_or_fn_once": 97,
+            "callback_is_fn_pointer": 119,
+            "callback_not_stored": 9,
+            "callback_reads_state": 1,
+            "callback_state_not_mut_s": 189,
+            "callback_state_predicate": 4,
+            "callback_state_value_provider": 19,
+            "callback_value_provider": 35,
+            "function_not_in_linux_exports": 3,
+            "method_generics_not_only_s": 65,
+            "no_callback_parameter": 8,
+            "non_consuming_receiver_returns_value": 51,
+            "trait_method": 1,
+            "type_not_in_linux_exports": 26,
+            "unsafe_or_async_function": 1,
+            "unsupported_callback_argument": 31,
+            "unsupported_callback_return": 2,
+            "unsupported_parameter": 30,
+            "unsupported_return": 4,
+            "unsupported_type_generics": 86
+          },
+          "callback_roles": {
+            "event": 459,
+            "lens": 1,
+            "non_event": 138,
+            "provider": 213
+          },
+          "components": 0,
+          "constructors": 1378,
+          "constructors_with_adapter": 54,
+          "exported": 2873,
+          "fields": 3430,
+          "functions_with_adapter": 0,
+          "items": 3034,
+          "kinds": {
+            "constant": {
+              "exported": 277,
+              "items": 287,
+              "missing": 10
+            },
+            "enum": {
+              "exported": 610,
+              "items": 633,
+              "missing": 23
+            },
+            "function": {
+              "exported": 690,
+              "items": 731,
+              "missing": 41
+            },
+            "static": {
+              "exported": 1,
+              "items": 2,
+              "missing": 1
+            },
+            "struct": {
+              "exported": 1191,
+              "items": 1271,
+              "missing": 80
+            },
+            "trait": {
+              "exported": 47,
+              "items": 47,
+              "missing": 0
+            },
+            "type_alias": {
+              "exported": 57,
+              "items": 63,
+              "missing": 6
+            }
+          },
+          "methods": 9996,
+          "methods_with_adapter": 160,
+          "missing": 161,
+          "trait_items": 122,
+          "unresolved": 2,
+          "variants": 3421
+        },
+        "rune_kit": {
+          "callback_candidates": 957,
+          "callback_candidates_without_adapter": 439,
+          "callback_gaps": {
+            "callback_has_extra_bounds": 8,
+            "callback_is_fn_mut_or_fn_once": 37,
+            "callback_is_fn_pointer": 1,
+            "callback_not_stored": 1,
+            "callback_state_not_mut_s": 54,
+            "callback_state_predicate": 10,
+            "callback_state_value_provider": 31,
+            "callback_value_provider": 143,
+            "method_generics_not_only_s": 7,
+            "no_callback_parameter": 7,
+            "non_consuming_receiver_returns_value": 16,
+            "trait_method": 1,
+            "unsupported_callback_argument": 2,
+            "unsupported_callback_return": 8,
+            "unsupported_parameter": 28,
+            "unsupported_return": 2,
+            "unsupported_type_generics": 83
+          },
+          "callback_roles": {
+            "event": 88,
+            "lens": 32,
+            "non_event": 65,
+            "provider": 254
+          },
+          "components": 105,
+          "constructors": 620,
+          "constructors_with_adapter": 25,
+          "exported": 1567,
+          "fields": 1353,
+          "functions_with_adapter": 8,
+          "items": 1567,
+          "kinds": {
+            "constant": {
+              "exported": 128,
+              "items": 128,
+              "missing": 0
+            },
+            "enum": {
+              "exported": 295,
+              "items": 295,
+              "missing": 0
+            },
+            "function": {
+              "exported": 480,
+              "items": 480,
+              "missing": 0
+            },
+            "static": {
+              "exported": 44,
+              "items": 44,
+              "missing": 0
+            },
+            "struct": {
+              "exported": 539,
+              "items": 539,
+              "missing": 0
+            },
+            "trait": {
+              "exported": 8,
+              "items": 8,
+              "missing": 0
+            },
+            "type_alias": {
+              "exported": 73,
+              "items": 73,
+              "missing": 0
+            }
+          },
+          "methods": 6700,
+          "methods_with_adapter": 485,
+          "missing": 0,
+          "trait_items": 24,
+          "unresolved": 0,
+          "variants": 1244
+        }
+      },
+      "total": {
+        "callback_candidates": 1981,
+        "callback_candidates_without_adapter": 1250,
+        "callback_gaps": {
+          "callback_has_extra_bounds": 38,
+          "callback_is_fn_mut_or_fn_once": 134,
+          "callback_is_fn_pointer": 120,
+          "callback_not_stored": 10,
+          "callback_reads_state": 1,
+          "callback_state_not_mut_s": 243,
+          "callback_state_predicate": 14,
+          "callback_state_value_provider": 50,
+          "callback_value_provider": 178,
+          "function_not_in_linux_exports": 3,
+          "method_generics_not_only_s": 72,
+          "no_callback_parameter": 15,
+          "non_consuming_receiver_returns_value": 67,
+          "trait_method": 2,
+          "type_not_in_linux_exports": 26,
+          "unsafe_or_async_function": 1,
+          "unsupported_callback_argument": 33,
+          "unsupported_callback_return": 10,
+          "unsupported_parameter": 58,
+          "unsupported_return": 6,
+          "unsupported_type_generics": 169
+        },
+        "callback_roles": {
+          "event": 547,
+          "lens": 33,
+          "non_event": 203,
+          "provider": 467
+        },
+        "components": 105,
+        "constructors": 1981,
+        "constructors_with_adapter": 79,
+        "exported": 4426,
+        "fields": 4766,
+        "functions_with_adapter": 8,
+        "items": 4587,
+        "kinds": {
+          "constant": {
+            "exported": 405,
+            "items": 415,
+            "missing": 10
+          },
+          "enum": {
+            "exported": 898,
+            "items": 921,
+            "missing": 23
+          },
+          "function": {
+            "exported": 1170,
+            "items": 1211,
+            "missing": 41
+          },
+          "static": {
+            "exported": 45,
+            "items": 46,
+            "missing": 1
+          },
+          "struct": {
+            "exported": 1724,
+            "items": 1804,
+            "missing": 80
+          },
+          "trait": {
+            "exported": 54,
+            "items": 54,
+            "missing": 0
+          },
+          "type_alias": {
+            "exported": 130,
+            "items": 136,
+            "missing": 6
+          }
+        },
+        "methods": 16662,
+        "methods_with_adapter": 645,
+        "missing": 161,
+        "trait_items": 145,
+        "unresolved": 2,
+        "variants": 4623
+      }
+    }
+  },
+  "exports": 4879,
+  "manifest": {
+    "dependencies": {
+      "rune": {
+        "default-features": false,
+        "features": [
+          "embedded-fonts",
+          "desktop-shell",
+          "json",
+          "a11y-tree",
+          "x11",
+          "cpu-boot",
+          "metal-backend",
+          "accessibility",
+          "dbus",
+          "native-file-dialog",
+          "spellcheck",
+          "hunspell",
+          "png",
+          "jpeg",
+          "gif",
+          "webp",
+          "bmp",
+          "ico",
+          "svg",
+          "svg-raster",
+          "animated",
+          "media",
+          "audio-decode",
+          "pdf-preview",
+          "macos-media",
+          "windows-media",
+          "macos-standard-menus"
+        ],
+        "git": "https://github.com/anomalyco/rune",
+        "rev": "95dbbc8f9f54307b72a31b9f7863000fd8e8c65a"
+      },
+      "rune-image": {
+        "default-features": false,
+        "features": [
+          "lottie"
+        ],
+        "git": "https://github.com/anomalyco/rune",
+        "rev": "95dbbc8f9f54307b72a31b9f7863000fd8e8c65a"
+      },
+      "rune-kit": {
+        "default-features": false,
+        "features": [
+          "menu",
+          "table",
+          "shell-layout",
+          "sortable",
+          "extra-widgets",
+          "number-pad",
+          "wheel-picker",
+          "studio",
+          "syntax",
+          "markdown",
+          "mermaid",
+          "math"
+        ],
+        "git": "https://github.com/anomalyco/rune",
+        "rev": "95dbbc8f9f54307b72a31b9f7863000fd8e8c65a"
+      }
+    },
+    "features": {
+      "default": [
+        "headless"
+      ],
+      "headless": [
+        "rune/devtools"
+      ]
+    }
+  },
+  "sha256": "d48a52562dffcc3c3ed9262553fa8aabe1167b652e18e93c2ee34573b860f520",
+  "skipped_builder_routes": {
+    "handwritten": {
+      "rune_kit_core::ansi_log::view::AnsiLogView": "rune_api.media.AnsiText",
+      "rune_kit_core::ansi_log::virtual_view::LogView": "rune_api.panels.LogView",
+      "rune_kit_core::code_editor::gutter::LineNumberGutter": "rune_api.panels.LineNumberGutter",
+      "rune_kit_core::code_editor::source::CodeView": "rune_api.media.CodeBlock",
+      "rune_kit_core::containers::editable_grid::view::EditableGrid": "rune_api.inputs.EditableGrid",
+      "rune_kit_core::containers::table::view::Table": "rune_api.inputs.Table",
+      "rune_kit_core::controls::shortcut_recorder::ShortcutRecorder": "rune_api.inputs.ShortcutRecorder",
+      "rune_kit_core::diff::view::DiffView": "rune_api.media.Diff",
+      "rune_kit_core::image_zoom::Preview": "rune_api.media.Preview",
+      "rune_kit_core::image_zoom::frame::PreviewFrame": "rune_api.media.PreviewFrame",
+      "rune_kit_core::image_zoom::pane::ImagePane": "rune_api.media.ImagePane",
+      "rune_kit_core::image_zoom::stage::Stage": "rune_api.media.ImageStage",
+      "rune_kit_core::media_viewer::view::MediaViewer": "rune_api.media.MediaViewer",
+      "rune_kit_core::node_graph::view::NodeGraph": "rune_api.panels.NodeGraph",
+      "rune_kit_core::notes::Note": "rune_api.widgets.Note",
+      "rune_kit_core::overlays::combobox::Combobox": "rune_api.inputs.Combobox",
+      "rune_kit_core::overlays::popup_list::PopupList": "rune_api.overlays.PopupList",
+      "rune_kit_core::overlays::sheet::Sheet": "rune_api.overlays.Sheet",
+      "rune_kit_core::shell::dock::Dock": "rune_api.panels.Dock",
+      "rune_kit_core::shell::navigation_stack::NavigationStack": "rune_api.panels.NavigationStack",
+      "rune_kit_core::shell::tab_strip::TabStrip": "rune_api.widgets.TabStrip",
+      "rune_kit_core::sortable::list::SortableList": "rune_api.panels.SortableList",
+      "rune_kit_core::swipe_row::SwipeRow": "rune_api.panels.SwipeRow",
+      "rune_kit_core::timeline::view::Timeline": "rune_api.panels.Timeline",
+      "rune_kit_core::tree::view::Tree": "rune_api.inputs.Tree",
+      "rune_kit_core::wheel_picker::date::DateWheel": "rune_api.widgets.DateWheel",
+      "rune_kit_core::wheel_picker::picker::WheelPicker": "rune_api.widgets.WheelPicker",
+      "rune_kit_core::wheel_picker::time::TimeWheel": "rune_api.widgets.TimeWheel",
+      "rune_kit_core::zoom_pan::canvas::Canvas": "rune_api.panels.ZoomCanvas"
+    },
+    "headless": [],
+    "unmapped": [
+      "rune_kit_core::tree::file_tree::FileTree"
+    ]
+  },
+  "skipped_builders": {
+    "rune_kit_core::ansi_log::view::AnsiLogView": "borrows its input (a lifetime parameter), which a Jac value cannot keep",
+    "rune_kit_core::ansi_log::virtual_view::LogView": "generic over S, which no adapter fixes",
+    "rune_kit_core::code_editor::gutter::LineNumberGutter": "borrows its input (a lifetime parameter), which a Jac value cannot keep",
+    "rune_kit_core::code_editor::source::CodeView": "borrows its input (a lifetime parameter), which a Jac value cannot keep",
+    "rune_kit_core::containers::editable_grid::view::EditableGrid": "generic over S, which no adapter fixes",
+    "rune_kit_core::containers::table::view::Table": "generic over S, which no adapter fixes",
+    "rune_kit_core::controls::shortcut_recorder::ShortcutRecorder": "generic over S, which no adapter fixes",
+    "rune_kit_core::diff::view::DiffView": "generic over S, which no adapter fixes",
+    "rune_kit_core::image_zoom::Preview": "generic over S, which no adapter fixes",
+    "rune_kit_core::image_zoom::frame::PreviewFrame": "generic over S, which no adapter fixes",
+    "rune_kit_core::image_zoom::pane::ImagePane": "generic over S, which no adapter fixes",
+    "rune_kit_core::image_zoom::stage::Stage": "generic over S, which no adapter fixes",
+    "rune_kit_core::media_viewer::view::MediaViewer": "generic over S, which no adapter fixes",
+    "rune_kit_core::node_graph::view::NodeGraph": "generic over S, which no adapter fixes",
+    "rune_kit_core::notes::Note": "borrows its input (a lifetime parameter), which a Jac value cannot keep",
+    "rune_kit_core::overlays::combobox::Combobox": "generic over S, which no adapter fixes",
+    "rune_kit_core::overlays::popup_list::PopupList": "generic over S, which no adapter fixes",
+    "rune_kit_core::overlays::sheet::Sheet": "borrows its input (a lifetime parameter), which a Jac value cannot keep",
+    "rune_kit_core::shell::dock::Dock": "borrows its input (a lifetime parameter), which a Jac value cannot keep",
+    "rune_kit_core::shell::navigation_stack::NavigationStack": "borrows its input (a lifetime parameter), which a Jac value cannot keep",
+    "rune_kit_core::shell::tab_strip::TabStrip": "borrows its input (a lifetime parameter), which a Jac value cannot keep",
+    "rune_kit_core::sortable::list::SortableList": "generic over S, which no adapter fixes",
+    "rune_kit_core::swipe_row::SwipeRow": "borrows its input (a lifetime parameter), which a Jac value cannot keep",
+    "rune_kit_core::timeline::view::Timeline": "generic over S, which no adapter fixes",
+    "rune_kit_core::tree::file_tree::FileTree": "not a view: build returns TreeModel",
+    "rune_kit_core::tree::view::Tree": "generic over S, T, which no adapter fixes",
+    "rune_kit_core::wheel_picker::date::DateWheel": "borrows its input (a lifetime parameter), which a Jac value cannot keep",
+    "rune_kit_core::wheel_picker::picker::WheelPicker": "borrows its input (a lifetime parameter), which a Jac value cannot keep",
+    "rune_kit_core::wheel_picker::time::TimeWheel": "borrows its input (a lifetime parameter), which a Jac value cannot keep",
+    "rune_kit_core::zoom_pan::canvas::Canvas": "generic over S, which no adapter fixes"
+  },
+  "unmatched": {
+    "adapters": [],
+    "components": []
+  }
+}
