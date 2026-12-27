@@ -16,30 +16,28 @@ import urllib.request
 
 # What is asked, each named for what people use it for, with the line the page
 # says under the name in place of the address asked: the site; the platform's
-# own address, which signs people in and takes launches (asked for what
-# signing in takes, which the runtime of every app answers); the public page of
-# the usage statistics; and one app launched on the platform, which a request
-# wakes if it sleeps. That one app stands for the apps: the platform's gateway,
-# its certificates and its waking an app are what it shows. No other app is
-# asked or named here: how an app does is its owner's to know.
+# own address, which signs people in and publishes projects (asked for what
+# signing in takes); the page that lists the published apps, on the apps' own
+# domain; and the public page of the usage statistics. No app is asked or
+# named here: how an app does is its owner's to know.
 ASKED = [
-    {"name": "The site", "at": "neojac.dev", "url": "https://neojac.dev/", "expects": 200},
+    {"name": "The site", "at": "exojac.dev", "url": "https://exojac.dev/", "expects": 200},
     {
-        "name": "Signing in and launching",
-        "at": "launch.neojac.dev",
-        "url": "https://launch.neojac.dev/__jac/auth/",
+        "name": "Signing in and publishing",
+        "at": "launch.exojac.dev",
+        "url": "https://launch.exojac.dev/__jac/auth/",
+        "expects": 200,
+    },
+    {
+        "name": "Published apps",
+        "at": "exojac.app",
+        "url": "https://exojac.app/discover",
         "expects": 200,
     },
     {
         "name": "Usage statistics",
-        "at": "telemetry.neojac.dev",
-        "url": "https://telemetry.neojac.dev/totals",
-        "expects": 200,
-    },
-    {
-        "name": "Launched apps",
-        "at": "one app launched on the platform, jaclang-org.neojac.app, asked in their place",
-        "url": "https://jaclang-org.neojac.app/",
+        "at": "telemetry.exojac.dev",
+        "url": "https://telemetry.exojac.dev/totals",
         "expects": 200,
     },
 ]
