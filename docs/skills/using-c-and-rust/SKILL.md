@@ -1,6 +1,6 @@
 ---
 name: using-c-and-rust
-description: Use when Jac code must call C or Rust - binding a system C library (libc, libm, zlib, sqlite3) with import from <lib> { ... } declarations, compiling C source into the program as a C module (cmodule.toml), a Rust crate as a module, a project's own shared library, pointers and buffers, and building C or Rust alone with neojac cc and neojac cargo.
+description: Use when Jac code must call C or Rust - binding a system C library (libc, libm, zlib, sqlite3) with import from <lib> { ... } declarations, compiling C source into the program as a C module (cmodule.toml), a Rust crate as a module, a project's own shared library, pointers and buffers, and building C or Rust alone with exojac cc and exojac cargo.
 ---
 # Calling C and Rust
 
@@ -8,7 +8,7 @@ description: Use when Jac code must call C or Rust - binding a system C library 
 
 Use it when native Jac code calls code compiled from C, C++ or Rust. Pick the form first:
 
-| You have | Use | neojac builds it? |
+| You have | Use | exojac builds it? |
 |---|---|---|
 | A library already on the system (`c`, `m`, `z`, `sqlite3`) | Declarations in `import from <lib> { ... }` | No: you state its interface |
 | C or C++ source and headers | A C module: a directory with `cmodule.toml` | Yes, headers read by Clang |
@@ -21,10 +21,10 @@ Load `writing-jac` first. A Python extension or Node addon is `using-python-pack
 ## Before you start
 
 ```sh
-neojac docs C library        # declarations, the type table, naming the library
-neojac docs C module         # cmodule.toml, what Jac binds from headers
-neojac docs Rust module      # what a crate's interface gives Jac
-neojac docs ptr              # pointers, views, pin, addressof
+exojac docs C library        # declarations, the type table, naming the library
+exojac docs C module         # cmodule.toml, what Jac binds from headers
+exojac docs Rust module      # what a crate's interface gives Jac
+exojac docs ptr              # pointers, views, pin, addressof
 ```
 
 C's `int` is `i32`; Jac's `int` is 64-bit (`int64_t`). An `int` given to a C function's `i32`
@@ -44,7 +44,9 @@ import from c {
     def snprintf(buf: bytearray, n: int, fmt: str, *args: VaList) -> i32;
     def calloc(n: int, size: int) -> ptr[i32];
     def free(p: ptr[i32]) -> None;
-    def qsort(base: ptr[i32], n: int, size: int, cmp: Callable[[ptr[i32], ptr[i32]], i32]) -> None;
+    def qsort(
+        base: ptr[i32], n: int, size: int, cmp: Callable[[ptr[i32], ptr[i32]], i32]
+    ) -> None;
 }
 
 import from m {
@@ -89,7 +91,7 @@ parameter; memory from `calloc` is a `ptr[T]`, indexed unchecked, freed by
 C's `free`. Import `sizeof` and `alignof` from `jaclang.comptime` for a type's size and alignment
 in bytes on the target. `p.view(n)` is a bounds-checked view, indexed (never iterated) with
 `range(len(v))`. A Jac `list` is not a C array: copy into C memory. Where C keeps an address
-after the call, use `pin(x)` (`neojac docs pin`); to give C a Jac object as a callback's user
+after the call, use `pin(x)` (`exojac docs pin`); to give C a Jac object as a callback's user
 data, `hold(obj)`, taken back in the callback by `held[T](p)` (a `TypeError` for an address C
 does not hold) and given up by `release(p)`. A C record field of an `obj` is kept in the object
 (a read of it copies; `addressof(t.f)` is its address), and `held[T](f=p)` is the `T` C holds whose
@@ -155,9 +157,9 @@ with entry {
 }
 ```
 
-`neojac build main.jac -o main && ./main` prints `1024 4.0 1.4142135623730951`. In a project
+`exojac build main.jac -o main && ./main` prints `1024 4.0 1.4142135623730951`. In a project
 with an `archwire.jac`, wire a C module in (`stats ++> main { summarize }`) instead of importing
-it (E1144), and build the app whose space starts at `main` (`neojac build cli -o main`), not the
+it (E1144), and build the app whose space starts at `main` (`exojac build cli -o main`), not the
 module's path (E5153).
 
 3. **Link a Rust crate as a module.** A directory `adder/` with a plain `Cargo.toml`
@@ -170,12 +172,13 @@ pub extern "C" fn add(a: i64, b: i64) -> i64 {
 }
 ```
 
-`import from adder { add }` then `print(add(2, 3))` prints `5` after `neojac build`. Rust's own
+`import from adder { add }` then `print(add(2, 3))` prints `5` after `exojac build`. Rust's own
 API needs no `extern "C"`: `import from std.collections { HashSet }`, and a crate's ordinary
 `pub` items through its wire, are used natively, generics by their arguments
-(`HashSet[u32].new()`), a generic method or function by its argument where a type parameter is
-the type of one (`e.label("title")` of an `impl Into<String>`) and by its instance at the call
-where none is (`o.zip[u32](p)`), a lambda for a closure, one Rust keeps included
+(`HashSet[u32].new()`), a generic method or function by its argument where one's type says the type parameter
+(`e.label("title")` of an `impl Into<String>`, `a.window(Spec[i64].new(42))` of a `Spec<T>`, a
+lambda's `app: &mut App[i32]` of an `impl Fn(&mut App<S>)`) and by its instance at the call
+where none does (`o.zip[u32](p)`), a lambda for a closure, one Rust keeps included
 (`Hook.new(lambda (x: int) -> int { return x + 1; })`), a
 slice of numbers as `Slice[u32]` (`import from rust { Slice }`, `v.as_slice().sub(a, b)`,
 `bytes(s)` of a `Slice[u8]`), a slice's methods on a `Vec` (`v.sort()`, `v.contains(&x)`), an
@@ -183,7 +186,11 @@ iterator stepped by `next()`, a panic as `RustPanic` (`import from rust { RustPa
 whose drop runs code is dropped where an `own` local's scope ends; a local or a field with no
 ownership annotation holds one as a managed place, from which no `own` binding takes it (E1637). A call that waits in C or Rust is written as a task, `wait flow gate.pass(ms)` or
 `flow nap(ms)`, so that the program's other threads run meanwhile: called with no `flow`, foreign
-code keeps the program's lock. `neojac docs Rust module` has what crosses.
+code keeps the program's lock. `exojac docs Rust module` has what crosses.
+
+A crate is built with its default Cargo features. Choose others in `jac.toml`, by the crate's
+directory: `[build.cargo.adder]` with `features`, `default-features = false`, and
+`debug-features` for what only a build without `--release` has.
 
 For an imported trait's static method, put the trait bound on the type parameter.
 With `import from std.default { Default }`, write
@@ -193,33 +200,33 @@ when a generic type needs the same bound on its field.
 
 4. **Call Jac from C.** A wire gives a C module a Jac function by name
    (`jhelp --> shapes.shapes { jhelp_scale }` for the project's own C file), and the C includes
-   `jac/jhelp.h`, which neojac writes. Such a function takes and gives integers, floats,
+   `jac/jhelp.h`, which exojac writes. Such a function takes and gives integers, floats,
    pointers and C records by value (E1249). A C++ class is an `obj` Jac uses, and derives with `super.init(...)` as
    the first statement of its `init` (E2335 elsewhere); a class template's instance is named by its template form, `Box[i32]`,
    and a member template's or a header library's function template's by its type arguments,
-   `c.to[float]()`, `kept_[Counter](c)` (`neojac docs C module`).
+   `c.to[float]()`, `kept_[Counter](c)` (`exojac docs C module`).
 
 5. **Bind a project library** you build yourself:
 
 ```sh
-neojac cc -shared -fPIC vendor/tally.c -o vendor/libtally.dylib   # libtally.so on Linux
+exojac cc -shared -fPIC vendor/tally.c -o vendor/libtally.dylib   # libtally.so on Linux
 ```
 
 and declare it with its dotted path: `import from vendor.tally { def tally_add(n: int) -> int; }`.
 The program finds it relative to itself, so keep both where they are.
 
-6. **Build C or Rust alone** with the toolchain neojac carries (no system compiler needed):
+6. **Build C or Rust alone** with the toolchain exojac carries (no system compiler needed):
 
 ```sh
-neojac cc hello.c -o hello                          # this machine
-neojac cc -target x86_64-linux-musl hello.c -o hello-linux
-neojac cargo build                                  # in a crate's directory
-neojac build app/Cargo.toml -o app                  # a Rust program, through neojac's store
+exojac cc hello.c -o hello                          # this machine
+exojac cc -target x86_64-linux-musl hello.c -o hello-linux
+exojac cargo build                                  # in a crate's directory
+exojac build app/Cargo.toml -o app                  # a Rust program, through exojac's store
 ```
 
 ## What a correct result looks like
 
-- `neojac check main.jac` prints nothing; `neojac build main.jac -o main && ./main` prints the
+- `exojac check main.jac` prints nothing; `exojac build main.jac -o main && ./main` prints the
   values above. A C module's or crate's first build compiles it; later builds take it from the store.
 
 ## Mistakes to expect
@@ -250,7 +257,7 @@ with entry {
 | E1053 `expects ptr[float], found list[float]` | A list passed as a C array | Copy into `calloc`'d memory, pass the pointer |
 | E1195 | A lambda that captures a variable of the function around it, or a bound method, as a callback | A named `def`, or a lambda that uses none; pass the value through C's user data |
 | E1639 | A lambda that captures, a bound method or another signature for a C++ library's function pointer | A `def` of the module, or a lambda that captures nothing, of the pointer's exact signature |
-| E5090 `... as a C type` | A list, dict or Jac object in a declaration | Use the C types (`neojac docs C library`) |
+| E5090 `... as a C type` | A list, dict or Jac object in a declaration | Use the C types (`exojac docs C library`) |
 | E1021 `cannot iterate PtrView` | A view in a `for` | `for i in range(len(v))` |
 | E1145 | The header or crate has no such name | Check spelling; for Rust, `pub` and `#[unsafe(no_mangle)]` |
 | E5138 | A Rust item or method Jac cannot bind; the message says why (a type that borrows, a type parameter the call must name, a mutable reference to an unsized struct such as `&mut Path`, a type its crate gives no public path) | Use what it returns instead, name the type (`c.first_as[u64]()`), pass a shared view (`p.as_path()`) to a parameter of type `&Path`, or give it a C signature |
@@ -258,13 +265,13 @@ with entry {
 | E1308 | A task of a foreign call is given what another thread could change, or a Rust value that is not `Send` | Give it numbers, a `str`, `bytes` or a `ptr`; or call it with no `flow`, inside a Jac function |
 | E1637 | An `own` binding takes a Rust value whose drop runs code from a managed local or field | Bind it `own` where it is made (`s: own HashSet[u32] = HashSet[u32].new();`), or keep the binding managed |
 | E5134, E5135, E5140 | The headers, a C source, or a crate fail to compile | Read Clang's or rustc's errors printed above |
-| E5149, W5021 | A library name that is no file, or absent on the target | `neojac docs C library` (naming the library) |
+| E5149, W5021 | A library name that is no file, or absent on the target | `exojac docs C library` (naming the library) |
 | Crash or garbage at run time | A declaration that disagrees with C, or a bad pointer | Recheck the prototype; nothing checks it for you |
 
 ## Where to look things up
 
-- `neojac docs C library`: types, records, opaque types, callbacks, globals, variadics.
-- `neojac docs C module`: every `cmodule.toml` key, inline modules, C++ sources, wiring.
-- `neojac docs Rust module`: crate interface, calling Jac from Rust, the build and the store.
-- `neojac docs Rust` and `neojac docs neojac cc`: the toolchains on their own, cross-targets.
-- `neojac docs ptr`: views, `pin`, `addressof`, `load`/`store`.
+- `exojac docs C library`: types, records, opaque types, callbacks, globals, variadics.
+- `exojac docs C module`: every `cmodule.toml` key, inline modules, C++ sources, wiring.
+- `exojac docs Rust module`: crate interface, calling Jac from Rust, the build and the store.
+- `exojac docs Rust` and `exojac docs exojac cc`: the toolchains on their own, cross-targets.
+- `exojac docs ptr`: views, `pin`, `addressof`, `load`/`store`.

@@ -28,7 +28,7 @@ first paragraph is the summary its box shows in the architecture's
 picture, 120 characters at most (E2373), and what follows a blank line is Markdown, of any length
 ([What a box says it is for](modules-layers.md#what-a-box-says-it-is-for)). Every other docstring
 is W3051: a declaration's, and one an impl or test annex opens with. What it would say goes in
-the project's README or docs, and `neojac fmt --fix` removes it. Where `jac.toml`'s `[fmt]` says
+the project's README or docs, and `exojac fmt --fix` removes it. Where `jac.toml`'s `[fmt]` says
 `notes = true`, the fix keeps what it said in the module's notes annex, `notes/<module>.md`
 ([Lint rules](../toolchain/lint.md#the-notes-annex)). A module of a `cpython` space keeps its
 docstrings, which are the `__doc__` Python reads, and a project written by hand may take the rule

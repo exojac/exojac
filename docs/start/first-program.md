@@ -3,7 +3,7 @@ description: Write, check, build and run a first Jac program, then one with a no
 ---
 # A first program
 
-This page takes a program from a file to a running executable, then does the same for a small graph program, then shows what an error looks like and how to look it up. It assumes neojac is installed ([Install](install.md)).
+This page takes a program from a file to a running executable, then does the same for a small graph program, then shows what an error looks like and how to look it up. It assumes exojac is installed ([Install](install.md)).
 
 ## Write it
 
@@ -15,12 +15,12 @@ def greet(name: str) -> str {
 }
 
 with entry {
-    print(greet("neojac"));
+    print(greet("exojac"));
 }
 ```
 
 ```output
-hello, neojac
+hello, exojac
 ```
 
 - `def` declares a function. Parameters and the return value have types.
@@ -30,7 +30,7 @@ hello, neojac
 ## Check it
 
 ```sh
-neojac check hello.jac
+exojac check hello.jac
 ```
 
 `check` runs everything a build checks (syntax, names, types, ownership) and builds nothing. It prints nothing when the program is right and exits with status 0. See [check](../toolchain/check.md).
@@ -38,15 +38,15 @@ neojac check hello.jac
 ## Build it and run it
 
 ```sh
-neojac build hello.jac -o hello
+exojac build hello.jac -o hello
 ./hello
 ```
 
 ```text
-hello, neojac
+hello, exojac
 ```
 
-`build` writes one executable, the file `-o` names. It is a native program: it needs no neojac, and nothing else installed, where it runs. `neojac run hello.jac` builds it and runs it in one step, with the program's arguments after `--` ([build](../toolchain/build.md)).
+`build` writes one executable, the file `-o` names. It is a native program: it needs no exojac, and nothing else installed, where it runs. `exojac run hello.jac` builds it and runs it in one step, with the program's arguments after `--` ([build](../toolchain/build.md)).
 
 On a terminal, a build that takes more than a moment shows one status line while it works and ends with one line:
 
@@ -62,7 +62,7 @@ Run the same build again with nothing changed and it does nothing:
 
 When its output is not a terminal (a pipe, a file, CI), a build that succeeds prints nothing at all. The exit status says whether it worked.
 
-A build keeps what it compiles in neojac's store, so the first build of anything compiles the runtime's modules too and later builds compile only what an edit changed. See [build](../toolchain/build.md) and [The store](../toolchain/store.md).
+A build keeps what it compiles in exojac's store, so the first build of anything compiles the runtime's modules too and later builds compile only what an edit changed. See [build](../toolchain/build.md) and [The store](../toolchain/store.md).
 
 ## A program with a graph
 
@@ -124,15 +124,15 @@ What each part is:
 Build and run it the same way:
 
 ```sh
-neojac build tour.jac -o tour
+exojac build tour.jac -o tour
 ./tour
 ```
 
-The language pages define each of these precisely. `neojac docs walker`, `neojac docs visit` and `neojac docs spawn` print the page that defines each word.
+The language pages define each of these precisely. `exojac docs walker`, `exojac docs visit` and `exojac docs spawn` print the page that defines each word.
 
 ## Reading a diagnostic
 
-Every error neojac reports has the same shape. This program has two mistakes:
+Every error exojac reports has the same shape. This program has two mistakes:
 
 ```jac
 # expect: E1030 x2
@@ -148,7 +148,7 @@ with entry {
 ```
 
 ```sh
-neojac check wrong.jac
+exojac check wrong.jac
 ```
 
 ```text
@@ -161,7 +161,7 @@ wrong.jac:9:11: error[E1030]: City has no field 'nmae'
    |           ^^^^^^^^^^
 
 2 errors
-`neojac docs E1030` explains an error by its code.
+`exojac docs E1030` explains an error by its code.
 ```
 
 Each diagnostic is:
@@ -173,24 +173,24 @@ Each diagnostic is:
 
 After the last one comes the count, then a line naming the command that explains the first error's code. The exit status is 1. Everything goes to stderr.
 
-neojac reports every error it finds in a phase before it stops, so one run usually shows several. Fix them all, then run `check` again: errors of a later phase (types, after syntax) show only once the earlier phase is clean.
+exojac reports every error it finds in a phase before it stops, so one run usually shows several. Fix them all, then run `check` again: errors of a later phase (types, after syntax) show only once the earlier phase is clean.
 
-A code that starts with `W` is still an error here: `error[W2001]`. neojac uses the code the reference design has for the same condition, and where the reference design only warns, neojac refuses the program. The one exception is W0060, a string that documents nothing: it is shown as `warning[W0060]` and fails nothing.
+A code that starts with `W` is still an error here: `error[W2001]`. exojac uses the code the reference design has for the same condition, and where the reference design only warns, exojac refuses the program. The one exception is W0060, a string that documents nothing: it is shown as `warning[W0060]` and fails nothing.
 
 ## Looking a code up
 
 The last line of a failed check names the command that explains its first error:
 
 ```sh
-neojac docs E1030
+exojac docs E1030
 ```
 
-It prints the code's entry: the message as the compiler words it, what the code means, a program that raises it, the fix, and the page the entry is on. A code is looked up whatever its case (`neojac docs e1030`).
+It prints the code's entry: the message as the compiler words it, what the code means, a program that raises it, the fix, and the page the entry is on. A code is looked up whatever its case (`exojac docs e1030`).
 
-`neojac docs <word>` does the same for any word neojac has: a keyword (`neojac docs visit`), a builtin (`neojac docs print`), a command (`neojac docs build`), a lint rule, a `jac.toml` key, an environment variable. `neojac docs search <text>` finds the pages that mention a text, and `neojac docs` alone prints the map of every page. See [docs and skills](../toolchain/docs.md) (`neojac docs toolchain/docs`).
+`exojac docs <word>` does the same for any word exojac has: a keyword (`exojac docs visit`), a builtin (`exojac docs print`), a command (`exojac docs build`), a lint rule, a `jac.toml` key, an environment variable. `exojac docs search <text>` finds the pages that mention a text, and `exojac docs` alone prints the map of every page. See [docs and skills](../toolchain/docs.md) (`exojac docs toolchain/docs`).
 
 ## Where to go next
 
-- [Projects](../toolchain/projects.md) (`neojac docs toolchain/projects`): more than one file, `neojac create`, which makes a project, `jac.toml`, where neojac puts what it makes.
-- [test](../toolchain/test.md) (`neojac docs toolchain/test`): `test` blocks and `neojac test`.
-- [fmt](../toolchain/fmt.md) (`neojac docs toolchain/fmt`): the one layout Jac source is written in.
+- [Projects](../toolchain/projects.md) (`exojac docs toolchain/projects`): more than one file, `exojac create`, which makes a project, `jac.toml`, where exojac puts what it makes.
+- [test](../toolchain/test.md) (`exojac docs toolchain/test`): `test` blocks and `exojac test`.
+- [fmt](../toolchain/fmt.md) (`exojac docs toolchain/fmt`): the one layout Jac source is written in.

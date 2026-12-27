@@ -9,8 +9,8 @@ connected to a root are there the next time the server starts. This page says wh
 is, when the graph is written, where it is kept, and what happens when the program's types change
 under kept data.
 
-`root`, nodes, edges and walkers themselves are the language's: see `neojac docs root` and
-`neojac docs walker`.
+`root`, nodes, edges and walkers themselves are the language's: see `exojac docs root` and
+`exojac docs walker`.
 
 ## Whose root
 
@@ -258,9 +258,9 @@ fit the new program. The server then says so, all of it at once, and stops with 
 
 ```text
 api can't start with the data it kept in .jac/data/api:
-  accounts.db  is laid out as an older neojac wrote it, which this one can't upgrade (layout 0; this one reads layout 3)
+  accounts.db  is laid out as an older exojac wrote it, which this one can't upgrade (layout 0; this one reads layout 3)
   graph.db     holds 2 svc.Gone whose type this program no longer has; and holds 1 svc.Note that no longer fit the type (missing field 'text')
-To set that data aside and start empty, run `neojac run api --fresh` in the project, or start the program with JAC_FRESH=1.
+To set that data aside and start empty, run `exojac run api --fresh` in the project, or start the program with JAC_FRESH=1.
 ```
 
 What makes data not fit:
@@ -271,23 +271,23 @@ What makes data not fit:
 | A field added without a default | Does not fit: `missing field '<name>'` |
 | A field's type changed | Does not fit |
 | A node or edge type renamed, moved to another module, or removed | Does not fit: the kept rows name a type the program no longer has |
-| The files were written by a newer neojac | Does not fit: `is laid out as a newer neojac writes it` |
+| The files were written by a newer exojac | Does not fit: `is laid out as a newer exojac writes it` |
 
 A type is kept under its module's name and its own (`svc.Note`), so moving a node type between
 modules is a rename.
 
-When a newer neojac changes how the files themselves are laid out, it upgrades a file of an older
+When a newer exojac changes how the files themselves are laid out, it upgrades a file of an older
 layout as it opens it: the file is first copied beside itself as it was (`graph.db.layout2`), then
 upgraded in one transaction, and the server says what it did. A layout no upgrade leads from is
 reported as above.
 
 ## A fresh start
 
-`neojac run <app> --fresh` starts the app with no data. What it kept is not deleted: the data
+`exojac run <app> --fresh` starts the app with no data. What it kept is not deleted: the data
 directory is moved to one beside it named for the moment.
 
 ```sh
-neojac run api --fresh
+exojac run api --fresh
 ```
 
 ```text

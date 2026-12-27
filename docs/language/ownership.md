@@ -1,7 +1,7 @@
 ---
 description: Ownership states on parameters, fields and bindings (own, lin, imm, & and &mut), moves, borrows and what the borrow checker refuses, take and swap, and owned fields and containers.
 keywords: ownership, own, lin, imm, mut, move, moved, owner, linear
-grammar: ownership_prefix, ref
+grammar: ownership_prefix, ref, referred
 ---
 # Ownership
 
@@ -97,10 +97,11 @@ In an expression, `&x` and `&mut x` lend a value, `imm x` freezes one, and
 
 ```ebnf
 ref ::=
-    dyn_type
-    | ("own" | "imm") await_expr
-    | "&" ("mut" await_expr | await_expr)
-    | await_expr
+    ("own" | "imm") referred
+    | "&" ("mut" referred | referred)
+    | referred
+
+referred ::= dyn_type | await_expr
 ```
 
 A prefix `&` is a borrow however it is spaced: `&x`, `& x` and `&(x)` are
@@ -124,12 +125,17 @@ A struct is a value its place holds, not a reference, so `own`, `lin` and
 
 - **Assigning an owner moves it**: after `b = a`, reading `a` is E1301
   until `a` is assigned again, which revives it.
+- **A field moves out of an object the function owns**: after `return p.left`
+  or `b: own Buffer = p.left` with `p: own Pair`, only `p`'s other fields end
+  with it. See [Owned fields and containers](ownership-borrows.md#owned-fields-and-containers).
 - **Passing an owner to an `own` parameter consumes it.** A function that
   only reads takes a borrow (`&T`) instead.
 - **A builtin that only reads borrows**: `hay.find("x")`, a slice,
   `hay.startswith(...)` and `len` leave an `own str` usable.
-- **A function value may consume its argument**: `Callable[[own Buffer],
-  int]`.
+- **A call through `Callable[[own Buffer], int]` consumes its argument.**
+  The same rule applies to an inferred function value or lambda. The
+  consuming mode is part of the signature. Assigning a function that takes
+  an `own Buffer` to a `Callable[[Buffer], int]` or the reverse is E1001.
 - **A method may consume its receiver**: `def into_total(self: own
   Counter)`. Its other methods are called through a borrow.
 - **A walker owner is consumed by `spawn`**, which gives it back:
@@ -225,7 +231,7 @@ with entry {
 
 `&x` and `&mut x` lend a value; a field or a container may own what it
 holds, emptied with `take()` and exchanged with `swap()`. Both are on
-[Borrows and owned places](ownership-borrows.md) (`neojac docs borrow`).
+[Borrows and owned places](ownership-borrows.md) (`exojac docs borrow`).
 
 ## lin and imm
 
@@ -370,6 +376,10 @@ A method with `self: imm Self` can return `self` as `imm Self` or a field
 as `imm T`. Both retain the original object's identity. A method with
 an ordinary receiver cannot freeze it or its writable fields this way.
 
+A tuple whose items are all immutable scalars or text is immutable itself.
+Read out of a frozen table, it can be yielded, appended to a writable list or
+kept anywhere a number can.
+
 You can return an item from a frozen table as `imm` through local
 bindings when every path to the return supplies a frozen reference or
 an immutable value. A lookup returning `imm (Buffer | None)` can assign
@@ -404,7 +414,7 @@ E1309. This includes items read from a generic field stored as
 access such items.
 
 An `imm` value may be read from a `flow for` body and sent to a `flow` task
-(see `neojac docs "flow for"`).
+(see `exojac docs "flow for"`).
 
 ### Immutable graphs
 
@@ -551,8 +561,8 @@ check (E1319). The method cannot be used as a function value.
 ### Values whose drop runs code: dropped where their scope ends
 
 A class is **scoped** when dropping one does something a program can see: a Jac class with a
-`__del__` of its own or one it inherits, a Rust type whose drop rustc reports as significant (a
-guard, a lock, a collection that frees its items), a C++ class whose destructor is not trivial
+`__del__` of its own or one it inherits, a Rust type whose drop may do more than give its memory
+back (a guard, a lock, a file; the compiler reads what the type holds to tell), a C++ class whose destructor is not trivial
 (`std::string`, a class that frees what it holds;
 [C modules](../interop/c-modules.md#c-values-whose-destructor-runs-code)), a Jac class deriving
 one, and a class that owns a scoped value through a field such as `has x: own T`.
@@ -579,6 +589,8 @@ A generic function that takes an `own T` argument or declares an `own T` local u
 concrete type's cleanup rules. For example, passing a temporary `Tag` to a function that takes
 `own T` runs `Tag.__del__` on exit if the function still owns it. Deleting the owner explicitly
 runs that cleanup at the deletion.
+A method of a generic class does the same for its class's parameter, and an owner typed
+`any` ends where its scope does, as its value may be one whose drop runs code.
 
 An `own T` field follows the same rule, even inside nested generic holders. When a function
 returns a number read from such a holder, its scoped field drops before the caller uses the

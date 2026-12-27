@@ -5,10 +5,10 @@ keywords: .py module, project Python module, Python file
 # A project's own Python modules
 
 A project may keep some of its code in `.py` files beside its Jac. A space whose host is `cpython`
-(its Jac lowered to Python and run on neojac's CPython) takes those files as modules of its own:
+(its Jac lowered to Python and run on exojac's CPython) takes those files as modules of its own:
 its Jac code calls them, and its app ships them as they are. A native program does not: its Python
 is CPython's standard library and the project's PyPI packages, described in [Python](python.md)
-(`neojac docs python`).
+(`exojac docs python`).
 
 ## The shortest example
 
@@ -66,8 +66,8 @@ with entry {
 ```
 
 ```sh
-neojac check --space s     # check the space's program on its host
-neojac build               # build the app: dist/s/
+exojac check --space s     # check the space's program on its host
+exojac build               # build the app: dist/s/
 ./dist/s/s
 ```
 
@@ -86,11 +86,11 @@ HI!
   gives (`helper ++> main { shout, Counter }`). `graph layers`
   places it as a `.jac` module is, by its name or in a [layer](../language/modules-layers.md), and
   an edge rule admits the wire where it goes into or out of a layer. The wire syntax is in
-  [Import wiring](../language/modules-wiring.md) (`neojac docs graph import`); the spaces block in
-  [The archwire's spaces](../apps/archwire.md) (`neojac docs graph spaces`).
+  [Import wiring](../language/modules-wiring.md) (`exojac docs graph import`); the spaces block in
+  [The archwire's spaces](../apps/archwire.md) (`exojac docs graph spaces`).
 - **Its names are Python's.** What a wire binds from a `.py` module is the Python object of that
   name, used as any Python value is in a cpython space: a function called, a class instantiated, an
-  attribute read. CPython itself, inside neojac, reads the file for the names its top level binds,
+  attribute read. CPython itself, inside exojac, reads the file for the names its top level binds,
   so a wire that names one it lacks is E1145. What is done with a name is not checked: a wrong
   call is Python's exception as the program runs. A module that defines `__getattr__`, or takes
   another's names with `*`, gives names no reading can list, and its wires are not checked.
@@ -100,9 +100,9 @@ HI!
   `import marks`. CPython's reading of the file holds the two to each other: an import with no
   wire is E1575, and a wire the source does not write is E1147. An import of the standard library
   or a PyPI package is no wire.
-- **It is shipped as it is.** `neojac build` copies each `.py` module into the app's directory,
+- **It is shipped as it is.** `exojac build` copies each `.py` module into the app's directory,
   beside the space's compiled Jac (`dist/s/helper.py`, `dist/s/tools/mathy.py`), and
-  `neojac emit-py s -o <dir>` writes it there too.
+  `exojac emit-py s -o <dir>` writes it there too.
 - **It may import the space's Jac modules.** A Jac module of the space is a Python module of the
   same name at run time, so `helper.py` may `import util` and call `util.twice(2)` for a `util.jac`
   of the space. `util` has started by then, as Python starts a module where the import runs: a Jac
@@ -113,7 +113,7 @@ HI!
 
 | Code | Cause |
 |---|---|
-| E5090 | A `.py` module wired into a native space's program: `neojac does not support Python modules yet` |
+| E5090 | A `.py` module wired into a native space's program: `exojac does not support Python modules yet` |
 | W1100 | `import helper;` in a native program that no `archwire.jac` governs (of no project, or of a project of fixtures): no Jac module, native module or Python package has the name |
 | E1144 | `import helper;` in a module under an `archwire.jac`: the import must be a wire |
 | E2099 | A wire into or out of a layer that no rule admits |
@@ -122,8 +122,8 @@ HI!
 | E1147 | A `-->` wire declares an import the `.py` file does not write |
 | E1142 | A `++>` wire into a `.py` file: its own source writes its imports |
 
-`neojac check main.jac` checks a module as a native program, so in a cpython space's project it
-reports E5090 for each `.py` wire; check the space instead, with `neojac check --space <space>`.
+`exojac check main.jac` checks a module as a native program, so in a cpython space's project it
+reports E5090 for each `.py` wire; check the space instead, with `exojac check --space <space>`.
 
 ## Differences from Python and from the reference design
 

@@ -1,6 +1,6 @@
 ---
 name: using-python-packages
-description: Use when a native Jac program needs a PyPI package (numpy, tabulate, requests...) or a CPython standard-library module neojac has no native version of (pickle, ast, tokenize...) - neojac install --pypi, importing, converting Python values, catching Python exceptions, and building the program.
+description: Use when a native Jac program needs a PyPI package (numpy, tabulate, requests...) or a CPython standard-library module exojac has no native version of (pickle, ast, tokenize...) - exojac install --pypi, importing, converting Python values, catching Python exceptions, and building the program.
 ---
 # Using Python packages
 
@@ -12,18 +12,18 @@ standard library that the native library lacks.
 - Load `writing-jac` first.
 - Translating Python source into Jac is `porting-from-python`, not this.
 - Code whose whole space runs on CPython (a `cpython` space of an app, with the project's own
-  `.py` files) is `neojac docs interop/python-modules` and `building-an-app`.
+  `.py` files) is `exojac docs interop/python-modules` and `building-an-app`.
 
 ## Before you start
 
 ```sh
-neojac docs library          # which imports are native, and the order an import resolves in
-neojac docs Python           # imports, stubs, neojac install, the interpreter
-neojac docs PyObject         # how values cross, both ways
+exojac docs library          # which imports are native, and the order an import resolves in
+exojac docs Python           # imports, stubs, exojac install, the interpreter
+exojac docs PyObject         # how values cross, both ways
 ```
 
 **Prefer the native module.** `json`, `re`, `os`, `os.path`, `math`, `datetime`, `random`,
-`csv`, `sqlite3` and the rest that `neojac docs library` lists are compiled Jac, faster and
+`csv`, `sqlite3` and the rest that `exojac docs library` lists are compiled Jac, faster and
 checked; `import json` always gets the native one. Use CPython only for what is not native.
 Do not name a project file after a module you import (`json.jac` shadows `json`).
 
@@ -32,14 +32,14 @@ Do not name a project file after a module you import (`json.jac` shadows `json`)
 1. **Install the package** from the project's root (the directory with `jac.toml`):
 
 ```sh
-neojac install --pypi tabulate      # adds tabulate = "~=0.10" to [dependencies.pypi], installs into .jac/venv
-neojac install                      # later, or on another machine: install what jac.toml lists
-neojac install --frozen             # exactly what jac.lock pins
-neojac remove --pypi tabulate
+exojac install --pypi tabulate      # adds tabulate = "~=0.10" to [dependencies.pypi], installs into .jac/venv
+exojac install                      # later, or on another machine: install what jac.toml lists
+exojac install --frozen             # exactly what jac.lock pins
+exojac remove --pypi tabulate
 ```
 
 Commit `jac.toml` and `jac.lock`, never `.jac/`. Name packages from PyPI only: avoid
-`neojac install --pypi ./some/path` for now (a known defect writes an invalid `jac.toml`).
+`exojac install --pypi ./some/path` for now (a known defect writes an invalid `jac.toml`).
 
 2. **Import and call it** as a Jac module. CPython's standard library needs no install:
 
@@ -105,8 +105,8 @@ with entry {
    - Python's exceptions are caught by their Python class (`except pickle.UnpicklingError`)
      or by the builtin they derive from (`except ValueError`).
 
-4. **Check, build, run.** A project is built by its apps: its `archwire.jac` declares a native
-   space with the program as its `entry`, and an app that runs it (`neojac docs graph spaces`):
+4. **Check, build, run.** To run a project's program, use an app. Its `archwire.jac` declares a native
+   space with the program as its `entry`, and an app that runs it (`exojac docs graph spaces`):
 
 <!-- example: not checked: an archwire is one file of a project -->
 ```jac
@@ -118,20 +118,20 @@ graph spaces {
 ```
 
 ```sh
-neojac check main.jac
-neojac run cli                      # build the app, then run it
+exojac check main.jac
+exojac run cli                      # build the app, then run it
 ```
 
-5. **Ship it:** `neojac build cli` writes `dist/cli-<platform>/`, the program with CPython's
+5. **Ship it:** `exojac build cli` writes `dist/cli-<platform>/`, the program with CPython's
    library and the project's packages in `lib/`, which runs wherever it is moved.
 
 6. **Try things in Python itself** with the project's environment:
-   `.jac/venv/bin/python -c 'import tabulate'`. Avoid `neojac python` for that for now: it does
+   `.jac/venv/bin/python -c 'import tabulate'`. Avoid `exojac python` for that for now: it does
    not see the project's packages yet.
 
 ## What a correct result looks like
 
-- `neojac check main.jac` prints nothing; the program prints what the example's output shows.
+- `exojac check main.jac` prints nothing; the program prints what the example's output shows.
 - `jac.toml` has a `[dependencies.pypi]` table, `jac.lock` pins each distribution, and
   `.jac/venv/lib/python3.15/site-packages/` holds the package.
 
@@ -155,7 +155,7 @@ with entry {
 
 | Code | Means | Fix |
 |---|---|---|
-| W1100 `cannot find module` | Not native, not CPython's, not in `.jac/venv` | `neojac install --pypi <name>`; check the spelling |
+| W1100 `cannot find module` | Not native, not CPython's, not in `.jac/venv` | `exojac install --pypi <name>`; check the spelling |
 | E1030 | The stubs say the module or object has no such name | Read the package's API; mind the spelling |
 | E1050, E1051, E1052 | A call the stubs' signature does not bind | Match the signature |
 | E1001 | The stubbed result type is not the type annotated | Annotate what it returns, or convert |
@@ -169,7 +169,7 @@ exception at run time.
 
 ## Where to look things up
 
-- `neojac docs PyObject`: values both ways, `neojac.JacObject`, threads, `asyncio`.
-- `neojac docs Python`: stubs, `jac.lock`, `--monitor`, C extensions.
-- `neojac docs library`: the native modules, and how `import X` resolves.
-- `neojac docs install`: the command's options.
+- `exojac docs PyObject`: values both ways, `exojac.JacObject`, threads, `asyncio`.
+- `exojac docs Python`: stubs, `jac.lock`, `--monitor`, C extensions.
+- `exojac docs library`: the native modules, and how `import X` resolves.
+- `exojac docs install`: the command's options.

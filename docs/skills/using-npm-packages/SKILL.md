@@ -1,6 +1,6 @@
 ---
 name: using-npm-packages
-description: Use when Jac code needs an npm package or a Node built-in module (lodash, nanoid, date-fns, node:path...), in a native program or in a browser or node space - neojac install --npm, npm trees in jac.toml, imports by quoted name, CommonJS default imports, how values cross, and what TypeScript declarations check.
+description: Use when Jac code needs an npm package or a Node built-in module (lodash, nanoid, date-fns, node:path...), in a native program or in a browser or node space - exojac install --npm, npm trees in jac.toml, imports by quoted name, CommonJS default imports, how values cross, and what TypeScript declarations check.
 ---
 # Using npm packages
 
@@ -12,33 +12,36 @@ Use it when Jac code imports JavaScript: an npm package, or one of Node's `node:
 - In a **browser** or **node** space of an app, the space is compiled to JavaScript and the
   package is bundled or loaded by Node.
 
+**Not for games or 3D.** three.js, Babylon, Phaser and their like are never needed: exojac has its
+own engine, JacGame (`building-a-game`).
+
 Load `writing-jac` first. Pages and components themselves are `pages-and-components`; spaces and
 apps are `building-an-app`.
 
 ## Before you start
 
 ```sh
-neojac docs npm              # imports, checking, values both ways, exceptions, Node's loop
-neojac docs host             # what a node and a browser space reach
-neojac docs JsObject         # the same page, at its values
+exojac docs npm              # imports, checking, values both ways, exceptions, Node's loop
+exojac docs host             # what a node and a browser space reach
+exojac docs JsObject         # the same page, at its values
 ```
 
 A project's npm packages are an npm tree of its `jac.toml`: a `[npm."<directory>"]` table, named
 by the tree's directory from the project's root (`eco/web`, or `.` for a package at the root),
 which is the `package.json` of that directory. Look for one in `jac.toml`; the first install
 makes it. An import resolves in the project's only tree, the one its space names
-(`[spaces.<space>] npm = "<directory>"`), or the one its space holds. Never write `package.json` by hand: neojac writes it, in
+(`[spaces.<space>] npm = "<directory>"`), or the one its space holds. Never write `package.json` by hand: exojac writes it, in
 the tree's directory, from `jac.toml`.
 
 ## Steps
 
-1. **Install with `neojac install --npm`**, never a system npm: it runs the npm of the Node
-   neojac embeds, and records the packages in `jac.toml` and what was resolved in `jac.lock`.
+1. **Install with `exojac install --npm`**, never a system npm: it runs the npm of the Node
+   exojac embeds, and records the packages in `jac.toml` and what was resolved in `jac.lock`.
 
 ```sh
-neojac install --npm nanoid lodash --tree eco/app   # --tree names the tree's directory; needed only to make the first, or among several
-neojac install --npm @types/lodash              # declarations, for a package that ships none
-neojac install                                  # on a fresh clone: everything jac.toml lists
+exojac install --npm nanoid lodash --tree eco/app   # --tree names the tree's directory; needed only to make the first, or among several
+exojac install --npm @types/lodash              # declarations, for a package that ships none
+exojac install                                  # on a fresh clone: everything jac.toml lists
 ```
 
 2. **Import by the package's quoted name.** Each name is an ES export. A CommonJS package
@@ -75,7 +78,9 @@ with entry {
     xs: list[int] = arr;
     print(str(arr), xs);
     try {
-        runInThisContext("(() => { const e = new Error('x'); e.code = 'ENOENT'; throw e; })()");
+        runInThisContext(
+            "(() => { const e = new Error('x'); e.code = 'ENOENT'; throw e; })()"
+        );
     } except RuntimeError as e {
         print(js_error(e).code);
     }
@@ -102,22 +107,22 @@ ENOENT
      or are its `*rest`.
    - JavaScript's `TypeError` and `RangeError` arrive as `TypeError` and `ValueError`, anything
      else as `RuntimeError`; `js_error(e)` is what was thrown, with its `.code` and `.name`.
-   - The rest is `neojac docs npm`: JavaScript's operators as `js_*` functions, async
+   - The rest is `exojac docs npm`: JavaScript's operators as `js_*` functions, async
      generators and promises, a project's own JavaScript files, classes deriving from
      JavaScript's, and `.d.ts` faces.
 
-4. **Check, build, run.** A project is built by its apps. With `space cli: native { entry main; }`
+4. **Check, build, run.** Build the app that runs your program. With `space cli: native { entry main; }`
    and `app cli { run cli; }` in the archwire's `graph spaces`, the app `cli` is the program.
    `main.jac`, as every module of a project, opens with a docstring that says what it owns
    (E2377):
 
 ```sh
-neojac check main.jac
-neojac run cli                      # build the app, then run it
+exojac check main.jac
+exojac run cli                      # build the app, then run it
 ```
 
 A native program that imports JavaScript links Node, so it is over 100 MB, and builds only for
-the platform neojac runs on. `neojac build cli` writes it in `dist/cli-<platform>/`, with the
+the platform exojac runs on. `exojac build cli` writes it in `dist/cli-<platform>/`, with the
 packages its code requires beside it.
 
 5. **In an app's space**, import the same way. A node space serves its `:pub` functions:
@@ -138,13 +143,13 @@ def:pub pairs(xs: list[int]) -> list[list[int]] {
 }
 ```
 
-with `space ids: node { api; }` and `app ids { run ids; }` in the archwire; `neojac check --space
-ids`, then `neojac run ids`. In a browser space a page imports `import from "date-fns" { format }`
-and the bundler takes the package; check with `neojac check --space <space>`.
+with `space ids: node { api; }` and `app ids { run ids; }` in the archwire; `exojac check --space
+ids`, then `exojac run ids`. In a browser space a page imports `import from "date-fns" { format }`
+and the bundler takes the package; check with `exojac check --space <space>`.
 
 ## What a correct result looks like
 
-- `neojac check` prints nothing; the program prints what the examples show.
+- `exojac check` prints nothing; the program prints what the examples show.
 - `jac.toml`'s `[npm."<directory>".dependencies]` lists the packages; `jac.lock` has a `[npm."<directory>"]`
   table; `<directory>/node_modules/<pkg>` exists.
 - A node space answers `curl -X POST http://127.0.0.1:<port>/__jac/call/ids/api/pairs -d '{"args": {"xs": [1, 2, 3]}}'`
@@ -154,8 +159,8 @@ and the bundler takes the package; check with `neojac check --space <space>`.
 
 | Symptom | Means | Fix |
 |---|---|---|
-| W1100 `cannot find module 'x'` | Not among the packages of the tree the module resolves in | `neojac install --npm x` |
-| E5160 `the packages of npm tree ... are not installed` | `jac.toml` or `jac.lock` changed, or a fresh clone | `neojac install` |
+| W1100 `cannot find module 'x'` | Not among the packages of the tree the module resolves in | `exojac install --npm x` |
+| E5160 `the packages of npm tree ... are not installed` | `jac.toml` or `jac.lock` changed, or a fresh clone | `exojac install` |
 | E1288 `imports from npm, and jac.toml declares the trees ...` | Several trees, and the space names none | `npm = "<directory>"` under `[spaces.<space>]` in `jac.toml` |
 | E1145 `module 'x' has no 'y'` | The package's declarations do not export `y` | Check the name; for CommonJS import `default` |
 | `ImportError: cannot import name 'chunk' from 'lodash'` at start-up, though `check` passed | A CommonJS package's property imported as a named export, in a project with no declarations for the package (with `@types/lodash` installed, `check` reports it as E1145) | `import from "lodash" { default as _ }`, then `_.chunk`; install the package's declarations so `check` catches it |
@@ -169,8 +174,8 @@ Only imported names are checked, and only against `.d.ts` files: the package's o
 
 ## Where to look things up
 
-- `neojac docs npm`: resolution, declarations, values both ways, Node's event loop, `neojac node`.
-- `neojac docs host`: node spaces (what they refuse: `:prot`, walker endpoints, JSX).
-- `neojac docs apps/pages`: npm packages and style sheets in a browser space.
-- `neojac docs apps/browser-js`: the browser's own objects from a browser space, no package needed.
-- `neojac help npm`: the `neojac npm` command (`neojac help node` for `neojac node`).
+- `exojac docs npm`: resolution, declarations, values both ways, Node's event loop, `exojac node`.
+- `exojac docs host`: node spaces (what they refuse: `:prot`, walker endpoints, JSX).
+- `exojac docs apps/pages`: npm packages and style sheets in a browser space.
+- `exojac docs apps/browser-js`: the browser's own objects from a browser space, no package needed.
+- `exojac help npm`: the `exojac npm` command (`exojac help node` for `exojac node`).

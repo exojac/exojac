@@ -57,7 +57,7 @@ part of a declaration (`init`, `getter`). The same names are the path of a
 [`sem`](by-and-sem.md) declaration. `conformed_builtin` is a builtin value
 type an impl conforms to an interface, `impl int(Shown) { ... }`.
 
-The forms neojac compiles:
+The forms exojac compiles:
 
 | Declaration | Its impl |
 |---|---|
@@ -140,7 +140,9 @@ with entry {
   completes is E2087, an impl for a declaration that already has an inline
   body is E2016, and a second impl is E2017.
 - **An impl names a declaration that exists.** Otherwise it is E2009. An
-  impl cannot add a method to an archetype.
+  impl adds a method to an archetype only under a bound on its type
+  parameters (`impl Holder[T: Sized] { ... }`); see
+  [Methods under a bound](generics-classes.md#methods-under-a-bound).
 - **The impl's body reads the names of the module it is written in.** An
   impl may give the body of a function or a method that another module
   declares, where its own module names the declaration (by an import, or
@@ -218,12 +220,18 @@ brackets. Jac evaluates it once before the block and passes the pointer in a
 register. For example, on x86-64 this reads the x87 control word.
 
 ```jac
+import from jaclang.comptime { target }
+
 def control_word -> u16 {
-    cw: u16 = 0;
-    asm {
-        fnstcw [addressof(cw)];
+    comptime if target().arch == "x86_64" {
+        cw: u16 = 0;
+        asm {
+            fnstcw [addressof(cw)];
+        }
+        return cw;
+    } else {
+        raise NotImplementedError("x87 requires x86-64");
     }
-    return cw;
 }
 ```
 
@@ -596,7 +604,7 @@ impl unit -> Circle {
 ```
 
 ```sh
-neojac build geo.jac -o geo && ./geo
+exojac build geo.jac -o geo && ./geo
 ```
 
 ```text
@@ -616,7 +624,7 @@ policy.
 | `separate-impls` | W3055 | A body written inline that an `impl` could hold |
 | `impls-in-annex` | W3056 | An `impl` in its module's own file, or an annex beside its module rather than in `impl/` |
 
-`neojac fmt --fix` applies both: it moves each body or impl into
+`exojac fmt --fix` applies both: it moves each body or impl into
 `impl/<module>.impl.jac`. The comments inside it are removed, as every comment
 of a project's source is, or kept in the module's notes annex,
 `notes/<module>.md`, where `jac.toml`'s `[fmt]` says `notes = true`. In every project it
@@ -624,7 +632,7 @@ writes the declaration's signature into an impl that restates it with
 another type, default or return type (W3010), wherever the impl is; it
 leaves an impl whose parameter names differ from its declaration's for its
 author.
-See `neojac docs separate-impls`.
+See `exojac docs separate-impls`.
 
 ## What is rejected
 
@@ -686,8 +694,8 @@ with entry {
   disagree with the declaration's is accepted; here it must match exactly**
   (W3010).
 - **In the reference design `impl` also fills in archetypes and enums declared without a
-  body; neojac refuses those forms for now** (E5090). **An impl with a base list conforms a
-  type to an interface in neojac**, which the reference design has no form for.
+  body; exojac refuses those forms for now** (E5090). **An impl with a base list conforms a
+  type to an interface in exojac**, which the reference design has no form for.
 
 ## See also
 

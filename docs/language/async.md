@@ -21,7 +21,7 @@ concurrent ::= ("flow" | "wait") concurrent | walrus
 
 `async` comes right before `def` (and after `static`, `override` or `class` on a method; see
 [Methods](methods.md)). `async with` is in [Context managers](context-managers.md), and an `async`
-walker in `neojac docs walker`.
+walker in `exojac docs walker`.
 
 ## `async def` and `await`
 
@@ -47,7 +47,7 @@ walker in `neojac docs walker`.
 A coroutine is run by something that drives it. Two ways to run one from synchronous code are:
 
 - `asyncio.run(main())`, with the standard library's `asyncio`, a native module
-  ([asyncio](../library/asyncio.md), `neojac docs asyncio`). Its event loop runs each coroutine
+  ([asyncio](../library/asyncio.md), `exojac docs asyncio`). Its event loop runs each coroutine
   that `asyncio.gather` and `asyncio.create_task` give it as a task, and the tasks take turns
   at their `await`s. On a JavaScript host the loop is the host's own, which is always running:
   `asyncio.sleep`, `asyncio.create_task` and `asyncio.gather` are there, `asyncio.run` is not
@@ -179,7 +179,7 @@ A module whose start awaits, imported in a coroutine's body, is awaited there, o
 runs that coroutine ([Modules](modules.md#an-import-in-a-code-body)). A synchronous function
 that imports such a module gets E2386. If a synchronous use requires startup while an event
 loop is running, native programs and CPython spaces raise `RuntimeError`. A CommonJS
-forwarder that would have to wait for startup gets E2392.
+module that would have to wait for startup gets E2392.
 
 - **On wasm32-wasi**, where asyncio cannot be loaded, the module's code runs on a driver of its
   one task, as asyncio's `Task` drives one: a bare yield is a turn. Nothing asyncio makes is
@@ -586,7 +586,7 @@ Task True False
 ```
 
 `flow for` is a different construct, the parallel loop; see
-[Parallel loops](flow-for.md) (`neojac docs flow for`).
+[Parallel loops](flow-for.md) (`exojac docs flow for`).
 
 ## What is rejected
 

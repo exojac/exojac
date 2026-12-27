@@ -73,11 +73,11 @@ Code that is not a program's own reaches it in one of two ways, and the two are 
 | `jac.toml` | What carries the abstractions out and how each is set, and the packages the project takes ([jac.toml](../reference/jac-toml.md)) |
 | The environment a program runs in | What differs from one deployment to the next ([Building apps](../apps/building.md#deployment-values)) |
 
-## Where neojac is today
+## Where exojac is today
 
 A project chooses, in `jac.toml`, what carries each of these out ([Plugins](../apps/plugins.md)):
 
-| Abstraction | What source says | The plugins neojac ships |
+| Abstraction | What source says | The plugins exojac ships |
 |---|---|---|
 | `store` | `root`, `++>` | `sqlite` |
 | `auth` | `:prot`, a page's `sign_in()` | `accounts` |

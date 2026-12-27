@@ -7,10 +7,10 @@ keywords: python differences, coming from python
 Jac reads like Python, and most of what a Python programmer writes inside a function carries over:
 expressions, operators, f-strings, comprehensions, the builtins, the methods of `str`, `list` and
 `dict`, `try`, `with`, `match`, `async`. This page lists what does not. Read
-[The language in one page](primer.md) (`neojac docs primer`) first; this page assumes it.
+[The language in one page](primer.md) (`exojac docs primer`) first; this page assumes it.
 
-Every Python spelling below that Jac does not accept is an error with a code, and `neojac check`
-reports it; `neojac docs <code>` explains each one.
+Every Python spelling below that Jac does not accept is an error with a code, and `exojac check`
+reports it; `exojac docs <code>` explains each one.
 
 ## Python's forms and Jac's
 
@@ -102,7 +102,7 @@ Temperature(celsius=100.0, label='20.0C') 212.0 5.0C
 ```
 
 The same class with Python's spellings is refused. Most are found while the file is read, so
-`neojac check` reports these four first and the decorators once they are fixed:
+`exojac check` reports these four first and the decorators once they are fixed:
 
 ```jac
 # expect: W3005 x3, E0022
@@ -123,8 +123,8 @@ with entry {
 }
 ```
 
-`neojac fmt --fix` rewrites the spellings that have one meaning (`def f()`, `__init__`,
-`@staticmethod`, `@property`, ...); see [Lint rules](../toolchain/lint.md) (`neojac docs lint`).
+`exojac fmt --fix` rewrites the spellings that have one meaning (`def f()`, `__init__`,
+`@staticmethod`, `@property`, ...); see [Lint rules](../toolchain/lint.md) (`exojac docs lint`).
 
 ## Types
 
@@ -155,7 +155,7 @@ with entry {
 }
 ```
 
-More: `neojac docs types`, `neojac docs variables`.
+More: `exojac docs types`, `exojac docs variables`.
 
 ## Semantics that differ
 
@@ -202,7 +202,7 @@ OverflowError: factorial() result too large
 ```
 
 A program that needs more than 64 bits as it runs says so with `i128` or `u128`. More:
-`neojac docs numbers`.
+`exojac docs numbers`.
 
 ### Defaults, closures, equality, scope
 
@@ -281,17 +281,17 @@ True False <class 'Point'>
 - **`pass`** is not a word: an empty block is `{}` (`def todo {}`).
 - **Decorators** are compile-time calls that record facts on a declaration: `@inline` and `@cold`
   from `jaclang.comptime`, or a `comptime def` of your own. A run-time wrapper is an ordinary call:
-  `glob fib = lru_cache(maxsize=None)(fib_of);`. See `neojac docs decorators`.
+  `glob fib = lru_cache(maxsize=None)(fib_of);`. See `exojac docs decorators`.
 - **`match`** has Python's patterns, with sequence patterns in brackets only and class patterns
   bound by field order; `case list(xs)` and the other container class patterns are not available.
-  `switch` is a separate statement with C's fallthrough. See `neojac docs match`.
+  `switch` is a separate statement with C's fallthrough. See `exojac docs match`.
 - **Comprehensions** are Python's: list, dict, set and generator, with several `for` and `if`
   clauses. Unpacking in their `for` takes parentheses: `{k: v for (k, v) in pairs}`.
 - **`with`** is Python's `with`, with braces: `with open(p) as f { ... }`. See
-  `neojac docs context-managers`.
+  `exojac docs context-managers`.
 - **`async def`, `await` and `async for`** are Python's, with declared types, and `asyncio` is
-  a native module: `asyncio.run(main())` runs a coroutine. See `neojac docs async` and
-  `neojac docs asyncio`.
+  a native module: `asyncio.run(main())` runs a coroutine. See `exojac docs async` and
+  `exojac docs asyncio`.
 - **Jac adds** what Python has no form for: `for i = 0 while i < n with i += 1`, `forever`,
   `switch`, `glob`, `impl`, `struct`, `enum` as a declaration, `comptime`, and the object-spatial
   forms (`node`, `edge`, `walker`, `visit`, `spawn`, ...).
@@ -320,7 +320,7 @@ with entry:__main__ {
 
 ## The standard library
 
-`import os` in a native program does not run CPython's `os`. neojac has its own implementation of
+`import os` in a native program does not run CPython's `os`. exojac has its own implementation of
 much of the standard library (`os`, `os.path`, `sys`, `io`, `json`, `re`, `math`, `random`,
 `datetime`, `decimal`, `collections`, `itertools`, `functools`, `pathlib`, `subprocess`, `argparse`,
 `logging`, `threading`, `asyncio`, `socket`, `sqlite3`, `email`, ...), written in Jac and compiled
@@ -329,8 +329,8 @@ output and raise the same exceptions. Three differences hold in every one of the
 from the language: `int` is 64 bits, an argument of the wrong type is a compile error rather than a
 `TypeError`, and no warnings are issued.
 
-A module neojac does not have natively (`pickle`, `inspect`, `typing`, ...) and any package
-installed with `neojac install --pypi <name>` comes from CPython 3.15, which the program then
+A module exojac does not have natively (`pickle`, `inspect`, `typing`, ...) and any package
+installed with `exojac install --pypi <name>` comes from CPython 3.15, which the program then
 embeds; its values are Python objects. A package is native or CPython's, never a mix: a submodule
 the native package lacks (`import json.tool`) is E5143, and a name left out of a native module on
 purpose (`collections.namedtuple`) is E5142, whose message names the alternative.
@@ -350,12 +350,12 @@ with entry {
 ('Ada', 36)
 ```
 
-More: `neojac docs library`, `neojac docs stdlib`, `neojac docs interop/python`.
+More: `exojac docs library`, `exojac docs stdlib`, `exojac docs interop/python`.
 
 ## Where to go next
 
-- [The language in one page](primer.md) (`neojac docs primer`), if you skipped it.
-- [Types](../language/types.md) (`neojac docs types`) and [Functions](../language/functions.md)
-  (`neojac docs functions`): the rules this page summarizes.
-- [Object-spatial programming](../language/object-spatial.md) (`neojac docs object-spatial`): the
+- [The language in one page](primer.md) (`exojac docs primer`), if you skipped it.
+- [Types](../language/types.md) (`exojac docs types`) and [Functions](../language/functions.md)
+  (`exojac docs functions`): the rules this page summarizes.
+- [Object-spatial programming](../language/object-spatial.md) (`exojac docs object-spatial`): the
   part of Jac Python has no counterpart for.

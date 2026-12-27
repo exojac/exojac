@@ -19,7 +19,7 @@ right, except `**`, which groups right to left, and the comparisons, which chain
 | `lambda`, `x if c else y` | A function value; the conditional expression | [Functions](functions.md), below |
 | `flow e`, `wait e` | Start a task; wait for one | [Async](async.md) |
 | `:=` | Assignment expression | [Variables](variables.md) |
-| `by` | Delegation: what answers a `by` function, and a `visit` statement's chooser. Anywhere else it is E5090 | `neojac docs by`, [visit](visit.md#visit--by) |
+| `by` | Delegation: what answers a `by` function, and a `visit` statement's chooser. Anywhere else it is E5090 | `exojac docs by`, [visit](visit.md#visit--by) |
 | `\|>` | Forward pipe | below |
 | `<\|` | Backward pipe | below |
 | `or` `??` | Logical or; a value or, where it is `None`, another | below |
@@ -40,7 +40,7 @@ right, except `**`, which groups right to left, and the comparisons, which chain
 | `<:` | Atomic backward pipe | below |
 | `spawn` | Start a walker | [Walkers](walkers.md) |
 | `*x` | Unpack into a display or a call | [Collections](collections.md) |
-| `own` `imm` `&` `&mut` | Ownership and borrows | `neojac docs ownership` |
+| `own` `imm` `&` `&mut` | Ownership and borrows | `exojac docs ownership` |
 | `await` | Wait for an awaitable | [Async](async.md) |
 | `x.a` `x?.a` `x[i]` `x?[i]` `f(...)` | Attribute, index, slice, call | below |
 
@@ -189,8 +189,12 @@ OverflowError: integer overflow
 
 ```jac
 with entry {
-    print(0b1100 & 0b1010, 0b1100 | 0b1010, 0b1100 ^ 0b1010, 1 << 4, 256 >> 2, -16 >> 2);
-    print({1, 2} | {3}, {1, 2} & {2}, {1, 2} - {1}, {1, 2} ^ {2, 3}, {"a": 1} | {"b": 2});
+    print(
+        0b1100 & 0b1010, 0b1100 | 0b1010, 0b1100 ^ 0b1010, 1 << 4, 256 >> 2, -16 >> 2
+    );
+    print(
+        {1, 2} | {3}, {1, 2} & {2}, {1, 2} - {1}, {1, 2} ^ {2, 3}, {"a": 1} | {"b": 2}
+    );
     try {
         print(1 << -1);
     } except ValueError as e {

@@ -5,8 +5,8 @@ keywords: asyncio, asyncio.run, asyncio.Runner, asyncio.sleep, asyncio.create_ta
 # asyncio
 
 The `asyncio` package is native: an event loop written in Jac, with the names and behavior of
-CPython 3.15's (see [The library](index.md), `neojac docs library`). A coroutine, the call of an
-`async def` function ([Async](../language/async.md), `neojac docs async`), runs as a task of the
+CPython 3.15's (see [The library](index.md), `exojac docs library`). A coroutine, the call of an
+`async def` function ([Async](../language/async.md), `exojac docs async`), runs as a task of the
 loop, which resumes it when what it awaits is done. A program that imports `asyncio` has no
 CPython in it.
 
@@ -149,7 +149,9 @@ async def answer -> int {
 
 async def with_threads -> None {
     loop = asyncio.get_running_loop();
-    print(await loop.run_in_executor(None, add, 2, 3), await asyncio.to_thread(add, 4, 5));
+    print(
+        await loop.run_in_executor(None, add, 2, 3), await asyncio.to_thread(add, 4, 5)
+    );
     told = loop.create_future();
 
     messages = asyncio.ThreadsafeCallback[str](told.set_result);
@@ -272,7 +274,9 @@ def names(tasks: set[asyncio.Task[any]]) -> list[str] {
 async def main -> None {
     quick: asyncio.Task[any] = asyncio.create_task(nap("quick", 0.01), name="quick");
     slow: asyncio.Task[any] = asyncio.create_task(nap("slow", 30), name="slow");
-    (done, pending) = await asyncio.wait([quick, slow], return_when=asyncio.FIRST_COMPLETED);
+    (done, pending) = await asyncio.wait(
+        [quick, slow], return_when=asyncio.FIRST_COMPLETED
+    );
     print(names(done), names(pending), quick.result());
     slow.cancel();
     try {
@@ -474,7 +478,11 @@ async def main -> None {
     reader = asyncio.StreamReader();
     reader.feed_data(b"head\r\n\r\nbody");
     reader.feed_eof();
-    print(await reader.readuntil(b"\r\n\r\n"), await reader.readexactly(2), reader.at_eof());
+    print(
+        await reader.readuntil(b"\r\n\r\n"),
+        await reader.readexactly(2),
+        reader.at_eof(),
+    );
     try {
         await reader.readexactly(10);
     } except asyncio.IncompleteReadError as e {
@@ -606,7 +614,9 @@ async def main -> None {
     (transport, protocol) = await loop.create_connection(
         lambda -> asyncio.BaseProtocol { return client; }, "127.0.0.1", port
     );
-    print(protocol is client, transport.get_extra_info("peername") == ("127.0.0.1", port));
+    print(
+        protocol is client, transport.get_extra_info("peername") == ("127.0.0.1", port)
+    );
     transport.write(b"hello");
     print(await client.lost, bytes(client.got), transport.is_closing());
     server.close();
@@ -678,7 +688,9 @@ async def main -> None {
     cat.stdin.close();
     print(await cat.stdout.read(), await cat.wait());
     sh = await asyncio.create_subprocess_shell(
-        "echo out; echo err >&2", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
+        "echo out; echo err >&2",
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
     );
     print(await sh.communicate(), sh.returncode);
     slow = await asyncio.create_subprocess_exec("sleep", "30");
@@ -690,7 +702,10 @@ async def main -> None {
     loop.add_signal_handler(signal.SIGUSR1, told.set_result, "SIGUSR1 arrived");
     os.kill(os.getpid(), signal.SIGUSR1);
     print(await told);
-    print(loop.remove_signal_handler(signal.SIGUSR1), loop.remove_signal_handler(signal.SIGUSR1));
+    print(
+        loop.remove_signal_handler(signal.SIGUSR1),
+        loop.remove_signal_handler(signal.SIGUSR1),
+    );
 }
 
 with entry {
@@ -837,7 +852,7 @@ Every other name, `run` and a task's methods among them, is E1540 there
 
 `importlib.import_module("asyncio")` is CPython's `asyncio`, in a program that embeds CPython.
 Its loop runs Jac coroutines too, and Python coroutines await them: see
-[Python values](../interop/python-values.md) (`neojac docs interop/python-values`).
+[Python values](../interop/python-values.md) (`exojac docs interop/python-values`).
 
 ## Where to go next
 

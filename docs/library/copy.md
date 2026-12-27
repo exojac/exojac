@@ -6,8 +6,8 @@ keywords: copy, copy.copy, copy.deepcopy, copy.Error, shallow copy, deep copy
 
 `copy.copy(x)` makes a shallow copy of a value: a new container, or a new object, holding the
 same items or field values. `copy.deepcopy(x)` copies the mutable parts all the way down. Both
-are neojac's own runtime module, with the meaning of CPython's (see [The library](index.md),
-`neojac docs library`). For a struct, both operations preserve every field, including narrow
+are exojac's own runtime module, with the meaning of CPython's (see [The library](index.md),
+`exojac docs library`). For a struct, both operations preserve every field, including narrow
 fields and fields in a packed layout.
 
 ```jac
@@ -116,4 +116,4 @@ with entry {
 
 - `list.copy`, `dict.copy` and `set.copy` make shallow copies too: [list](list-methods.md),
   [dict](dict-methods.md), [set](set-methods.md).
-- The special methods a class may define, `__copy__` among them: `neojac docs __copy__`.
+- The special methods a class may define, `__copy__` among them: `exojac docs __copy__`.

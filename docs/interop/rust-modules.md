@@ -1,13 +1,13 @@
 ---
 description: Rust crates as modules of a Jac program - what a crate's interface gives Jac, Rust's own API used natively (std's types, a crate's items, generics, enums, traits a Jac struct conforms to, closures, panics, drops), calling back into Jac and C, how crates are compiled, kept in the store and linked into the one binary, and what goes wrong.
-keywords: Rust module, crate, Cargo.toml, cargo_env, option_env!, extern "C", no_mangle, repr(C), native Rust import, std.collections, RustPanic, slice_bytes, slice_str, Slice, Rust slice, Rust iterator, rust.Result, Rust trait, Rust enum, Rust closure, Sized, PathBuf, io::ErrorKind, .cargo/config.toml, CARGO_INCREMENTAL, RUSTFLAGS, CARGO_ENCODED_RUSTFLAGS
+keywords: Rust module, crate, Cargo.toml, cargo_env, option_env!, extern "C", no_mangle, repr(C), native Rust import, std.collections, build.cargo, Cargo features, debug-features, default-features, RustPanic, slice_bytes, slice_str, Slice, Rust slice, Rust iterator, rust.Result, Rust trait, Rust enum, Rust closure, Sized, PathBuf, io::ErrorKind, .cargo/config.toml, CARGO_INCREMENTAL, RUSTFLAGS, CARGO_ENCODED_RUSTFLAGS
 ---
 # Rust modules
 
 A directory holding a `Cargo.toml` is a Rust module: a crate that a program compiles with it and
 imports as it imports a [C module](c-modules.md). In a project (a directory with a `jac.toml`) the
-manifest is a table of `jac.toml`, `[cargo."<directory>"]`, which neojac writes as that file:
-`neojac absorb <directory>` takes an existing one in ([Packages](../toolchain/packages.md#rust-crates-c-modules-and-python-projects)). `neojac build` compiles the crate, with its
+manifest is a table of `jac.toml`, `[cargo."<directory>"]`, which exojac writes as that file:
+`exojac absorb <directory>` takes an existing one in ([Packages](../toolchain/packages.md#rust-crates-c-modules-and-python-projects)). `exojac build` compiles the crate, with its
 dependencies, build scripts and procedural macros, and links it all into the one binary.
 
 ## The shortest example
@@ -42,11 +42,11 @@ with entry {
 ```
 
 ```sh
-neojac build main.jac -o main && ./main      # prints 5
+exojac build main.jac -o main && ./main      # prints 5
 ```
 
 No Rust needs installing: the toolchain carries cargo and rustc (see [Rust](rust.md),
-`neojac docs Rust`). A crate in a subdirectory is named by its dotted path (`ws.ffi` for
+`exojac docs Rust`). A crate in a subdirectory is named by its dotted path (`ws.ffi` for
 `ws/ffi/Cargo.toml`), as any module is.
 
 ## What a crate gives Jac
@@ -227,7 +227,7 @@ each call goes through a shim it compiles.
   To select the dependency explicitly, use `import from "cargo:adder" { Bag }` or, for an item
   inside it, `import from "cargo:adder.tools" { size as bag_size }`. The name after `cargo:`
   must be a dependency of the enclosing package, using its name in that package. An unknown
-  dependency gives E5190. `neojac port` uses this spelling for Cargo dependencies so that a
+  dependency gives E5190. `exojac port` uses this spelling for Cargo dependencies so that a
   module with the same name can coexist with them.
   In a package with only binary targets,
   Jac uses the dependencies Cargo resolves for the binaries. The binaries must agree on
@@ -341,6 +341,7 @@ each call goes through a shim it compiles.
   Functions and methods can take and return either type. On `windows-x86_64`, the
   [C calling convention](c-libraries.md) passes a value through a pointer to a copy and
   returns the result in a vector register. The Jac signature still uses the integer type.
+  Either is a type argument too: `Vec[i128].new()` makes a `Vec<i128>`.
 - **What crosses**: numbers and `bool` as they are; a `char` as a `str` of one code point (a
   surrogate given where Rust takes one is a panic, `RustPanic`). A function returning
   `Option<char>` or `Option<&char>` gives a Rust option, with the character copied in the
@@ -400,7 +401,9 @@ each call goes through a shim it compiles.
   the Jac object empty. Any other class the import gives is made by Rust alone, and a call of it
   is E5138, saying why: `Spot(x=u32(1), span=[u64(1), u64(2)], label="a")` of a `Spot` with a
   private field is `'Spot' of the Rust module 'ffi' cannot be bound: its field kept is not
-  public, so that Rust makes it in its own crate alone`.
+  public, so that Rust makes it in its own crate alone`. A `match` takes a value apart the same
+  way: `case Placed(weight=w):` by name, and `case Pins(5, second):` of a tuple struct by
+  position. A position whose field is private is E1174.
 - **A Rust handle owns or borrows its storage as Rust specifies.** Jac code
   can use the public fields and methods of the Rust type. Constructing a
   handle from a raw pointer, accessing its backing fields, calling its
@@ -543,6 +546,11 @@ each call goes through a shim it compiles.
   origins to agree. A tuple variant's constructor checks
   its arguments too. If the origins differ, the call raises `RustPanic`
   before Rust can change `slot`.
+  The mutable borrow of the slot lasts only for this call. Both imports
+  and `port` check this separately from the lifetime inside the handle.
+  If Rust ties the outer borrow to the interior lifetime with
+  `slot: &'a mut Id<'a>`, the call can keep the mutable borrow and Jac
+  refuses the binding.
   Two shared borrows of the same handle can supply the same origin.
   For example, `row.tag()` and `tag_of(row)` agree when their signatures
   are `fn tag(&self) -> Id<'_>` and `fn tag_of(row: &Row) -> Id<'_>`.
@@ -661,11 +669,12 @@ each call goes through a shim it compiles.
   that type), and each method it requires takes `self` by value or by reference, or takes
   no `self` (a static function the interface requires), has no
   type parameters of its own and names only `Self`, `&Self`, that parameter or a reference to it, its own associated types, `()`,
-  numbers, `bool`, `&str` (a `str`), `&[u8]` (`bytes`), `fmt::Arguments` (below) and
+  numbers, `bool`, `char` (a `str` of one code point), `&str` (a `str`), `&[u8]` (`bytes`),
+  `fmt::Arguments` (below) and
   other types the import gives, which a parameter may also take by reference (`&Def`, `&mut
   Vec<u8>`): such an argument is given as that class, lent for the call, shared or mutably, to a
   Jac conformer's method as to a Rust type's: one fact, which rustc's reading of the program
-  states and which `neojac port` reads too. Any other trait is left out with its reason (E5138). A method the interface cannot give
+  states and which `exojac port` reads too. Any other trait is left out with its reason (E5138). A method the interface cannot give
   is left out of it, and a trait one of whose required methods is so (or that must be given one
   of several, none of which the interface gives) is one Rust's types conform to and a Jac type
   cannot: `std.io.Read` must be given `read`, which takes a `&mut [u8]`, so a Jac type that lists
@@ -710,10 +719,11 @@ each call goes through a shim it compiles.
 - **A `&mut dyn Trait` parameter, and the `&mut T` of an instance at such a class**, take the
   object lent mutably: `walk_dyn(&mut c)`, `walk_all[Count](&mut c)`. The import lends Rust the
   object for the call, and what Rust's calls of its `&mut self` methods change is the object's.
-  A call given the object so and the same object another way beside it (shared, by value, boxed
-  or in a list) is refused when it is made, as Rust refuses a value borrowed mutably while it is
-  borrowed; the import asks it of the object itself, whatever form the program gives it in, and
-  a refused call holds nothing of what it was given.
+  The call cannot also take the same object by shared reference, by value, boxed or in a list.
+  Jac reports E1302 when it can prove the conflict, including through a local alias such as
+  `d = c;` followed by `walk_boxed(&mut c, d);`. When runtime input selects the second
+  object, the import checks object identity before entering Rust. A conflict raises
+  `RustPanic` without moving or retaining either argument.
   Rust may mutate the object through its methods. If a generic function replaces the
   entire `T` behind `&mut T`, or a provided method replaces its `&mut self`, the
   original Jac binding still refers to the original object. The call raises `RustPanic`
@@ -774,12 +784,22 @@ each call goes through a shim it compiles.
   The ownership checker still tracks any loans carried by the handle.
   Unproven types, including unconstrained generic fields, Jac reference
   fields, payload enums and scoped native handles, fail with
-  [E1543](../reference/diagnostics/e15-2.md#e1543). Rust worker callbacks
+  [E1543](../reference/diagnostics/e15-2.md#e1543). `impl Packet(AssumeSend) {}`
+  is Rust's `unsafe impl Send for Packet {}`: the program answers for a type
+  whose storage does not show the guarantee, such as one holding a `ptr[T]`.
+  `AssumeSync`, `AssumeUnwindSafe` and `AssumeRefUnwindSafe` assert the other
+  three. The assertion holds for that class wherever it is a field, under the
+  bounds the implementation gives its type parameters, and never for a class
+  deriving from it. Rust worker callbacks
   also require a separate check of their storage and what their methods do.
   A Jac tuple held directly or inside a worker callback's field gives
   [E1542](../reference/diagnostics/e15-2.md#e1542). Jac manages the tuple’s
   reference count across its own parallel threads. A native Rust thread
   runs outside that protocol.
+- **A bound by `Copy` is an interface too.** Rust's `T: Copy` is Jac's, with `Copy`
+  imported from `rust`, and `trait Bound: Copy + Ord` is
+  `obj Bound(Copy, Ordered)`. Jac proves it from the type's storage, as it does the
+  auto traits ([Borrows](../language/ownership-borrows.md)).
 - **A trait object's auto traits are part of its type.** A shared reference
   such as `&(dyn Trait + Sync)` can borrow a native value when rustc identifies an
   imported class with the required traits. A parameter of type
@@ -948,7 +968,7 @@ each call goes through a shim it compiles.
   current position, including the ability to resume after `None` when the
   source supports it.
   A helper that can return either the saved iterator or a vector’s
-  consuming iterator uses `own rust.Cursor[T]`. Both `rust.Stepper[S, T]`
+  consuming iterator uses `own dyn rust.Cursor[T]`. Both `rust.Stepper[S, T]`
   and `rust.IndexedCursor[T]` implement this interface. A Rust vector
   keeps its native iterator. For a vector represented as a Jac list,
   `rust.IndexedCursor[T].of(items)` retains the list and its current index.
@@ -1134,9 +1154,10 @@ each call goes through a shim it compiles.
   overrides Rust's. So Rust's `write_all` loops on the Jac `write`, and `Hasher`'s
   `write_i8` calls the conformer's own `write_u8` where it has one. The method is the
   conformer's, called on it in place: a struct's fields are written where the struct is, as
-  Jac passes `self` to any method. A struct conformer holds numbers alone, since its address
-  is given to Rust as C plain data; a default taken by one that holds anything else, or by a
-  generic conformer, is E5090.
+  Jac passes `self` to any method. A struct that holds more than numbers, a text or a list,
+  is lent to Rust by its address alone. Rust cannot hold one, so a trait with a method that
+  takes or gives such a struct by value gives it no defaults (E5090). Neither does any trait
+  give them to a generic conformer.
 - **A function a trait requires that takes no `self`** is a static function the interface
   requires (`static def label -> u32 abst;`), given static by a conformer and called through the
   type: `std.default`'s `Default` requires `` static def `default -> Self ``, so `T.default()`
@@ -1287,8 +1308,8 @@ each call goes through a shim it compiles.
   where the program asks for both, by Rust's own impl: `Vec[u8]` is a `Write`
   (`v.write_all(b"ab")`, `v.write_fmt(f"<{n}>")`), and a `[W: Write]` takes it.
   To an interface with a type parameter it conforms at each argument rustc says it implements
-  it at, among the numbers, `bool`, `str`, `&str` and the types the program names, each an `impl` of
-  its own: with `OsString`, `String` and `PathBuf` imported, `OsString` conforms to `From[&str]`,
+  it at, among the numbers, `bool`, `str`, `&str`, `&[u8]` (Jac's `&bytes`) and the types the program
+  names, each an `impl` of its own: with `OsString`, `String` and `PathBuf` imported, `OsString` conforms to `From[&str]`,
   `From[String]`, `From[PathBuf]` and `From[OsString]`. A call chooses among them by its
   argument's type, and `into()` by the type its result is given to
   ([interfaces](../language/interfaces.md)): `OsString.from("abc")` is Rust's
@@ -1297,8 +1318,10 @@ each call goes through a shim it compiles.
   whose parameter defaults to `Self`: `Duration` conforms to `Mul[u32]`, and `d.mul(u32(3))` is
   Rust's `d * 3`; `Ipv4Addr` conforms to `PartialEq[IpAddr]`, and `a.eq(ip)` of an `IpAddr` is
   Rust's `a == ip`. `==` is Rust's `PartialEq<Self>` alone, as above: of two values of
-  different classes (`a == ip`) it is E1110. A reference argument other than `&str`
-  is not conformed to yet.
+  different classes (`a == ip`) it is E1110. `Arc[[u8]]` conforms to `From[&bytes]`:
+  `Arc[[u8]].from(b"ab")` is Rust's `Arc::<[u8]>::from(&[u8])`. A reference argument other than
+  `&str` and `&[u8]` is not conformed to yet, nor is an interface at `&[u8]` whose method gives
+  that slice by the class that holds its borrow (`Into[&bytes]` of a `Slice[u8]`).
 - **Use `str` for Rust's unsized text type in a trait argument.** With
   `AsRef` imported from `std.convert`, `AsRef[str].as_ref(owner)` on an
   `Arc[str]` calls Rust's `AsRef<str>` implementation. Jac receives a string
@@ -1309,6 +1332,10 @@ each call goes through a shim it compiles.
   implementation for `&str`. The import requires that implementation to
   work at every borrow lifetime. The native call copies the text into
   a Jac string before it releases its temporary receiver.
+- **Use `Slice[u32]` for Rust's unsized `[u32]` in a trait argument**, as for
+  a slice of any other number type but `u8`, which is `bytes`. `A: AsRef[Slice[u32]]`
+  is Rust's `A: AsRef<[u32]>`: a `Vec[u32]` and a `Slice[u32]` both conform to it, and
+  `value.as_ref()` lends their items in place.
 - **Call a Rust comparison predicate directly** when the two operands have
   different Rust types. With `import from std.cmp.PartialOrd { le }`,
   `le[Level, Filter](level, filter)` calls `<Level as PartialOrd<Filter>>::le`.
@@ -1319,7 +1346,7 @@ each call goes through a shim it compiles.
   `&[u8]`), `str` (`&str`), `int` (`i64`), `float` (`f64`), `bool` and the sized numbers, to each
   interface rustc proves for its Rust type with no type argument or one supported concrete
   argument, where an annex
-  neojac ships gives the builtin no conformance of its own (`Clone`) and the trait's methods take
+  exojac ships gives the builtin no conformance of its own (`Clone`) and the trait's methods take
   and give `Self` as their receiver alone. `b"ab".read_to_string(s)` and
   `Read.read_to_string(b"ab", s)` are Rust's `<&[u8] as Read>::read_to_string`, the slice made
   for the call and dropped after it, as Rust drops `&mut &*v`'s; a trait whose methods take or
@@ -1387,7 +1414,7 @@ each call goes through a shim it compiles.
 - **An import that comes to declarations alone needs no Rust on the target.** The module the
   import makes needs Rust's code where it holds a function, a class or a method of Rust's, each
   a shim compiled into the program, or a Jac conformer's callback impl; where it holds none, it
-  is Jac alone: interfaces whose required methods are the program's, and the annexes neojac
+  is Jac alone: interfaces whose required methods are the program's, and the annexes exojac
   ships, which conform Jac's own types. Such an import (`import from std.clone { Clone }`)
   builds on every native target and on wasm32, rustc reading the traits on the machine that
   builds, and links no Rust. On a target with no Rust (wasm32), an import that needs Rust's code
@@ -1395,8 +1422,8 @@ each call goes through a shim it compiles.
   is called (`h.write_u8(u8(7))` of a `[H: Hasher]`), not where the interface is named. In a
   node and a cpython space the import makes the same module, and a conformance written apart
   from its type is not built there yet (E5090), the annex of `std.clone` among them.
-- **Annexes neojac ships.** The module the import gives for a Rust module path may have an
-  impl annex neojac ships in its runtime, as any module may: `rt/rust/std/clone.impl.jac` is the
+- **Annexes exojac ships.** The module the import gives for a Rust module path may have an
+  impl annex exojac ships in its runtime, as any module may: `rt/rust/std/clone.impl.jac` is the
   annex of `std.clone`. It holds `impl` blocks alone, and no import: what it asks of rustc's
   reading is what its `impl` heads name, the interface of each conformance (`impl int(Clone)`
   asks for `std::clone::Clone`). Where the program imports an item of that path, the annex is a
@@ -1406,7 +1433,7 @@ each call goes through a shim it compiles.
   own: `bool`, `bytes`, `float`, `f32`, `int`, the sized integers of 8 to 128 bits and `str`
   conform to `Clone`, so `[T: Clone]` takes them, and `x.clone()` of one is the value. An
   interface an annex names that the reading does not give under that name is E5279.
-  `neojac check rt/rust/std/clone.impl.jac` and `neojac precommit` of it check the annex with
+  `exojac check rt/rust/std/clone.impl.jac` and `exojac precommit` of it check the annex with
   the module the import gives for its path, as a program that imports what its heads name gets
   it, and report what is wrong in it at its own lines.
 - **A closure** Rust calls before it returns (`then_with`, `map`) is a Jac lambda, and an exception
@@ -1447,19 +1474,20 @@ each call goes through a shim it compiles.
   A Jac exception raised in a callback travels through Rust in the panic payload.
   If Rust catches and drops that payload, the exception is handled. If Rust resumes
   unwinding with it, Jac receives that same exception, even after other callbacks have raised.
-- **A call that Rust could not have written is refused before Rust runs**, with `RustPanic`:
-  a value borrowed mutably while the call borrows it another way (`given(&mut c, c)`, `a
-  value is borrowed mutably while it is borrowed`; a Jac `obj` that conforms to a trait lent
-  as a `&mut dyn Trait` beside the same object given another way, `walk_boxed(&mut c, d)` with
-  `d = c`, is refused so too), and a value of a class the import gives
-  taken by value while the call borrows it or takes it again (`joined(c, c)`,
-  `joined_ref(c, c)`, `c.eaten(c)`: `a value is moved while it is borrowed or moved`). A
-  refused call takes none of its arguments: what it was given by value, alone or in a
-  tuple, is the caller's after. Its receiver taken by value (`def merged(self: own
-  Count, ..)`) is consumed as Jac's `own self` says of any method, refused or not: on a
-  refusal the import drops the Rust value, and the receiver reads as moved after (`a value
-  is used that Rust moved`).
-- **A value whose drop runs code** (rustc's significant drop: a guard, a lock, a collection) is
+- **Conflicting arguments are refused before Rust runs.** Jac reports E1302 for a
+  visible conflict such as `given(&mut c, c)` or `walk_boxed(&mut c, d)` after
+  `d = c;`. When a choice at runtime determines which handles alias, the import
+  raises `RustPanic` if the call would borrow one value mutably and use it another
+  way, move it twice or move it while borrowed. A refused call takes none of its
+  arguments, including values nested in tuples. A method taking its receiver by
+  value (`def merged(self: own Count, ..)`) consumes that receiver even on refusal.
+  The import drops the Rust value and subsequent reads report
+  `a value is used that Rust moved`.
+- **A callback cannot move a value Rust lent it.** Calling a consuming method
+  directly on a borrowed callback parameter produces E1306. If the callback
+  chooses a bound method at runtime, calling the consuming method of a lent
+  value raises `RustPanic` with `a value Rust lent is moved`.
+- **A value whose drop does more than give its memory back** (a guard, a lock, a file) is
   dropped where its `own` owner's scope ends, as Rust drops it. A local or a field with no
   ownership annotation is a managed place, which shares it and drops it when its last reference
   goes; an `own` binding takes it only from where it is made, not from such a place (E1637;
@@ -1532,7 +1560,7 @@ entity not found False
 panic: called `Option::unwrap()` on a `None` value
 ```
 
-For a local record implementing `AsRef<[u8]>`, `neojac port` keeps the
+For a local record implementing `AsRef<[u8]>`, `exojac port` keeps the
 `AsRef[bytes]` bound on a generic function. Each call of `as_ref()` runs at
 its original point in the body. Generic projections name the target explicitly,
 as in `AsRef[bytes].as_ref(data)` and `AsRef[str].as_ref(data)`. A function
@@ -1556,7 +1584,7 @@ implementation.
 
 A Rust crate can implement `From<Span>` or `PartialEq<Span>` for an external
 type such as `Range<usize>` when it defines `Span`. For concrete value types
-that need no destruction or retained borrow, `neojac port` writes the selected
+that need no destruction or retained borrow, `exojac port` writes the selected
 methods as Jac functions. Both `Range::from(span)` and `span.into()` call the
 conversion for the destination type. The comparison `range != span` calls an
 explicit `ne` when provided and otherwise negates `eq`. These functions cannot
@@ -1578,15 +1606,15 @@ express that cast as a `rust.MappedSlice[Slice[u32], Id]`. Reading an item
 constructs the record from the original storage. Nested transparent records
 work the same way. The pointer and length must come from the same input.
 
-The corresponding `from_raw_parts_mut` function takes a `VecRangeMut[Vec[u32]]`
-and returns a `MappedSliceMut[Vec[u32], Id]`. Pass
-`vec_range_mut(&mut data, usize(1), usize(3))` to select positions 1 and 2.
-Assigning a whole identifier to `view[usize(0)]` writes its integer value
+The corresponding `from_raw_parts_mut` function takes a `SliceMut[u32]`
+and returns a `MappedSliceMut[u32, Id]`. Pass
+`SliceMut[u32].of(data.as_mut_ptr(), data.len(), &mut data).sub(usize(1), usize(3))`
+to select positions 1 and 2. Assigning a whole identifier to `view[usize(0)]` writes its integer value
 back to `data[usize(1)]`. The exclusive borrow lasts through the final use
 of the view. A conflicting write to `data` during that borrow gives E1302.
 
 For direct calls of `std::mem::size_of::<T>()` and `std::mem::align_of::<T>()`
-with a concrete type, `neojac port` uses rustc's layout of the original Rust
+with a concrete type, `exojac port` uses rustc's layout of the original Rust
 type for each target. The resulting `usize` gives the size including padding
 or the ABI alignment in bytes. Editing the translated Jac record leaves the
 constant unchanged.
@@ -1599,16 +1627,17 @@ Numbers, booleans, fixed numeric arrays and naturally aligned records of those
 types preserve alignment. Field reordering can affect the size of such a record
 but leaves its maximum field alignment unchanged. A packed or explicitly aligned
 record gives E4001, as does a size query on an open type parameter. A new Jac
-call to the generic function requires a type with a C layout (E1636).
+call to the generic function gets the alignment Jac holds its type with, 8 for an
+object.
 
-When `neojac port` translates a struct update such as
+When `exojac port` translates a struct update such as
 `Span { start: next(), ..previous() }` on a local `Copy` value record, it evaluates
 the explicit fields in written order, then evaluates `previous()` once and copies
 the omitted fields. Even an update that supplies every field runs the base
 expression. Updates that require a field move or borrow give E4001.
 
 `Clone` is the interface the import gives of `std`'s trait, to which a Jac struct conforms and,
-by the annex neojac ships, `int`, `str` and the sized numbers do:
+by the annex exojac ships, `int`, `str` and the sized numbers do:
 
 ```jac
 import from std.clone { Clone }
@@ -1737,9 +1766,9 @@ b'ab<7>'
   implementation. Keep uses that borrow the indexed scalar in Rust.
 - **A local record can use shared storage.** Port translates `Arc::new(record)`
   to `LocalArc[Record].new(record)` from `rust` when the record has no native
-  representation. The record must be concrete, with no borrowed storage,
-  interior mutation or observable destructor. A one-element tuple holds
-  the record. `handle.get()` lends it for reading. `handle.clone()` shares
+  representation. The record must be concrete, with no borrowed storage
+  and no observable destructor. It may hold cells, locks and atomics,
+  which every clone shares. A one-element tuple holds the record. `handle.get()` lends it for reading. `handle.clone()` shares
   the allocation, and `handle.ptr_eq(other)` checks whether the two handles
   share it. Distinct allocations compare false even for equal records.
 
@@ -1800,16 +1829,15 @@ b'ab<7>'
   use observes only its length or byte values. A call that observes a
   pointer rules out this copy.
 - **A ported byte writer can work on part of a fixed array.** For example,
-  `write(8, &mut data, ByteBounds(2, 4))` lends positions 2 through 5 of
-  an `array[u8, 8]`. Import `ByteBounds` from `rust`. The capacity is known
-  at compile time, including through a generic function or a static method
-  of a local trait. A writer can narrow its own view with
-  `dst = &mut dst[1..]` in Rust. Port refuses rebinding to a different array.
-  To copy into a view, `rust.copy_from_bytes(8, &mut data, bounds, raw)`
-  takes a `bytes` source. With another fixed array, use
-  `rust.copy_from_array(8, &mut data, bounds, 6, &other, ByteBounds(1, 4))`.
-  Both functions validate the views and require equal lengths before writing.
-  Invalid bounds or unequal lengths raise `RustPanic`.
+  `write(slice_mut(&mut data).sub(2, 6))` lends positions 2 through 5 of
+  an `array[u8, 8]`. Import `slice_mut` from `rust`; it gives a `SliceMut[u8]`,
+  which holds the loan of the array while it is used, and `slice_of(&data)` a
+  `SliceRef[u8]` that only reads. A writer can narrow its own view with
+  `dst = &mut dst[1..]` in Rust, or move it to another array.
+  To copy into a view, `view.copy_from(slice_of(&other).sub(1, 4))` takes
+  another slice, and `rust.copy_bytes(view, raw)` a `bytes` source.
+  Both require equal lengths before writing. An invalid range or unequal
+  lengths raise `RustPanic`.
 - **A subscript is the `Index` conformance the import gives for each key**: every `impl Index<K>
   for T` whose key its type fixes is a conformance of `T`'s class to `rust`'s `Index[K, V]`,
   `V` its `Output`, and each `impl IndexMut<K>` to `IndexMut[K, V]`; a position (`usize`) and a
@@ -1847,7 +1875,7 @@ b'ab<7>'
   `bool`, whose other inputs are numbers, `bool`s or shared references to
   vectors of those values, and whose signature allows a temporary borrow.
   Functions called through a waiting adapter use the ordinary value conversion.
-  For an immutable Rust binding such as `let item = &row[next()];`, `neojac port`
+  For an immutable Rust binding such as `let item = &row[next()];`, `exojac port`
   saves the vector and calls `next()` once at the binding. A later `let alias = item;`
   refers to the same element. A call through either name lends that element to Rust.
 - **A Rust function or method that takes a shared reference to a tuple of
@@ -1862,7 +1890,7 @@ b'ab<7>'
   `slice_bytes_from(b, start)` for `&b[start..end]` and `&b[start..]`, `slice_str` and
   `slice_str_from` for a `&str`, whose bounds are UTF-8 byte offsets. Each panics where Rust
   panics (a bound past the end, reversed bounds, a bound inside a character), where Jac's slicing
-  would clamp: `neojac port` writes them for Rust's ranges.
+  would clamp: `exojac port` writes them for Rust's ranges.
 
 ```jac
 import from rust { RustPanic, slice_bytes, slice_str_from }
@@ -1906,7 +1934,7 @@ with entry {
 3 3
 1 True
 b'el' llo
-panic: byte index 2 is not a char boundary; it is inside 'é' (bytes 1..3) of `héllo`
+panic: start byte index 2 is not a char boundary; it is inside 'é' (bytes 1..3 of string)
 ```
 
 ### Slices, iterators and generic methods
@@ -1969,6 +1997,11 @@ panic: byte index 2 is not a char boundary; it is inside 'é' (bytes 1..3) of `h
   the vector borrowed. The two types have separate storage and cannot be
   passed in place of each other.
 
+  `ListView[Point].of(&points)` is a shared slice of a list that borrows it, so
+  a struct may keep it in a field. `view_item(view, i)` lends an item for as
+  long as the list is lent, past the view itself, and `view_get(view, i)`,
+  `view_first(view)` and `view_last(view)` give a `Shared[T] | None`.
+
   For a list of optional `Copy` records, a Rust slice can borrow the
   original storage. `ListView[Point | None].of(&points)` reads the
   list. `ListViewMut[Point | None].of(&mut points)` permits indexed
@@ -1987,7 +2020,7 @@ panic: byte index 2 is not a char boundary; it is inside 'é' (bytes 1..3) of `h
   unsupported.
 
   To store an iterator over a range of plain records in a Jac list, use
-  `ListIter[Point].of(&points, start, end)` from `rust`. The bounds are
+  `ListIter[Point].of(&points, start, end)` from `rust.iter`. The bounds are
   `usize` values. Omit `end` to use the rest of the list, or both bounds
   for the whole list. The constructor checks the range immediately.
   `next()` returns a `Shared[Point]` holding a reference to the next element,
@@ -1997,12 +2030,12 @@ panic: byte index 2 is not a char boundary; it is inside 'é' (bytes 1..3) of `h
   Debug output shows the remaining items without advancing the iterator.
 
   A local mutable range into a numeric vector such as `Vec[i32]` uses
-  `s = vec_range_mut(&mut v, a, b)` from `rust`. The helper checks the bounds when it
-  borrows the vector. Omit `b` for the rest of the vector. A write such as
-  `s.data[s.index(i)] += 1;` checks `i` within the range and updates the original element.
+  `s = SliceMut[i32].of(v.as_mut_ptr(), v.len(), &mut v).sub(a, b)` from `rust`. The call
+  checks the bounds when it borrows the vector. `sub_from(a)` takes the rest of the vector.
+  A write such as `s[i] += 1;` checks `i` within the range and updates the original element.
   A closure can capture this view while the loan is live. For a shared read, use
-  `s.data.as_slice().sub(s.start, s.end)`. To keep an independent copy after changing
-  `v`, call `to_vec()` on the shared slice first.
+  `s.shared()`. To keep an independent copy after changing `v`, call `to_vec()` on
+  `v.as_slice().sub(a, b)` first.
 - **A slice's methods are a `Vec`'s**, as Rust reaches them through `Deref`: `v.sort()`,
   `v.contains(&x)`, `v.starts_with(b)`, `v.to_vec()` of a `Vec[u8]`.
 - **Every class has the methods Rust's lookup reaches through `Deref`**, those that take `self`
@@ -2130,7 +2163,17 @@ panic: byte index 2 is not a char boundary; it is inside 'é' (bytes 1..3) of `h
   lent for the call; `int` is `i64`, `float` is `f64`, a `bool` is `bool`, and a sized number is
   its own type (`u8(2)` is `u8`); a value of a Rust type is that type. An argument of a type the
   parameter's bounds do not hold for (`counter.add_any("three")` of an `N: Into<u32>`) is E1625.
-- **A type parameter no argument is the type of is named at the call**:
+- **A type parameter inside an argument's type is found from the argument too.** With
+  `fn window<T: 'static>(&mut self, spec: Spec<T>) -> T`, `a.window(Spec[i64].new(42))` calls
+  `window::<i64>`, since the `Spec[i64]` it is given says what `T` is. A lent argument
+  (`spec: &Spec<T>`) says it the same way.
+- **A type parameter a closure is given is found from the lambda's parameter.** With
+  `fn on_change<S: 'static>(&self, f: impl Fn(&mut App<S>, f32) + 'static)`,
+  `s.on_change(lambda (app: &mut App[i32], v: f32) { ... })` calls it with `S` as `i32`. What a
+  lambda is declared to return says a parameter that the closure returns. The lambda has to write
+  the type: one whose parameter has none, and a function given by its name, say nothing, and the
+  call then names the type argument, `s.on_change[i32](...)`.
+- **A type parameter no argument says is named at the call**:
   `o.zip[u32](p)`, `re.find_iter[str](text)`. A type argument is a number type or `str`, which
   names Rust's `str` (`Matches[str]`). Each instance a program names is made for it, as a C++
   member template's is. Called with no type named, such a method is E5138, which says that the
@@ -2160,6 +2203,14 @@ panic: byte index 2 is not a char boundary; it is inside 'é' (bytes 1..3) of `h
   record or enum without lifetime parameters. It must appear once as a
   whole input and once as a direct type argument of the result. Rust
   checks the method with a separate lifetime for each input.
+- **A trait method taking `&self` or `&mut self` is called on what Rust lends it.** With
+  `import from "cargo:bstr.ByteSlice" { find_byte, find }`, `find_byte[[u8]](line, 10)` is
+  `<[u8] as ByteSlice>::find_byte(line, 10)` of a `bytes`, and
+  `find[[u8], &str](line, "ab")` names the method's own type argument after `Self`. With
+  `import from "cargo:bstr.ByteVec" { push_str }`, `push_str[Vec[u8], &str](v, "z")` changes the
+  `Vec` it is given. A result that borrows can borrow only the receiver, so the method's other
+  arguments then hold no lifetime. Name a method that its crate hides from its documentation the
+  same way.
 - **A function of another crate generic over its input is called both ways too**:
   `loudly("quiet")` gives a `pub fn loudly(s: impl AsRef<str>)` its `&str`, and
   `decode_last_utf8[Slice[u8]](b)` calls `bstr`'s
@@ -2198,12 +2249,12 @@ panic: byte index 2 is not a char boundary; it is inside 'é' (bytes 1..3) of `h
 - **`rust.char_is_whitespace(c)`** is Rust's `char::is_whitespace`: whether `c` has Unicode's
   White_Space property, as Rust's table gives it. Python's `isspace` also counts U+001C to U+001F,
   which are not White_Space: `char_is_whitespace("\x1c")` is `False` where `"\x1c".isspace()` is
-  `True`. `neojac port` writes it for a `char`'s `is_whitespace()`.
+  `True`. `exojac port` writes it for a `char`'s `is_whitespace()`.
 - **`rust.char_escape_default(c)` and `rust.str_escape_default(s)`** are the text Rust's
   `char::escape_default` and `str::escape_default` make: a tab, a return and a new line as `\t`,
   `\r` and `\n`, a backslash and both quotes behind a backslash, printable ASCII (U+0020 to
   U+007E) as it is, and every other char as `\u{..}`, its code point in lowercase hex
-  (`char_escape_default("é")` is `\u{e9}`). `neojac port` writes them for the two calls.
+  (`char_escape_default("é")` is `\u{e9}`). `exojac port` writes them for the two calls.
 
 ```jac
 import from rust { RustPanic, Slice }
@@ -2341,7 +2392,7 @@ For `&mut &mut Token`, use `Box[&mut Token].new(token)`. Both loans must
 be scoped to the call. A native function can replace the reference in
 this box and a later call on the same box sees that replacement.
 
-`neojac port` creates a box when a call needs the address of an immutable
+`exojac port` creates a box when a call needs the address of an immutable
 reference binding or when a mutable reference binding is used only in
 scoped calls and shared reads. A shared read borrows the current referent.
 Moving the mutable reference into a second local requires a separate proof
@@ -2375,7 +2426,9 @@ cannot take this loan.
   returns a shared reference to that path. Two bindings made by separate
   calls have different addresses when passed as `&&Path`, even if both
   point to the same path. Returning a shared path field copies the
-  reference and preserves the borrow of its owner.
+  reference and preserves the borrow of its owner. A `str` conforms to the
+  bound as Rust's `&str` does: `starts[str]("a/b")` calls a `def starts[P:
+  AsRef[Path]](p: P)`, and the path it reads keeps the text it was made of.
 - **Trait implementations on shared references** belong to the same class.
   For an unsized `Chunk<T>`, Jac's `Chunk[u8]` holds Rust's `&Chunk<u8>`.
   A call to `Score[u32].score(value, k)` selects the implementation of
@@ -2426,7 +2479,7 @@ the owner (E1306).
 - **A `Vec` Rust lends** (`&Vec`, a `Vec[Vec[u8]]`'s item by index) has no view (`BufferError`):
   what lends it may change it through calls Jac does not see.
 - An extension module's class whose `__buffer__` gives such a view gives Python the same buffer
-  ([Packages](../toolchain/packages.md)); `neojac port` writes PyO3's `__getbuffer__` that fills a
+  ([Packages](../toolchain/packages.md)); `exojac port` writes PyO3's `__getbuffer__` that fills a
   view of a field's `Vec` so ([Porting Rust](port-rust.md)).
 
 ```jac
@@ -2494,11 +2547,11 @@ there it is `rust`'s `Option[T]`, whose `Some` and `None` stay apart whatever `T
 (`Option<()>` is `Option[None]`, `Option<Option<u32>>` is `Option[u32 | None]`), with `Some`,
 `None`, `is_some`, `is_none`, `unwrap`, `expect`, `unwrap_or`, and `held()`, its `T | None`.
 Rust's unit as a type argument of a Rust type is `None`: `Result<(), Error>` is `Result[None, Error]`.
-`neojac port` writes these for a crate's `Result`s
+`exojac port` writes these for a crate's `Result`s
 ([Porting Rust](port-rust.md)), with a `Display` impl as `__str__` and a derived `Debug` as
 `__repr__`.
 
-When a Jac result holds a payload with an observable destructor, `neojac port` uses
+When a Jac result holds a payload with an observable destructor, `exojac port` uses
 `rust.OwnedResult[T, E]`. The result owns the active payload. For example, an `Ok` arm can
 hold an inline struct while the `Err` arm owns a file. Extracting the struct gives a copy.
 Extracting the file transfers responsibility for closing it to the new owner. Port
@@ -2524,7 +2577,12 @@ def halves(n: int) -> Result[tuple[int, int], Fault] {
 
 with entry {
     r = halves(8);
-    print(r.is_ok(), r.unwrap(), halves(3).err().unwrap().code, halves(3).unwrap_or((0, 0)));
+    print(
+        r.is_ok(),
+        r.unwrap(),
+        halves(3).err().unwrap().code,
+        halves(3).unwrap_or((0, 0)),
+    );
     try {
         halves(5).unwrap();
     } except RustPanic as e {
@@ -2563,7 +2621,7 @@ or gives `None`. Jac rejects mutating `err` while the loan is live or returning 
 from a function where `err` is local. The option also supports `is_none()`.
 An iterator that declares its object bound as `'a` lacks this proof.
 
-`neojac port` writes a `Result<T, Box<dyn Error>>` as
+`exojac port` writes a `Result<T, Box<dyn Error>>` as
 `Result[T, DynError]`, and `?` of an error moves it into the `DynError`, as Rust moves it into
 the box (`boxed: DynError = fault.into();`): another crate's error by the `Into` the import
 gives it (with `import from std.convert { Into }`), and `rust`'s own `TryFromIntError` or
@@ -2581,7 +2639,9 @@ import from rust { DynError, Result, RustPanic }
 
 def parsed(text: str) -> Result[int, DynError] {
     if not text.isdigit() {
-        why = DynError(shown="invalid digit", debug="ParseIntError { kind: InvalidDigit }");
+        why = DynError(
+            shown="invalid digit", debug="ParseIntError { kind: InvalidDigit }"
+        );
         return Result[int, DynError].Err(why);
     }
     return Result[int, DynError].Ok(int(text));
@@ -2634,7 +2694,7 @@ Rust's `Option<T>` of a generic function's own `T` is `rust`'s `Option[T]`: whet
 value (`some`) and the value. Its `Some` and its `None` stay apart whatever `T` is, so an
 `Option<()>` and an `Option<Option<u32>>` keep their meaning, which `T | None` does not
 (`Some(None)` and `None` are one value there). `held()` gives `T | None`, `of(x)` makes one from
-it, and `unwrap`, `expect`, `unwrap_or`, `is_some` and `is_none` are Rust's. `neojac port` writes
+it, and `unwrap`, `expect`, `unwrap_or`, `is_some` and `is_none` are Rust's. `exojac port` writes
 `fn on<T>(..) -> Option<T>` as `def on[T](..) -> Option[T]`, and a call of it gives the caller the
 `Option` the caller writes for the type it gives `T`.
 
@@ -2666,7 +2726,15 @@ with entry {
     b = on[None](None, 3);
     c = on[int](4, 7);
     d = on[int | None](None, 7);
-    print(a.is_some(), b.is_some(), c.unwrap(), c.held(), b.held(), d.is_some(), d.unwrap());
+    print(
+        a.is_some(),
+        b.is_some(),
+        c.unwrap(),
+        c.held(),
+        b.held(),
+        d.is_some(),
+        d.unwrap(),
+    );
     print(Option[int].of(None).is_none(), Option[int].of(3).unwrap_or(9));
 }
 ```
@@ -2676,7 +2744,7 @@ True False 4 4 None True None
 True 3
 ```
 
-Where a Rust function takes `&mut Option<String>`, `neojac port` writes
+Where a Rust function takes `&mut Option<String>`, `exojac port` writes
 `&mut Place[str | None]`. The `rust` module's `Place[T]` is a struct with a single
 field, `value`. A local lent to the function holds its optional value there.
 Passing the loan on lends the same storage, so `*slot = None` writes
@@ -2690,7 +2758,7 @@ cannot use this representation for its argument or result. The layout of
 and marks the incompatible boundary in the [draft](../toolchain/port.md).
 
 For a record such as `Point` that becomes a Jac struct, a mutable loan
-of `Option<Point>` uses `&mut OptionPlace[Point]`. Each present value has
+of `Option<Point>` uses `&mut Option[Point]`. Each present value has
 its own entry. `insert` replaces that entry. `get_or_insert` and
 `get_or_insert_with` keep it if present, and only the latter waits until
 the slot is empty to run its initializer. The result borrows the entry's
@@ -2709,7 +2777,7 @@ entry. An owner can derive `Debug`, which displays the optional value.
 A fixed layout, type or constant parameters, other derives or observable
 destruction require a different storage contract.
 
-Rust's `RefCell<T>` of what `neojac port` writes as Jac's own is `rust`'s `RefCell[T]`.
+Rust's `RefCell<T>` of what `exojac port` writes as Jac's own is `rust`'s `RefCell[T]`.
 `borrow()` gives a `Ref[T]` and `borrow_mut()` a `RefMut[T]`: a guard, which an `own` local holds
 until its scope ends, as Rust's does, and what it lends is `guard.cell.value`. A `borrow_mut()`
 while a guard of the cell lives, or a `borrow()` while a `RefMut` does, raises `RustPanic` with
@@ -2826,9 +2894,13 @@ RefCell already mutably borrowed
   signature gives no origin, including a fresh lifetime for each invocation in
   `for<'a> FnMut(Id<'a>) -> Id<'a>`, the import declines the callback.
   Rust cannot keep a callback that needs these handles past the call.
-- An argument is kept only in one whose type can hold it, a lifetime or a type
-  parameter among what it names: `TraitRef::new_from_args(tcx, did, args)` keeps `args` in the
-  handle `tcx` and nothing in `did`.
+- An argument can keep another when their types share a lifetime or type
+  parameter. For example, `TraitRef::new_from_args(tcx, did, args)` can keep
+  `args` in the handle `tcx`. A concrete `Copy` value passed by value cannot
+  keep another argument in the caller’s copy when its fields and everything
+  they reference are read-only. The result can still borrow that argument.
+  Jac checks the field types recursively and keeps the original restriction
+  when a field is opaque or could reach mutable storage.
 - **A value lent by a `str` or `bytes` argument keeps it.** `from_utf8(b)` gives a
   `Result[&str, Utf8Error]` that borrows the bytes made of `b` for the call: the value holds them
   for as long as it lives, and what it lends on (`decoded.ok()`, `unwrap()`) holds them too.
@@ -2933,7 +3005,7 @@ héhéhé True True
 
 An item rustc reports that Jac cannot bind is left out with its reason (E5138), where it is
 imported and, for a method, where it is called: a type that borrows and is not offered as above,
-a method generic over a type no argument is of, a closure that is `Send`, a mutable reference
+a method generic over a type no argument says, a closure that is `Send`, a mutable reference
 to an unsized struct, a type no crate gives a public path. Leaving one out never keeps the rest
 of the program from building. An item of a kind Jac
 does not import (a constant the interface does not give, a static, a module, a macro) is E5138
@@ -2985,6 +3057,11 @@ The four naps take the time of one. `gate.pass` returns once another thread has 
 - **An `extern "C"` function is given only what no other thread can change meanwhile**: a number,
   a `bool`, a `str`, `bytes`, a `ptr`, a function, a record, a local given by `&`. Anything else,
   a `bytearray` say, is E1308.
+- **A Jac task can share an opaque Rust handle** when rustc confirms both
+  `Send` and `Sync` for the exact type and the handle carries no loans.
+  For example, `opening = flow opener(gate);` can pass a gate backed by a Rust
+  mutex while the caller waits on that same gate. An `Rc`-backed handle is
+  rejected with E1308. The usual scope rules for destruction still apply.
 - **A method needs a value another thread may be given**: one that is `Send`, or `Sync` for a
   method that takes `&self`, which rustc says of each type. A task of a method of any other value
   is E1308, and so is one given another Rust value as an argument.
@@ -2997,7 +3074,7 @@ The four naps take the time of one. `gate.pass` returns once another thread has 
 
 ### Porting a Rust worker
 
-For a direct closure in `std::thread::spawn(move || work())`, `neojac port`
+For a direct closure in `std::thread::spawn(move || work())`, `exojac port`
 uses `JoinHandle[T].start` from `rust`. It starts a Jac thread on a host that
 supports threads. Rust checks `Send` and `'static` at the original call.
 The worker takes a snapshot of each scalar and can take a whole native
@@ -3090,21 +3167,21 @@ graph import {
   with a `Cargo.toml` that `jac.toml` does not hold is a dependency, one module whole, and so is a
   crate from crates.io. An import of another crate is cargo's, in the manifest.
 - Code differs by platform (`#[cfg(windows)]`), so a crate is read for the platform being built
-  and for every other platform neojac builds Rust for whose standard library is at hand. A reading
+  and for every other platform exojac builds Rust for whose standard library is at hand. A reading
   never compiles a standard library. Where one is missing, an import no reading holds may be one
   that platform compiles, so a wire is not reported as declaring nothing (E1147) until every
   platform has been read; an import no wire declares (E1575) is reported from any.
 - A reading is kept in the store by what the crate holds (its manifest and every `.rs` file
-  under it), the platforms read, and the neojac that read it; it names the crate's files from the
+  under it), the platforms read, and the exojac that read it; it names the crate's files from the
   crate's directory. A copy of the project in another directory is checked from the same reading.
-- These wires are checked by every command ([What a command judges](../language/modules-wiring.md#what-a-command-judges)), whether the program at hand uses the crate or not, and mended by `neojac fmt --fix`. A
+- These wires are checked by every command ([What a command judges](../language/modules-wiring.md#what-a-command-judges)), whether the program at hand uses the crate or not, and mended by `exojac fmt --fix`. A
   `macro_rules!` macro called by its textual scope leaves no path in what rustc resolves, and is
   not an import here.
 
 ## How it is built and linked
 
-- **cargo plans, neojac compiles.** cargo resolves and fetches the dependencies from `Cargo.lock`
-  and says what to build; neojac runs rustc on each crate, and each build script and procedural
+- **cargo plans, exojac compiles.** cargo resolves and fetches the dependencies from `Cargo.lock`
+  and says what to build; exojac runs rustc on each crate, and each build script and procedural
   macro, as cargo would. A build script's output lines mean what they mean to cargo, in both
   spellings (`cargo::rustc-link-lib=static=cadd` and `cargo:rustc-link-lib=static=cadd`).
 - **A crate is built as its cargo workspace builds it.** cargo plans a crate at the root of the
@@ -3150,7 +3227,7 @@ graph import {
   `rustc-env` directives for the selected target. A script can omit a key, in which
   case the result is `None` if the key is also absent from the environment. An input
   supplied only by the calling process gives [E5190](../reference/diagnostics/e51-2.md#e5190).
-  For a direct `option_env!` with a supported literal key, `neojac port` keeps the
+  For a direct `option_env!` with a supported literal key, `exojac port` keeps the
   Cargo manifest and writes the key into Jac. A change to the supplied value takes
   effect on the next build. Keep `env!`, nested macro reads and toolchain paths such
   as `OUT_DIR` in Rust.
@@ -3164,15 +3241,30 @@ graph import {
   name, the build reads configuration from that member's directory and its
   ancestors. Multiple callers must resolve the same joint build. If they
   disagree, [E5190](../reference/diagnostics/e51-2.md#e5190) names both directories.
+- **A crate's Cargo features** are its `default` ones, and those `jac.toml` chooses in
+  [`[build.cargo."<directory>"]`](../reference/jac-toml.md#buildcargodirectory). `features` are in
+  every build. `debug-features` are in all but a `--release` one: what tests and tools use
+  (a headless back end, an inspector) and a shipped program leaves out. `default-features = false`
+  leaves out the crate's `default`.
+
+  ```toml
+  [build.cargo.engine]
+  features = ["simd"]
+  debug-features = ["headless"]
+  ```
+
+  An item behind a feature is imported where the build has the feature, and is E1145 where it has
+  not. Each project's `jac.toml` speaks for its own crates, whoever builds them. A feature the
+  crate does not have is cargo's error (E5137).
 - **Build scripts** receive the resolved flags in `CARGO_ENCODED_RUSTFLAGS`,
   separated by ASCII unit separators. The script environment omits `RUSTFLAGS`.
   Flags that enable a target feature affect `CARGO_CFG_TARGET_FEATURE`.
   `CARGO_CFG_FEATURE` lists the package's enabled features, separated by commas.
   `CARGO_CFG_DEBUG_ASSERTIONS` is present when the profile enables debug assertions.
-- **`NEOJAC_DEPENDENCY_DIGEST`** is in every crate's compile environment: a digest (a multiple of
+- **`EXOJAC_DEPENDENCY_DIGEST`** is in every crate's compile environment: a digest (a multiple of
   64 hex characters) of what the crates it depends on are, their artifacts and the native
   libraries they link, by content and never by path. A crate that reads it
-  (`env!("NEOJAC_DEPENDENCY_DIGEST")`) can say exactly which build of its dependencies it was
+  (`env!("EXOJAC_DEPENDENCY_DIGEST")`) can say exactly which build of its dependencies it was
   linked with. Keep the crate that supplies this value in Rust and
   [port its callers](../toolchain/port.md) separately. A section initialized
   from this value must reflect the dependencies of the actual build. A
@@ -3183,10 +3275,12 @@ graph import {
   moment compile it once: one does, and the other does the rest of its work, waits for that
   crate if it has nothing else to do (`waiting for the crates another build is compiling`), and
   reads it.
-- **`--release`** compiles the crate whose items the Jac binds to bitcode, which optimizes with the
+- **`--release`** of a program with no [packages](../toolchain/packages.md) compiles the crate
+  whose items the Jac binds to bitcode, which optimizes with the
   program's Jac and C, so calls inline across the languages both ways. Of a crate whose Rust
   items the program imports too, it is the shims that are so compiled: the crate's
-  `extern "C"` functions are called, not inlined.
+  `extern "C"` functions are called, not inlined. In a program with packages, Rust is
+  optimized on its own and called.
 - **Each Rust module links as a unit of its own**, which shows the rest of the program only its
   interface: the names the Jac imports of it, and, for a module wired into a C module, the
   symbols that C module calls. Every other symbol of it, a `#[no_mangle]` one or one of the C its
@@ -3202,7 +3296,7 @@ graph import {
 - **Panics and memory.** A panic unwinds inside Rust and aborts the program at an `extern "C"`
   boundary, as Rust defines (`panic in a function that cannot unwind`). Rust allocates with the C
   library's allocator; memory crossing the boundary is freed by the side that allocated it.
-- **Targets.** A program with Rust modules builds for every platform `neojac build` does but
+- **Targets.** A program with Rust modules builds for every platform `exojac build` does but
   `wasm32-wasi`, with `--target` and `--release` as usual; another target's Rust standard library
   is compiled the first time, as [Rust](rust.md) describes.
 

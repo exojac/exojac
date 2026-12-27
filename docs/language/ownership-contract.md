@@ -6,7 +6,7 @@ keywords: nogc contract, ownership contract, enforce, exempt, memory.enforce, me
 
 A module held to the ownership contract proves, when it compiles, where
 every heap value it makes is freed, so it needs no reference counts and no
-cycle collector. `neojac check` reports every place the contract is broken.
+cycle collector. `exojac check` reports every place the contract is broken.
 Two things hold a module to it:
 
 - **The `nogc` memory profile** (`--memory nogc`, or `profile = "nogc"` in
@@ -172,7 +172,7 @@ with entry {
 }
 ```
 
-Under `nogc`, `neojac check` reports:
+Under `nogc`, `exojac check` reports:
 
 ```text
 error[E1406]: module global 'cache' would hold heap storage for the program's lifetime, which the owned world cannot free (enforced by the nogc profile)
@@ -279,4 +279,4 @@ list of structs holding strs is packed and owns them.
 ## Differences from the reference design
 
 The reference design reports a profile it does not know, or `enforce` and `exempt` under
-`nogc`, as warnings. neojac makes each an error.
+`nogc`, as warnings. exojac makes each an error.

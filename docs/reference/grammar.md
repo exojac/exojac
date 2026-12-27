@@ -1,21 +1,21 @@
 ---
-description: The grammar of Jac, every rule, as neojac's parser accepts it.
+description: The grammar of Jac, every rule, as exojac's parser accepts it.
 ---
 # Grammar
 
-The whole syntax of Jac in EBNF, read out of neojac's parser, so it is exactly what the parser accepts. `neojac docs <rule>` prints one rule and the pages that explain it: `neojac docs archetype`.
+The whole syntax of Jac in EBNF, read out of exojac's parser, so it is exactly what the parser accepts. `exojac docs <rule>` prints one rule and the pages that explain it: `exojac docs archetype`.
 
 - `a b` is a sequence, `a | b` a choice, `a?` optional, `a*` zero or more, `a+` one or more.
 - Text in quotes is a keyword or an operator, written as it is.
 - An UPPERCASE name is a class of tokens, which the lexical rules at the end define.
 - A file named `archwire.jac` is an `archwire`, and every other file a module's elements. In an archwire the `ARCHWIRE_KEYWORD` words are keywords as well, so `KEYWORD` there is either class; in every other file they are names.
 
-This page is written by `neojac grammar compiler/parsing/parser.jac --page -o docs/reference/grammar.md`.
+This page is written by `exojac grammar jac/parsing/parser.jac --page -o docs/reference/grammar.md`.
 
 ```ebnf
-# The Jac grammar, read out of neojac's parser. Do not edit it by hand:
-# `neojac grammar compiler/parsing/parser.jac -o compiler/parsing/jac.spec` regenerates it, and
-# tests/driver/commands.jac fails while it differs from what the parser accepts.
+# The Jac grammar, read out of exojac's parser. Do not edit it by hand:
+# `exojac grammar jac/parsing/parser.jac -o jac/parsing/jac.spec` regenerates it, and
+# tests/exojac/commands.jac fails while it differs from what the parser accepts.
 # Terminals in quotes are keywords and operators; UPPERCASE names are token
 # classes, defined by the lexer (the lexical rules close this file).
 # A file named archwire.jac is an `archwire`, and every other file a module's
@@ -102,11 +102,11 @@ import_rule ::= "edge" NAME ":" module_pattern ("|" module_pattern)* "-->" modul
 
 import_wire ::= ("lazy" | "comptime")? ("include" | "type")? wire_module_path ("++>" | "-->") ("[" (wire_target ("," wire_target)* ","?)? "]" | wire_target ";"?)
 
-space_decl ::= "space" NAME ":" (KEYWORD | NAME) "{" (("entry" wire_module_path | STRING | module_pattern ("|" module_pattern)*) ";")* "}"
+space_decl ::= "space" NAME ":" (KEYWORD | NAME) "{" (("entry" wire_module_path | STRING | "portable"? module_pattern ("|" module_pattern)*) ";")* "}"
 
 app_decl ::= "app" NAME "{" (NAME "has" NAME ("." NAME)* ("," NAME ("." NAME)*)* ";" | ("run" | "serve") name_list)* "}"
 
-package_decl ::= "package" NAME "{" ("ship" name_list)* "}"
+package_decl ::= "package" NAME "=" NAME ";"
 
 layer_decl ::= "layer" NAME "{" (layer_decl | STRING layer_decl | module_pattern ("|" module_pattern)* ";")* "}"
 
@@ -243,6 +243,7 @@ stmt ::=
     | report_stmt
     | docstring_target
     | ability
+    | decorated_local
     | decorated
     | archetype
     | impl_def
@@ -358,6 +359,8 @@ delete_stmt ::= "del" expression ("," expression)* ";"
 visit_stmt ::= "visit" (":" expression ":")? expression (else_stmt | ";")
 
 report_stmt ::= "report" expression ";"
+
+decorated_local ::= decorators NAME assignment
 
 assignment ::= (":" (ownership_prefix pipe | "own" | "lin"))? ("=" value_or_yield ("=" value_or_yield)* | ("+=" | "-=" | "*=" | "/=" | "//=" | "%=" | "**=" | "@=" | "&=" | "|=" | "^=" | "<<=" | ">>=" | "+%=" | "-%=" | "*%=" | "+|=" | "-|=" | "*|=") value_or_yield)? ";"?
 
@@ -530,11 +533,9 @@ spawn_expr ::= "spawn" unpack | unpack ("spawn" unpack)*
 
 unpack ::= "*" ref | ref
 
-ref ::=
-    dyn_type
-    | ("own" | "imm") await_expr
-    | "&" ("mut" await_expr | await_expr)
-    | await_expr
+ref ::= ("own" | "imm") referred | "&" ("mut" referred | referred) | referred
+
+referred ::= dyn_type | await_expr
 
 dyn_type ::= "dyn" await_expr ("&" await_expr)*
 
@@ -567,8 +568,9 @@ KEYWORD ::=
 
 ARCHWIRE_KEYWORD ::=
     "layers" | "layer" | "spaces" | "space" | "app" | "run" | "serve" | "package"
-    | "ship"
 
+# In a field of an f-string, a `:` outside every bracket starts the format, whatever
+# follows it: `f"{x:=5}"` pads x, and `f"{(x := 5)}"` assigns to it.
 OPERATOR ::=
     "<-->" | "<++>" | "<--" | "<++" | "<-:" | "<+:" | "<<=" | "</>" | "<=" | "<<" | "<|"
     | "<:" | "<." | "</" | "<>" | "<" | "-->" | "->:" | "-%=" | "-|=" | "->" | "-="

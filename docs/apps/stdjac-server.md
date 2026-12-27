@@ -5,7 +5,7 @@ keywords: restspec, HTTPMethod, schedule, job, Job, JobNote, JobFailed, limit, c
 # The server's words
 
 These are the words for what a served program is made of, beside its endpoints
-([Serving a space](server.md), `neojac docs apps/server`): the functions it serves at paths of
+([Serving a space](server.md), `exojac docs apps/server`): the functions it serves at paths of
 their own, the ones it runs on a schedule, its jobs and its limits. The decorators that say so
 of a function are built in: a program says them without importing them. A [plugin](plugins.md)
 imports the contract it carries out, which is a module of its own
@@ -34,8 +34,8 @@ function that carries one. Nothing is registered as a module starts, so no `with
 `restspec`, `HTTPMethod`, `schedule`, `limit`, `job`, `JobNote` and `Job` are built in, and a
 name of the program's own with the same spelling is the one the program means. So are `File`
 and `accepts`, which have a page of their own ([Files](files.md)). `caller`, `consume_limit`,
-`address_checked`, `JobFailed`, `static_file` ([below](#static_file)) and `write_pages`
-([below](#write_pages)) are imported from `stdjac`: `import from stdjac { JobFailed, consume_limit }`.
+`address_checked`, `JobFailed`, `static_file` ([below](#static_file)), `page_file`
+([below](#page_file)) and `write_pages` ([below](#write_pages)) are imported from `stdjac`: `import from stdjac { JobFailed, consume_limit }`.
 A built-in word that is imported, or one of those imported from a module of stdjac, is E2234.
 
 | Name | Signature | Does |
@@ -85,7 +85,7 @@ What they are given and give:
 | Type | Fields |
 |---|---|
 | `SignIn` | `fields: list[SignInField]`, `actions: list[SignInAction]`, `redirect: str`, `session: Session \| None`: a form, or a place to go, or the session of a caller known already; and `forgot: str`, the field whose value a page gives `forgot` (`""` where the plugin mails no such link) |
-| `SignInField` | `name`, `label`, `secret: bool`, `choices: list[str]` |
+| `SignInField` | `name`, `label`, `secret: bool`, `choices: list[str]`, `optional: bool` |
 | `SignInAction` | `name`, `label`, `needs: list[str]` (the fields it takes), `redirect: str` (for one done elsewhere), `keeps: dict[str, str]` (what the page that leaves for it keeps, given to `answer` beside what the caller comes back with) |
 | `Session` | `user: str`, `token: str`, `name: str` (what they are called, where that is not who they are) |
 | `DeviceSignIn` | `code: str` (what the program shows), `secret: str` (what it collects with), `lasts: int`, `every: int` (seconds: how long it may wait, and what it leaves between asking) |
@@ -119,11 +119,13 @@ token, or `""`.
 
 ## static_file
 
-`static_file(top: str, path: str, headers: dict[str, str] = {}, routes: list[str] = []) -> Response`
+`static_file(top: str, path: str, headers: dict[str, str] = {}, routes: list[str] = [], asked: dict[str, str] = {}) -> Response`
 answers a request for `path` from the directory `top` on the disk, as an app answers from the
 bundles its program carries ([Pages](pages.md)), sent with `headers` (an app passes its space's,
 [`[spaces.<space>.headers]`](../reference/jac-toml.md#a-spaces-headers)) and, when the space's
-pages are files under `pages/`, their `routes` (`"/user/:id"`, `"/docs/*"`).
+pages are files under `pages/`, their `routes` (`"/user/:id"`, `"/docs/*"`). `asked` is the headers
+of the request being answered (a `Request`'s `headers`), so that the answer can be a compressed one
+or no body at all.
 The `Response` has `status`, `ctype`, `body` (bytes) and `headers`:
 
 ```jac
@@ -190,7 +192,40 @@ with entry {
 - A file under `top`'s own `assets/` is marked to be cached for a year
   (`Cache-Control: public, max-age=31536000, immutable`), whatever `headers` says. Any other file
   is sent with `headers`' `Cache-Control`, and an HTML file it gives none with `no-cache`.
+- Every file is sent with an `ETag` made of its content. A request whose `asked` holds it
+  (`If-None-Match`) is answered 304 with no body, so a browser that keeps a file asks only whether
+  it changed.
+- Text, JSON, SVG, TTF and WebAssembly files of 1 KB or more are sent compressed
+  (`Content-Encoding: gzip`) when `asked` says the client takes gzip, with `Vary: Accept-Encoding`.
 - `static_file("", path)` raises `ValueError: static_file needs the directory it serves`.
+
+## page_file
+
+`page_file(space: str, path: str = "/", asked: dict[str, str] = {}) -> Response` answers `path` from
+the page of `space` that the program carries, as the app answers it when it is asked for: a file of
+the page, or its document. A function with a path of its own uses it to send the document with
+words of its own, such as the title and preview of what the address names:
+
+```jac
+import html;
+import from stdjac { Request, Response, page_file }
+
+@restspec(method=HTTPMethod.GET, path="/recipe/{name}")
+def:pub recipe(name: str, asked: Request) -> Response {
+    page = page_file("site");
+    title = f"<title>{html.escape(name)}</title>";
+    page.body = page.body.replace(b"<title>Recipes</title>", title.encode("utf-8"));
+    page.headers.pop("ETag", None);
+    return page;
+}
+```
+
+- `asked` is what it is to [`static_file`](#static_file). Left out, the answer is the whole file.
+- The `ETag` is the carried file's: take it out of an answer whose body you change.
+- A function's path is matched before the pages are, so the function answers `/recipe/soup` and the
+  page's router still draws it.
+- A space the program carries no page of raises
+  `ValueError: this program carries no page of a space '<space>'`.
 
 ## write_pages
 
@@ -222,13 +257,13 @@ with entry {
   the page does not have is left.
 - A space the program carries no page of raises
   `ValueError: this program carries no page of a space '<space>'`: a space the app does not serve,
-  one a `neojac dev` server serves in its place, or no space at all.
+  one an `exojac dev` server serves in its place, or no space at all.
 
 ## What else stdjac holds of them
 
 Each abstraction's words, with what connects them to its plugin, are a module of stdjac of its
 own: `stdjac.auth`, `stdjac.jobs`, `stdjac.schedule`, `stdjac.limits` and `stdjac.mail`.
-`@restspec`'s are `stdjac.routes`, and `static_file` and `write_pages` are `stdjac.static_files`'. A program names
+`@restspec`'s are `stdjac.routes`, and `static_file`, `page_file` and `write_pages` are `stdjac.static_files`'. A program names
 none of them ([stdjac](stdjac.md#what-a-program-imports)). The rest of what they hold
 (`auth_route`, `route_of`, `scheduled`, and the functions an app's start calls) is what
 `stdjac.app` serves a program with. A program does not import it.

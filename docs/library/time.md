@@ -7,7 +7,7 @@ keywords: time, time.time, time.time_ns, time.monotonic, time.monotonic_ns, time
 `time` is CPython's `time`: the clocks and `sleep`, each read from the operating system's own
 clock, and the calendar half, `struct_time`, `gmtime`, `localtime`, `mktime`, `strftime`,
 `strptime` and the local time zone, with CPython's results, exceptions and messages. It is native
-(see [The library](index.md), `neojac docs library`). For dates as objects, see
+(see [The library](index.md), `exojac docs library`). For dates as objects, see
 [`datetime`](datetime.md).
 
 ```jac

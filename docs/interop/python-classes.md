@@ -5,7 +5,7 @@ grammar: members_try
 ---
 # Classes and decorators in a cpython space
 
-A space whose host is `cpython` is Jac lowered to Python and run on neojac's CPython
+A space whose host is `cpython` is Jac lowered to Python and run on exojac's CPython
 ([Hosts](../apps/hosts.md#cpython)). There, Python's own machinery runs on Jac's declarations: a
 class can be made by a Python base or a Python decorator, a function's decorators run as Python
 runs them, and Python reads a function's annotations and doc string. This page says what Python
@@ -22,7 +22,7 @@ graph spaces {
 }
 ```
 
-and each prints what is shown under it with `neojac run s`, written in `main.jac` below the
+and each prints what is shown under it with `exojac run s`, written in `main.jac` below the
 docstring that every module of a project opens with.
 
 ## Classes Python makes
@@ -403,8 +403,10 @@ them, so they may read the body's names too: a base an import in the function gi
 (`static has wide: any = width;`). A base that names a class of the program is that class.
 
 On a JavaScript host the base may also be a local value of type `any`. Each evaluation of
-the statement uses the current value of the base. A method or field that captures a local
-of the enclosing body is refused (E5177).
+the statement uses the current value of the base. The methods, the fields' values and the static
+fields of a `class` declared there read the body's names too, as a JavaScript closure does, and
+its own name is the class wherever the class says it. An `obj` declared in a body reads them in
+its methods and static fields; a field's default that does is refused (E5177).
 
 ### In a space of another host
 
@@ -543,7 +545,7 @@ fields) finds what the source said:
   every other host it is E0052;
 - **a parameter or a result annotated with the bare type `any` has none either**: `any` is Jac's
   word for what Python leaves unannotated, so `-> any` puts no `return` in `__annotations__`, and
-  a def `neojac port` wrote from an unannotated Python def has the annotations its source had. A
+  a def `exojac port` wrote from an unannotated Python def has the annotations its source had. A
   `typing.Any` the source wrote stays `typing.Any`.
 
 <!-- example: not checked: runs in a cpython space -->
@@ -574,7 +576,7 @@ In a cpython space, `import from jaclang.comptime { PythonAnnotation }` lets a s
 carry a Python class, type parameter or factory call as metadata. For example, the return annotation
 `-> PythonAnnotation[Record]` gives Python the class `Record`. The function can return any
 value. The checker still resolves the name `Record`. The wrapper itself has no runtime
-representation. This lets `neojac port` preserve a Python abstract method whose body
+representation. This lets `exojac port` preserve a Python abstract method whose body
 falls through and a generic decorator that writes an attribute on the function it receives.
 
 A builtin in a runtime annotation follows Python lookup too. In
@@ -704,7 +706,7 @@ With `where: any = SHELF_DEFAULT`, it would return the new list.
 `import from __future__ { annotations }` is Python's own future statement in a cpython space:
 Python postpones the module's annotations, keeping each as its text, so a raw `__annotations__`
 read gives strings and `typing.get_type_hints` gives the objects. It governs the whole module, its
-classes too, and `neojac fmt --fix` keeps it there. It also binds Python's feature object to
+classes too, and `exojac fmt --fix` keeps it there. It also binds Python's feature object to
 `annotations`, or to the name given by `as`. A second module can import that name.
 In a program of any other host it does
 nothing, and is W3009.
@@ -737,7 +739,7 @@ with entry {
 ## Doc strings
 
 A doc string is the program's in a cpython space: a function's, a class's and a module's is its
-`__doc__`, as in Python, and neither a lint rule nor `neojac fmt --fix` removes it there.
+`__doc__`, as in Python, and neither a lint rule nor `exojac fmt --fix` removes it there.
 
 <!-- example: not checked: runs in a cpython space -->
 ```jac
@@ -876,7 +878,7 @@ In a Python class you can write the receiver explicitly to keep its name, annota
 positional-only status. For example, `getter(me: "Box", /)` and
 `setter(me: "Box", value: int)` bind the instance as `me`. Python exposes those signatures
 on `Box.x.fget` and `Box.x.fset`. The property still takes no arguments on a read and one
-value on a write. For Python accessors with defaults or variadic parameters, `neojac port`
+value on a write. For Python accessors with defaults or variadic parameters, `exojac port`
 keeps the decorated functions and their original signatures.
 
 ## A module's imported names
@@ -1086,12 +1088,14 @@ In a cpython space, `import jaclang.templates as forms;` gives you CPython's
 The interpolation keeps the value and the Python spelling of the expression separately.
 A consumer decides how to format the value.
 
-When you build a wheel, neojac includes the Jac runtime modules your code imports.
+When you build a wheel, exojac includes the Jac runtime modules your code imports.
 Their Python names are private to the distribution. Import them by their Jac names
 in the source.
 
 ## Other forms Python reads as it runs
 
+- **`__class__` in a method of a class Python makes** is the class that declares the method, as
+  in Python, also where a subclass's object calls it.
 - **`super()` in a `class def` of a class Python makes** is Python's: it reaches the base's
   classmethod, as `super().fromkeys(...)` does in Python.
 - **`def __exit__(self, *args, **kwargs)`** is a context manager's exit, as Python takes it, with
@@ -1117,5 +1121,5 @@ in the source.
 | E5175 | Outside a cpython space: an `if` among a class's members that is not `comptime` |
 | E5220 | Outside a cpython space: a `try` among a class's members |
 | E5176 | Outside a cpython space: a class in a code body |
-| E5177 | On a JavaScript host a method or field of a local class captures a name of the enclosing body |
+| E5177 | On a JavaScript host the default of a field of an `obj` declared in a code body reads a name of that body |
 | E0077 | A member declared in two arms of a class body's `if` or `try`, but a static of one annotation |

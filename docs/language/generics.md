@@ -11,9 +11,9 @@ that each use gives, written or found from the arguments. Generic code is
 checked once, where it is declared, against what its parameters' bounds
 provide. The same brackets hold compile-time value parameters
 (`[comptime N: int]`), described on
-[Compile-time parameters](comptime-parameters.md) (`neojac docs value
+[Compile-time parameters](comptime-parameters.md) (`exojac docs value
 parameter`), and give classes type parameters, described on
-[Generic classes](generics-classes.md) (`neojac docs generic class`).
+[Generic classes](generics-classes.md) (`exojac docs generic class`).
 
 ## Syntax
 
@@ -189,6 +189,32 @@ def keep[T](value: T) -> T {
 with entry {
     row: imm Buffer = Buffer(42);
     assert keep[imm Buffer](row) is row;
+}
+```
+
+A loan of an immutable argument is the frozen value itself: where `T` is
+`imm Buffer`, a method that returns `&T` or `&mut T` returns an
+`imm Buffer`. The result keeps the buffer alive after its holder ends or
+replaces it, and writing through it is E1309.
+
+```jac
+obj Buffer {
+    has n: int;
+}
+
+obj Holder[T] {
+    has value: T;
+
+    def look(self: &Self) -> &T {
+        return &self.value;
+    }
+}
+
+with entry {
+    holder = Holder[imm Buffer](Buffer(42));
+    first = holder.look();
+    holder.value = Buffer(7);
+    print(first.n, holder.look().n);  # 42 7
 }
 ```
 

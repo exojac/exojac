@@ -1,6 +1,6 @@
 ---
 name: writing-a-plugin
-description: Use when writing or changing a neojac plugin - a package that carries out one of the language's abstractions (store, auth, transport, llm, jobs, schedule, limits, files, mail, ui, bundler) - deciding between a plugin and a library, the package's jac.toml, a class whose fields are its settings, a ui or bundler plugin's table, declaring it by path in a project, picking it with JAC_<ABSTRACTION>, and what a build refuses.
+description: Use when writing or changing an exojac plugin - a package that carries out one of the language's abstractions (store, auth, transport, llm, jobs, schedule, limits, files, mail, ui, bundler) - deciding between a plugin and a library, the package's jac.toml, a class whose fields are its settings, a ui or bundler plugin's table, declaring it by path in a project, picking it with JAC_<ABSTRACTION>, and what a build refuses.
 ---
 # Writing a plugin
 
@@ -14,29 +14,29 @@ model's API, its components compiled for another UI library.
   already has, the project names it in `jac.toml`, and nothing imports it.
 - **Write a library** when code should call it: a function, a class, a client of some service that
   a module imports and uses by name. A library is declared in `[packages]`,
-  as a plugin is (`neojac docs toolchain/packages`). A package is one or the other, never both.
+  as a plugin is (`exojac docs toolchain/packages`). A package is one or the other, never both.
   A library may also hold pages, a browser space its own archwire declares, whose `ui` plugin is
-  one neojac ships: the one binding a library makes (`neojac docs apps/archwire`, section "A
+  one exojac ships: the one binding a library makes (`exojac docs apps/archwire`, section "A
   package's browser spaces").
 - **Neither** adds an abstraction. The language's are stdjac's; a project that needs one of its
   own declares it as a package of `kind = "abstraction"`, and its program asks for the plugin with
-  `plugin("<name>")` (`neojac docs apps/plugins`, section "A project's own abstraction").
+  `plugin("<name>")` (`exojac docs apps/plugins`, section "A project's own abstraction").
 
-Load `writing-jac` first. Using the plugins neojac ships, in an app: `building-an-app`.
+Load `writing-jac` first. Using the plugins exojac ships, in an app: `building-an-app`.
 
 ## Before you start
 
 ```sh
-neojac docs plugins            # the abstractions, their contracts, binding, settings, what is refused
-ls "$(neojac docs --path)/../abstractions/limits"   # contract.jac, jac.toml, and the plugin neojac ships
-neojac docs apps/ui-bindings   # ui and bundler plugins: their tables, a bundler's job
-neojac docs principles         # why a plugin is never imported
+exojac docs plugins            # the abstractions, their contracts, binding, settings, what is refused
+ls "$(exojac docs --path)/../abstractions/limits"   # contract.jac, jac.toml, and the plugin exojac ships
+exojac docs apps/ui-bindings   # ui and bundler plugins: their tables, a bundler's job
+exojac docs principles         # why a plugin is never imported
 ```
 
 Find the abstraction's row first: its interface is what the plugin's class conforms to, and its
-contract the one module of neojac's the plugin imports it from.
+contract the one module of exojac's the plugin imports it from.
 
-| Abstraction | Interface | Picked | The plugin neojac ships |
+| Abstraction | Interface | Picked | The plugin exojac ships |
 |---|---|---|---|
 | `store` | `store.contract.Store` | As the program starts | `abstractions/store/sqlite` |
 | `auth` | `auth.contract.Auth` | As the program starts | `abstractions/auth/accounts` |
@@ -50,9 +50,9 @@ contract the one module of neojac's the plugin imports it from.
 | `ui` | A `[ui]` table | As a space is built | `abstractions/ui/solid` |
 | `bundler` | A `[bundler]` table | As a space is built | `abstractions/bundler/vite` |
 
-Each abstraction is a directory of neojac's `abstractions/`, beside the directory `neojac docs
+Each abstraction is a directory of exojac's `abstractions/`, beside the directory `exojac docs
 --path` prints: its `jac.toml` declares it and gives its `interface_ver`, its `contract.jac` is the
-contract, and the plugins neojac ships for it are the directories beside those, each a worked
+contract, and the plugins exojac ships for it are the directories beside those, each a worked
 example. **Read the contract and the shipped plugin before you write a line**: the contract has
 every method's signature and the records that cross it (`Kept` for `files`), and the shipped
 plugin shows what each method does at its edges, what it raises and what it returns, which a
@@ -78,7 +78,11 @@ class = "window_limits.limits.WindowLimits"
    `class` is `<plugin>.<module>.<Class>`: here `WindowLimits` of `limits.jac` in the package's
    directory. `interface_ver` is the version of the abstraction's interface you wrote the plugin
    for, as the abstraction's `jac.toml` gives it: 1 for `limits` and most others, 2 for `files` and
-   `schedule`, 3 for `llm`, 4 for `auth` and `transport` (`neojac docs plugins`). It is required.
+   `schedule`, 4 for `llm`, `auth` and `transport` (`exojac docs plugins`). It is required.
+
+   A plugin for a model fills `llm`, and defines `open`, `ask` and `reads` (`exojac docs
+   by-answerers`). One for a coding agent fills `agent` (`exojac docs agent`, "A plugin of your
+   own").
 
    A scheduler returns its timers from `timers(work)`. The listener runs them.
    A transport accepts an immutable request handler in `listen` so workers can
@@ -135,7 +139,7 @@ obj WindowLimits(Limits) {
 ```
 
    - **The package keeps the lint rules, as every project does** (`writing-jac`, steps 1 and 2).
-     The class is written whole here to be read at once; `neojac fmt --fix` moves its bodies into
+     The class is written whole here to be read at once; `exojac fmt --fix` moves its bodies into
      `impl/limits.impl.jac`.
    - **A field is a setting.** `longest_wait` is what a project's `[limits.window_limits]` may
      give, and what `JAC_LIMITS_LONGEST_WAIT` overrides where the program runs. Give each a
@@ -164,7 +168,7 @@ obj WindowLimits(Limits) {
      and cannot be written in `jac.toml` (E1053).
    - **Import the abstraction's contract, `common.contract`, your libraries and the standard
      library**: nothing of stdjac, no other abstraction's contract (E2233), and never a plugin
-     (E2218). A Jac library goes in the plugin's own `[packages]`: neojac's `sqlfile`, whose
+     (E2218). A Jac library goes in the plugin's own `[packages]`: exojac's `sqlfile`, whose
      `open_db` opens a SQLite file at a layout, is one, in `libraries/sqlfile` of its tree.
      An `auth` plugin that keeps accounts somewhere of its own extends `accountbook`'s
      `AccountsAuth` (`libraries/accountbook`) and gives the `Book` they are kept in: signing in,
@@ -194,7 +198,7 @@ longest_wait = 30
 
    Or let a place provide it, and leave the project as it is: a directory whose `jac.toml` says
    `kind = "place"`, declares the plugin in `[packages]` and names it in `[provides]`
-   (`limits = "window_limits"`), with its settings in `[limits.window_limits]`. `neojac build
+   (`limits = "window_limits"`), with its settings in `[limits.window_limits]`. `exojac build
    --place <that directory>` builds the program with it in place of the standard one, for what
    the project leaves open ([Plugins](../../apps/plugins.md#the-place-a-program-is-built-for)).
 
@@ -209,7 +213,7 @@ import from common.contract { Host, Secret }
 
 obj TestHost(Host) {
     def data_dir -> str {
-        return os.environ["NEOJAC_TEST_DIR"];
+        return os.environ["EXOJAC_TEST_DIR"];
     }
 
     def upgraded(what: str) {}
@@ -244,7 +248,7 @@ with entry {
    (`starting-a-project`):
 
 ```sh
-neojac build shop -o main
+exojac build shop -o main
 ./main                                                   # [0, 0, 60]: memory_limits
 JAC_LIMITS=window_limits ./main                          # [0, 0, 30]: yours, as jac.toml set it
 JAC_LIMITS=window_limits JAC_LIMITS_LONGEST_WAIT=5 ./main   # [0, 0, 5]
@@ -252,7 +256,7 @@ JAC_LIMITS=window_limits JAC_LIMITS_LONGEST_WAIT=5 ./main   # [0, 0, 5]
 
    In an app, the variable is given to the app's program the same way:
    `JAC_STORE=jsonstore dist/api-linux-x86_64`. Keep such a project beside the plugin as its
-   test: neojac's own are `tests/driver/apps.jac`'s, which run one service under both plugins of
+   test: exojac's own are `tests/integration/apps.jac`'s, which run one service under both plugins of
    every abstraction and compare what a client prints.
 
 5. **For `ui` or `bundler`, write a table and no class.** Nothing of such a plugin runs with the
@@ -285,18 +289,18 @@ plugin = "bundle"
 minify = true
 ```
 
-   - A `bundler`'s `build` script is run as `neojac node <script> <job>`, the job a JSON file
+   - A `bundler`'s `build` script is run as `exojac node <script> <job>`, the job a JSON file
      with where the space's compiled modules are, where to write, and the `settings` given.
    - A `ui` plugin's `[ui]` table names the library's functions for state, derived values and
      effects, its hosts and the npm packages it owns. Copy `abstractions/ui/solid/jac.toml` or
      `abstractions/ui/preact/jac.toml` and change the names.
    - A space is built with one plugin of each: there is no `JAC_UI`, and its settings are
      `jac.toml`'s alone. Test it by building one space under each plugin
-     (`neojac emit-js <space> -o js`, then `neojac build <app>`).
+     (`exojac emit-js <space> -o js`, then `exojac build <app>`).
 
 ## What a correct result looks like
 
-- `neojac build` prints no error, and the program runs with no variable set as it did before the
+- `exojac build` prints no error, and the program runs with no variable set as it did before the
   plugin was listed.
 - With `JAC_<ABSTRACTION>=<plugin>` the same executable uses the plugin, and prints what the
   abstraction's programs print under the standard one.
@@ -311,7 +315,7 @@ minify = true
 |---|---|---|
 | E2214 `no plugin 'x'` | `jac.toml`, the project's or a place's, names a plugin its `[packages]` does not declare | Declare it: `x = { path = "..." }` |
 | E2242 `the place '...' provides no plugin for ...` | The program is built for a place whose `[provides]` leaves out an abstraction the project leaves open | Name a plugin for it in the place's `[provides]`, or in the project |
-| E2230 `the plugin 'x' was written for version 1 of ...` | The abstraction's interface has another version in this neojac | Write the plugin for this neojac's interface, and say its version in `interface_ver` |
+| E2230 `the plugin 'x' was written for version 1 of ...` | The abstraction's interface has another version in this exojac | Write the plugin for this exojac's interface, and say its version in `interface_ver` |
 | E2227 `the plugin 'x' is declared and never used` | `[packages]` declares it and nothing binds or lists it | List it, `[<abstraction>.x]`, or take the line out |
 | E2215 `plugin 'x' fills ...` | It is listed under another abstraction than its `fills` | List it under the one it fills |
 | E2216 `plugin 'x' ...` | No `jac.toml` at the path; `kind` is not `"plugin"`; `name` is not the declared one; no `fills`, no `class`, or for `ui` and `bundler` no table | Fix the path or the plugin's `jac.toml` |
@@ -330,11 +334,11 @@ minify = true
 
 ## Where to look things up
 
-- `neojac docs plugins`: binding, picking where a program runs, settings, secrets, the standard
+- `exojac docs plugins`: binding, picking where a program runs, settings, secrets, the standard
   plugins, what is refused.
-- `neojac docs apps/ui-bindings`: a `[ui]` table's keys, a bundler's job and its `serve` script.
-- `neojac docs auth.contract`, `neojac docs stdjac`: the interfaces and their hosts, and every
+- `exojac docs apps/ui-bindings`: a `[ui]` table's keys, a bundler's job and its `serve` script.
+- `exojac docs auth.contract`, `exojac docs stdjac`: the interfaces and their hosts, and every
   contract with what it holds.
-- `neojac docs toolchain/packages`: libraries, and a package declared by a repository
-  (`{ git = "...", rev = "..." }`), which `neojac install` fetches.
-- `neojac docs E2216`: any code above.
+- `exojac docs toolchain/packages`: libraries, and a package declared by a repository
+  (`{ git = "...", rev = "..." }`), which `exojac install` fetches.
+- `exojac docs E2216`: any code above.

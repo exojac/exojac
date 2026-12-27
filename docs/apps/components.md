@@ -13,7 +13,7 @@ Components are written in the modules of a
 
 The language says what a component means; a space's **`ui` plugin** says which library it becomes
 (React by default in a browser, React Native on hermes;
-[UI plugins and bundlers](ui-bindings.md), `neojac docs apps/ui-bindings`). The same component
+[UI plugins and bundlers](ui-bindings.md), `exojac docs apps/ui-bindings`). The same component
 means the same under each.
 
 A native space produces [HTML by default](#jsx-in-a-native-space-markup). Select a
@@ -120,7 +120,7 @@ A JSX element is an expression of type `JsxElement`, written wherever an express
 | `name={expr}` | An attribute whose value is an expression |
 | `name` alone | The attribute `True` (`<input readOnly />`) |
 | `{name}` | Short for `name={name}` |
-| `{...props}` | Every entry of a dict as an attribute (`{**props}` is the same; `neojac fmt` writes `...`) |
+| `{...props}` | Every entry of a dict as an attribute (`{**props}` is the same; `exojac fmt` writes `...`) |
 | `{expr}` as a child | The value: text, a number, an element, a list of elements, or `None` for nothing |
 | `{#* note *#}` as a child | A comment, which shows nothing |
 | Text as a child | JSX's text: each line trimmed, the empty ones dropped and the rest joined by one space; a character reference is the character it names (`Tom &amp; Jerry` shows `Tom & Jerry`), and a `>` is text |
@@ -199,6 +199,27 @@ its props are handed to it as an argument is, a `dict` as a plain object
 ([JavaScript in a browser space](browser-js.md#what-is-handed-to-the-browser)). A function passed as a prop is one JavaScript can call too (a library that
 calls what it finds on an element calls it), and an `async` one passed where
 `Callable[[str], Coroutine[any, any, None]]` is declared runs its coroutine when called.
+
+A tag can also name a function that is no component: one that does not return `JsxElement`, or that
+takes `*args` or positional-only parameters. The UI library calls it as it calls a JavaScript
+component, with one object of the attributes. Where the function has keyword-only parameters
+alone, they take the attributes by name, and the table above holds. Otherwise its first parameter
+takes the whole object, so `<Shown n={3} />` with `def Shown(n: int) -> str` is E1053.
+
+<!-- example: not checked: a component is a module of a browser space, with JSX -->
+```jac
+def Named(*, name: str, times: int = 2) -> str {
+    return name * times;
+}
+
+def Taken(props: any) -> any {
+    return props.name;
+}
+
+def Both -> JsxElement {
+    return <p><Named name="ab" /><Taken name="c" /></p>;
+}
+```
 
 A `**` parameter collects the props no other parameter takes, as a dict, and `{...rest}` spreads
 it on to an element:
@@ -405,7 +426,7 @@ as an assignment or a statement of its own.
 
 A form's fields are state that each field shows and its event handler assigns: `value={title}`
 with `onInput={lambda (e: any) { title = e.target.value; }}`, and `onSubmit` with
-`e.preventDefault()`. [Forms and events](components-forms.md) (`neojac docs form`) has a complete
+`e.preventDefault()`. [Forms and events](components-forms.md) (`exojac docs form`) has a complete
 form, the event's type, and handlers that await the server.
 
 ## Calling JavaScript
@@ -416,7 +437,7 @@ reported as an error ([Pages](pages.md#npm-packages-and-style-sheets)). `new(cls
 `"1970-01-02T00:00:00.000Z"`. An npm package's functions are imported by its name in a string
 ([Pages](pages.md#npm-packages-and-style-sheets)).
 
-[JavaScript in a browser space](browser-js.md) (`neojac docs apps/browser-js`) is the browser
+[JavaScript in a browser space](browser-js.md) (`exojac docs apps/browser-js`) is the browser
 from a module: what a `dict` becomes where it is handed over, `window`, `math`, promises and
 `asyncio`, a frame loop and listeners.
 
@@ -449,7 +470,7 @@ are used instead ([UI plugins and bundlers](ui-bindings.md)).
 
 ## What is rejected
 
-Each of these is reported by `neojac check --space <space>` and by the build, with its file and
+Each of these is reported by `exojac check --space <space>` and by the build, with its file and
 line:
 
 ```text
@@ -486,7 +507,10 @@ def Card(title: str, children: Markup | None = None) -> Markup {
 with entry {
     name = "Tom & <Jerry>";
     page = <html lang="en">
-        <body><Card title={name}><p>Hi {name}</p><br /></Card>{[<i>{n}</i> for n in [1, 2]]}</body>
+        <body>
+            <Card title={name}><p>Hi {name}</p><br /></Card>
+            {[<i>{n}</i> for n in [1, 2]]}
+        </body>
     </html>;
     print(page);
 }

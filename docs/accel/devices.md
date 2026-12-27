@@ -186,17 +186,17 @@ Every kernel is compiled for both kinds of device when the program is built:
 `k.code("cuda")` is the PTX as text, in which each kernel the program launches
 is an entry. The text is there on a machine with no accelerator too. It is `""`
 for a kind of device the program has no code for, and for `"cuda"` in a program
-built by a neojac whose LLVM has no NVPTX target: such a program's kernels run
+built by an exojac whose LLVM has no NVPTX target: such a program's kernels run
 on the processor alone.
 
 The PTX is `.version 6.0`, `.target sm_50`. Each kernel the program launches is
 two entries, named for the kernel (the name its function has in the program,
 its module's with its own, every character that is no letter or digit written
 as `_` and the two hexadecimal digits of its code):
-`neojac_kernel_<name>` for a kernel it runs with `run`, or
-`neojac_grid_<name>` for a [grid kernel](grid-kernels.md), which takes tensors
-of any strides, and its twin `neojac_kernel_<name>_dense`
-(`neojac_grid_<name>_dense`), for tensors that are all contiguous. A helper marked `@noinline` is a `.func`
+`exojac_kernel_<name>` for a kernel it runs with `run`, or
+`exojac_grid_<name>` for a [grid kernel](grid-kernels.md), which takes tensors
+of any strides, and its twin `exojac_kernel_<name>_dense`
+(`exojac_grid_<name>_dense`), for tensors that are all contiguous. A helper marked `@noinline` is a `.func`
 that the entries reach by `call.uni`.
 
 ```jac
@@ -211,7 +211,7 @@ with entry {
     y = tensor[f32, _](shape=4, fill=0.5);
     k.run(4, 2.0, y, y);
     ptx = k.code("cuda");
-    print(ptx == "" or (".target sm_50" in ptx and ".entry neojac_kernel_" in ptx));
+    print(ptx == "" or (".target sm_50" in ptx and ".entry exojac_kernel_" in ptx));
     print(k.code("other") == "");
 }
 ```

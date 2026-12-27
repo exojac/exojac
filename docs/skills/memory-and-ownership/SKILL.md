@@ -15,11 +15,11 @@ none of this: the default profile, `managed`, frees everything, cycles included.
 ## Before you start
 
 ```sh
-neojac docs memory            # the three profiles, when a value is freed, del
-neojac docs ownership         # own, lin, imm, &, &mut, moves
-neojac docs borrow            # borrows, owned fields, take() and swap()
-neojac docs nogc contract     # what nogc and [memory] enforce demand
-neojac docs region            # in Region() { ... }
+exojac docs memory            # the three profiles, when a value is freed, del
+exojac docs ownership         # own, lin, imm, &, &mut, moves
+exojac docs borrow            # borrows, owned fields, take() and swap()
+exojac docs nogc contract     # what nogc and [memory] enforce demand
+exojac docs region            # in Region() { ... }
 ```
 
 The project's `jac.toml` `[memory]` table, if any, decides the profile of its builds and tests.
@@ -38,7 +38,7 @@ Set it in `jac.toml`:
 
 ```toml
 [memory]
-profile = "nogc"     # or one build: neojac build cli -o main --memory rc
+profile = "nogc"     # or one build: exojac build cli -o main --memory rc
 ```
 
 To hold only some modules to the contract, stay on `managed` or `rc` and list them in
@@ -135,13 +135,13 @@ with entry {
 Avoid, for now, a method that adds a region's value to an outer container (`out.append(Row())`
 in the block): a known defect lets it compile, and it crashes. Stores (`xs[0] = ...`) are E1307.
 
-4. **Check under the profile you ship** (`neojac check main.jac` in the project applies its
+4. **Check under the profile you ship** (`exojac check main.jac` in the project applies its
    `[memory]` table), then build the app the project's `archwire.jac` declares, whose space
-   starts at `main` (`starting-a-project`): `neojac build cli -o main && ./main`.
+   starts at `main` (`starting-a-project`): `exojac build cli -o main && ./main`.
 
 ## What a correct result looks like
 
-`neojac check` prints nothing under the chosen profile (`neojac check main.jac --memory nogc`
+`exojac check` prints nothing under the chosen profile (`exojac check main.jac --memory nogc`
 to try one). `__del__` runs once per owned object, right after its owner's last use; printing
 from `__del__` shows the order.
 
@@ -203,7 +203,7 @@ Every contract error ends with what enforced it: `(enforced by the nogc profile)
 
 ## Where to look things up
 
-- `neojac docs memory`: when each value is freed, cycles, `__rc_collect_cycles`, `JAC_GC`.
-- `neojac docs borrow`: borrows in loops, views, owned fields, `take()`, `swap()`.
-- `neojac docs nogc contract`: inferred states of unmarked locals, patterns, what a nogc build drops.
-- `neojac docs region`: named regions, `region_of`, partitions. `neojac docs E1406`: any code.
+- `exojac docs memory`: when each value is freed, cycles, `__rc_collect_cycles`, `JAC_GC`.
+- `exojac docs borrow`: borrows in loops, views, owned fields, `take()`, `swap()`.
+- `exojac docs nogc contract`: inferred states of unmarked locals, patterns, what a nogc build drops.
+- `exojac docs region`: named regions, `region_of`, partitions. `exojac docs E1406`: any code.

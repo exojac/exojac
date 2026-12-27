@@ -199,6 +199,6 @@ done
 
 ## Where to go next
 
-- Raising and handling: `neojac docs try` and `neojac docs raise`.
+- Raising and handling: `exojac docs try` and `exojac docs raise`.
 - Ending the program: `sys.exit`, in [sys](sys.md).
 - The functions that raise these: [Builtin functions](builtins.md).

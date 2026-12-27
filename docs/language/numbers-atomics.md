@@ -7,7 +7,7 @@ keywords: atomics, Atomic, atomic, MemoryOrder, compare_exchange, fetch_min, fet
 `atomics.Atomic[T]` is an int of type `T` that threads change in one step
 each, at `T`'s width, so that no thread sees another's change half made. It
 is the object a parallel `flow for` body uses to change something its
-iterations share (see `neojac docs "flow for"`).
+iterations share (see `exojac docs "flow for"`).
 
 ```jac
 import from atomics { Atomic }
@@ -204,7 +204,8 @@ there (E1308).
 
 ## Atomics on an address
 
-An `Atomic` owns its cell. Code that shares a cell with C, or lays its cells
+An `Atomic` keeps its cell alive as long as the object is reachable, including
+when a cycle finalizer retains the object. Code that shares a cell with C, or lays its cells
 out itself, works on an `int` address with the atomic intrinsics. A program
 calls them by name, with no import.
 
@@ -230,7 +231,7 @@ calls them by name, with no import.
   as the method. Its five-argument form takes an explicit load order
   (0, 1, 2 or 5) for failure. For example, `__atomic_cas_i64(p, x, y, 4)`
   uses acquire on failure. `__atomic_cas_i64(p, x, y, 4, 0)` uses relaxed.
-- When translating C, `neojac port` preserves both orders in the
+- When translating C, `exojac port` preserves both orders in the
   five-argument form. It evaluates the address of the expected value once
   and writes the observed value there only on failure.
 

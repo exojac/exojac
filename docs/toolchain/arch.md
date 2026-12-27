@@ -1,22 +1,22 @@
 ---
-description: neojac arch, a project's architecture drawn from its archwire.jac - its boxes, the modules and layers graph layers places, with what each says it is for, one layer or module opened, the spaces under each profile, on the terminal and as SVG, PNG, Mermaid and JSON.
+description: exojac arch, a project's architecture drawn from its archwire.jac - its boxes, the modules and layers graph layers places, with what each says it is for, one layer or module opened, the spaces under each profile, on the terminal and as SVG, PNG, Mermaid and JSON.
 keywords: arch, architecture, diagram, picture, mermaid, svg, png, architecture diagram
 ---
 # arch
 
-`neojac arch` draws a project's architecture, and draws it from `archwire.jac` and nothing else.
+`exojac arch` draws a project's architecture, and draws it from `archwire.jac` and nothing else.
 Its boxes are the modules and the [layers](../language/modules-layers.md) its `graph layers` block
 places, each with what its docstring says it is for. Its [wires](../language/modules-wiring.md)
 are the arrows, each with the edge rule that admits it at that level of the layers beside it. Nothing in the picture is written
 down a second time anywhere, so the picture cannot say something the code does not.
 
 ```sh
-neojac arch                  # print the picture on the terminal
-neojac arch platform         # one layer, opened
-neojac arch --svg arch.svg   # the same picture, as a file
+exojac arch                  # print the picture on the terminal
+exojac arch platform         # one layer, opened
+exojac arch --svg arch.svg   # the same picture, as a file
 ```
 
-Run it from anywhere inside a project. [`neojac code`](code.md) shows the same picture as a page
+Run it from anywhere inside a project. [`exojac code`](code.md) shows the same picture as a page
 that follows the project as it is edited, with its code, its agents and its apps beside it. For
 a project `shop` with `app.menu` and `app.view` in the `app` package, each module opens with a
 docstring. Its `archwire.jac` places both modules in `screen` with one wildcard.
@@ -43,7 +43,7 @@ graph import {
 }
 ```
 
-`neojac arch platform` prints:
+`exojac arch platform` prints:
 
 ```text
 platform
@@ -69,7 +69,7 @@ What the program stands on: the clock, and the machine it runs on.
                   └╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┘
 ```
 
-The layer's summary is the line under its name. `neojac arch`, with no layer named, draws the
+The layer's summary is the line under its name. `exojac arch`, with no layer named, draws the
 project's own boxes:
 
 ```text
@@ -95,15 +95,15 @@ shop
 | In the picture | Where it comes from |
 |---|---|
 | A box | A layer or an individual module, with its summary. Opening a layer shows each child layer and each directly placed module, including each wildcard match. A project without a `graph layers` block has a box for each module |
-| The bar at a box's left edge and the color of its frame, in `--svg`, `--png` and [`neojac code`](code.md) | What the box is: a layer in indigo, a module in blue, a space in orange, an app in pink. A module's box is filled with blue as well, where a layer's is plain |
-| A chevron at a box's right edge, in the same three | The box opens: a click in `neojac code` shows what it holds |
+| The bar at a box's left edge and the color of its frame, in `--svg`, `--png` and [`exojac code`](code.md) | What the box is: a layer in indigo, a module in blue, a space in orange, an app in pink. A module's box is filled with blue as well, where a layer's is plain |
+| A chevron at a box's right edge, in the same three | The box opens: a click in `exojac code` shows what it holds |
 | A box's words | Its summary: the first paragraph of a layer's docstring, or of the docstring a module's declaration file opens with ([What a box says it is for](../language/modules-layers.md#what-a-box-says-it-is-for)). An opened layer's summary is the line under the picture's title |
 | An arrow | The wires between the two boxes' modules, from the provider to the consumer |
 | A dotted arrow, its head hollow on the terminal (`▽`) | An arrow whose every wire is [declared](../language/modules-wiring.md#declared-wires---) (`-->`): the consumer is a file in another language, whose own source writes the import. A solid arrow has a wire that is the import (`++>`). In `--json` the arrow's `declared` says which, and each wire's `how` |
 | `a JavaScript module`, `a Python module`, `a Rust module`, `a C file`, `a C++ file`, `a C module`, `a Rust crate` in a module's box | The module is a file of the project in that language, a C module, or a crate |
 | The words beside an arrow | The edge rule that admits those wires between those two boxes: a wire has [a rule at every level](../language/modules-layers.md#a-rule-at-every-level), and each picture shows its own level's. An arrow between sibling modules has no rule |
 | A dashed box | Something outside what is opened: another layer, or what the project imports from outside itself |
-| A purple box, in `--svg`, `--png` and `neojac code` | A library the project imports from outside itself: the runtime and standard library, npm, Python, C libraries, another project |
+| A purple box, in `--svg`, `--png` and `exojac code` | A library the project imports from outside itself: the runtime and standard library, npm, Python, C libraries, another project |
 | A teal box, in the same three | One package of such a library, in the picture of a module that imports it |
 | Lines that join into one | A box that takes from more than eight others, or provides to more than eight: their arrows share one line into it, or out of it, with a branch at each of the others |
 | A box across the picture's width | A layer that provides to nearly every other, or takes from nearly every other. It names them in place of an arrow to each |
@@ -116,13 +116,34 @@ shop
   arrow between two spaces for the wires that cross between them. `--profile <name>` draws them as
   that profile arranges them.
 
+## Reading the module graph
+
+`exojac arch --json` includes a `graph` alongside the whole project's layer
+picture. With `--at REV`, the graph comes from that revision, even if a file
+has since been deleted. Use it to trace dependencies inside a layer and
+between layers. A focused picture, a spaces view or a `--diff` comparison
+describes only the requested view.
+
+- `files` maps project-relative paths, including annexes, to module IDs such as
+  `module:shop.cart`. Paths use `/` on every platform.
+- `consumers` maps each provider ID to the sorted IDs of its direct consumers.
+  It includes written imports and wires. An absent key means no recorded consumers.
+- `spaces` maps placed module IDs to space names. `packages` maps each named
+  library to the space it exports.
+- `apps` maps each profile to applications and the spaces each runs or serves.
+  The empty profile name gives the default.
+
+A dependency means that a consumer can be affected. The build checks what that
+consumer actually read before deciding whether to recompile it.
+
 ## What it takes
 
 ```text
-neojac arch [<layer> | <module>] [--mermaid | --json]
-neojac arch [<layer> | <module>] --svg <file> | --png <file>
-neojac arch --view spaces [--profile <profile>] [<output>]
-neojac arch [<layer> | <module>] --diff [--base <revision>] [<output>]
+exojac arch [<layer> | <module>] [--mermaid | --json]
+exojac arch [<layer> | <module>] --svg <file> | --png <file>
+exojac arch --view spaces [--profile <profile>] [<output>]
+exojac arch --archive <file> [--at <revision>]
+exojac arch [<layer> | <module>] --diff [--base <revision>] [<output>]
 ```
 
 | Argument | The picture |
@@ -137,19 +158,20 @@ neojac arch [<layer> | <module>] --diff [--base <revision>] [<output>]
 |---|---|
 | none | The picture, on the terminal |
 | `--svg <file>` | The same picture as an SVG. It is the same bytes each time for the same project |
-| `--png <file>` | The SVG as the browser [`neojac browse`](browse.md) drives draws it. The first use fetches that browser. `--no-sandbox` starts it without its sandbox, as [`neojac browse open`](browse.md) does: a container that gives no user namespaces, or refuses the sandbox's filters, needs it |
+| `--archive <file>` | From the Git repository root, write a gzip tar archive of the interactive views, source index and Jac highlighting tokens that `exojac share` prepares. It reads the committed tree at `HEAD` or `--at` and makes no upload. Treat the archive as source code when sharing it. |
+| `--png <file>` | The SVG as the browser [`exojac browse`](browse.md) drives draws it. The first use fetches that browser. `--no-sandbox` starts it without its sandbox, as [`exojac browse open`](browse.md) does: a container that gives no user namespaces, or refuses the sandbox's filters, needs it |
 | `--mermaid` | A Mermaid flowchart, for a README, an issue or a pull request, where GitHub draws it. Each box says its name, its summary and what it holds |
 | `--steps` | The steps of the project's history, one a line, or with `--json` as data: where the branch left the main branch, each commit since, each turn of an agent, and the project as it stands when that is different |
 | `--json` | What the picture is drawn from: each box and what it holds, with what its docstring says (`doc`, its summary; `body`, the rest, as Markdown; `words`, what a box shows of it), each arrow with its wires, the names each carries, the rule that admits it at each level of the layers (`levels`), and its file and line, and each rule's docstring that an arrow names (`rules`). A file's path is spelled with `/` on every platform |
 
-The layout on the terminal, of `--svg` and of `--png` is neojac's own, and all three are one layout. Mermaid
+The layout on the terminal, of `--svg` and of `--png` is exojac's own, and all three are one layout. Mermaid
 lays its flowchart out itself, so it looks different and says the same.
 
 `--at <revision>` draws the project as it stood at a git revision, in place of as it stands; with
 `--diff`, the marks are what changed from the base up to that revision.
 
 A tool of your own is made on these outputs and on the protocols beside them:
-[building a tool on neojac](turns.md).
+[building a tool on exojac](turns.md).
 
 ## What has changed: --diff
 
@@ -185,7 +207,7 @@ its `change` and the words drawn for it (`mark`), and each arrow the names it ga
 
 ## The whole project is checked
 
-`neojac arch` reads **every** file under `archwire.jac`, whether or not any program loads it,
+`exojac arch` reads **every** file under `archwire.jac`, whether or not any program loads it,
 and every target's files, as [every command does](../language/modules-wiring.md#what-a-command-judges).
 So before it draws, it has held the whole project to the wiring's rules:
 
@@ -196,7 +218,8 @@ So before it draws, it has held the whole project to the wiring's rules:
   read as one: a layer of one box (E2378), a layer that is the project's only box (E2379), a
   level of more than 10 boxes (E2380), a layer nested deeper than the project's size needs
   (E2381), and cycles between boxes at one level (E2204). The cycle check counts the files
-  of one C++ module together, including its ported Jac files.
+  of one C++ module together, including its ported Jac files, and between modules of one
+  `cpython` or JavaScript space only what they need of each other as they start.
 - an import from outside the project with no rule, where `jac.toml` asks one for each (E2211);
 - an edge rule, or a part of one, that nothing uses (E2205, E2206, E2207), an import in a module's
   text included.
@@ -220,22 +243,22 @@ What it reads, and what every command reads with it:
 - **A dependency's archwire is its own project's.** A [library](packages.md#jac-packages) and a
   [plugin](../apps/plugins.md) are projects with an `archwire.jac` of their own, judged whole by
   the commands run on them. A program that loads their modules holds those modules to it and does
-  not judge the rest again. The runtime's and the standard library's are neojac's.
+  not judge the rest again. The runtime's and the standard library's are exojac's.
 
-**A project whose wiring has errors is refused.** `neojac arch` prints them, draws and writes
+**A project whose wiring has errors is refused.** `exojac arch` prints them, draws and writes
 nothing and exits with 1: a picture it gives is of a project that checks. `--diagnostics json`
-prints them as records. [`neojac code`](code.md) opens such a project, with each error drawn where
+prints them as records. [`exojac code`](code.md) opens such a project, with each error drawn where
 it is.
 
-`neojac arch` needs an `archwire.jac`, in the directory it is run in or above it, and says so
-where there is none. [`neojac code`](code.md#what-it-opens) opens a directory that has none.
+`exojac arch` needs an `archwire.jac`, in the directory it is run in or above it, and says so
+where there is none. [`exojac code`](code.md#what-it-opens) opens a directory that has none.
 
 ## For editors
 
-- **`neojac query arch <file>[:<line>]`** prints the JSON of the picture a document is in: a
+- **`exojac query arch <file>[:<line>]`** prints the JSON of the picture a document is in: a
   module's file gives its module, the line of a `layer` in `archwire.jac` that layer, and anywhere
   else in `archwire.jac` the project.
-- **The language server** answers the request `neojac/architecture` the same way, with the text
+- **The language server** answers the request `exojac/architecture` the same way, with the text
   the editor holds, saved or not. See [The language server](lsp.md#architecture).
 
 ## What the picture does not show

@@ -1,12 +1,12 @@
 ---
-description: A project's packages and manifests from every ecosystem in jac.toml and jac.lock - Jac packages ([packages]), libraries and plugins alike, by a version, a directory or a repository, the installed packages of eco/jac and what a version requirement means, what a library is and what it may not hold, npm trees ([npm."<dir>"]), each the package.json of its directory, written where it stands, Rust crates ([cargo."<dir>"]), C modules ([c."<dir>"]) and Python projects ([pypi."<dir>"]) written where they stand, PyPI packages, neojac install, remove, absorb, npm and cargo, what is tracked, and what is refused.
+description: A project's packages and manifests from every ecosystem in jac.toml and jac.lock - Jac packages ([packages]), libraries and plugins alike, by a version, a directory or a repository, the installed packages of eco/jac and what a version requirement means, what a library is and what it may not hold, npm trees ([npm."<dir>"]), each the package.json of its directory, written where it stands, Rust crates ([cargo."<dir>"]), C modules ([c."<dir>"]) and Python projects ([pypi."<dir>"]) written where they stand, PyPI packages, exojac install, remove, absorb, npm and cargo, what is tracked, and what is refused.
 keywords: packages, [packages], libraries, Jac library, Jac package, version, version requirement, installed package, jac.lock, eco, eco/jac, npm tree, package.json, package-lock.json, node_modules, install, remove, absorb, frozen, Cargo.lock
 ---
 # Packages
 
 A project says which packages it takes, from every ecosystem, in `jac.toml`, and `jac.lock` records
 exactly what was installed. The files another ecosystem's tools read (`package.json`,
-`package-lock.json`) are not written by hand and not tracked: neojac writes them from `jac.toml`
+`package-lock.json`) are not written by hand and not tracked: exojac writes them from `jac.toml`
 and `jac.lock` before it runs a tool, and takes back what the tool changed as it ends.
 
 | Ecosystem | In `jac.toml` | In `jac.lock` | Installed in |
@@ -19,8 +19,8 @@ and `jac.lock` before it runs a tool, and takes back what the tool changed as it
 | A Python project | `[pypi."<directory>"]`, its `pyproject.toml`, with `[wheel."<directory>"]` and `[test.pypi."<directory>"]` | | nothing of its own: what it depends on is in `.jac/venv` |
 
 ```sh
-neojac install                        # everything jac.toml lists
-neojac install --frozen               # exactly what jac.lock pins, as on a fresh clone
+exojac install                        # everything jac.toml lists
+exojac install --frozen               # exactly what jac.lock pins, as on a fresh clone
 ```
 
 ## Jac packages
@@ -53,7 +53,7 @@ units = { git = "https://example.com/units.git", rev = "v1.2.0" }
 |---|---|---|
 | `"1.2"` | Version 1.2.0 or later, below 2.0.0 ([Versions](#versions)) | [Installed](#installed-packages) in the project's `eco/jac/<name>` |
 | `{ path = "..." }` | The package in that directory, from the directory of this `jac.toml` | Used where it is |
-| `{ git = "...", rev = "..." }` | The package at that revision of a repository | [Fetched](#fetching-and-pinning) by `neojac install` into `eco/jac/<name>` |
+| `{ git = "...", rev = "..." }` | The package at that revision of a repository | [Fetched](#fetching-and-pinning) by `exojac install` into `eco/jac/<name>` |
 
 and its modules import the library's under its name:
 
@@ -86,13 +86,173 @@ numpy = ">=2"
 - **A package's `version` is three numbers,** `MAJOR.MINOR.PATCH`, as
   [Semantic Versioning](https://semver.org) has it, with an optional pre-release (`1.3.0-rc.1`).
   One that is written and is not that is E2228.
-- **A package may say the oldest neojac it builds with,** `neojac = "0.4"` in its `[project]`.
-  It is a least version and no more: no author knows which later neojac will break a package. A
-  release of neojac older than that refuses the package where it says so (E2229). A neojac built
+- **A package may say the oldest exojac it builds with,** `exojac = "0.4"` in its `[project]`.
+  It is a least version and no more: no author knows which later exojac will break a package. A
+  release of exojac older than that refuses the package where it says so (E2229). An exojac built
   from source is no release, and refuses none.
 - **`shapes.area` is `area.jac` in the library's directory,** and `import shapes;` its
   `__init__.jac`. Inside the library, its modules import each other as a project's do: by the
   wires of the library's own `archwire.jac`.
+- **A native package defines an explicit API.** For example, in the `shapes` library,
+  `graph spaces { space surface: native { area; } package geometry = surface; }`
+  makes `area.jac` an API module. A native client declares `shapes` under `[packages]`
+  and writes `import from shapes.area { square as area }` for a function declared
+  `def:pub square(n: int) -> int;`. The product name `geometry` selects what to build.
+  The library's project name `shapes` identifies its modules everywhere.
+  Run `exojac check --space surface` to check that package with its native
+  calling convention. A project-wide `exojac check` includes the native
+  packages even when the project has no apps.
+  List API modules by name. The library can wire in other modules to implement
+  them. Those modules stay private (E2393). API modules publish `:pub` declarations
+  and explicit [re-exports](../language/modules.md#include-and-a-re-export).
+  For example, `include { offset as zero }` publishes the alias `zero` while the
+  untagged original `offset` stays private (E1145 for a named import). Clients
+  cannot import modules in an unexported space (E2344).
+  On native hosts, importing any API module selects the whole product, including its other
+  API modules and their wired dependencies. The space lists one or more modules
+  explicitly, without an entry, wildcard or tree (E2394). Each native space
+  belongs to at most one product (E2395), and so does each module: a project's
+  own apps and other packages use a package through its API modules (E2393). A relative import must resolve to the copy declared in `[packages]`
+  (E2219, E2220).
+- **Share source with other hosts.** In the library’s [native space](../apps/archwire.md#native-libraries),
+  mark a group of modules with `portable`, for example `portable area | volume;`.
+  A browser importing `shapes.area` compiles the Jac implementation and the
+  private modules it needs, without loading unrelated API modules. The same
+  public declarations and re-exports are visible. Every dependency must work
+  on the client’s host. An import of a native-only API reports E2344, even
+  from another portable module. Use the source library for these clients.
+  A detached native distribution contains the interface and compiled code.
+- **Choose the same target for producer and client.** For example, use
+  `exojac build geometry --target linux-aarch64 --explain` and
+  `exojac build main.jac --target linux-aarch64 -o app`. The compiler
+  rejects a detached package built for another platform (E2396). Native
+  packages support `macos-aarch64`, `macos-x86_64`, `linux-aarch64`,
+  `linux-x86_64` and `windows-x86_64`. WASI and UEFI
+  cannot produce separate native packages (E5090).
+- **Choose the distribution root.** `exojac build geometry -o ../artifacts`
+  writes `../artifacts/geometry-<platform>/`. Without `-o` the root is `dist/`.
+  Name one or more native packages together to place them under the same root.
+  Built source dependencies sit beside them as `<project>.<product>-<platform>/`.
+  Build apps and Python wheels separately when choosing a native package root.
+- **Distribute the entire product directory.** The archive and interface belong
+  with the module declarations, wiring and manifests. Every client links the
+  archive, with `--release` or without. A client built with `--lib` can
+  use the same package to expose its own public functions to a C host. Packages
+  record whether their code is position-independent. The compiler generates
+  position-independent Jac objects and compiles hosted C and C++ inputs with
+  `-fPIC`. A shared library rejects a package without
+  position-independent code (E2396). `exojac build main.jac --emit-ir program.ll`
+  writes the client's own code and declares what it calls of the package.
+  Keep the compiler ABI, target and build settings
+  consistent across the build. A missing or damaged file stops the import (E2396).
+- **A package's walkers visit your nodes.** A `spawn` compiled into a native
+  package runs the abilities your program declares for that walker, as it does
+  when both are built from source. For example, a node with
+  `can verify with Inspect entry` is checked by a packaged function that spawns
+  `Inspect`. The package stays compiled. Your program's build checks its
+  abilities against what the packaged spawn promises. When the package walks an
+  `imm` node, an ability that writes the node it runs on reports E1309 at the
+  package's `spawn`.
+- **Portable shaders can call packaged helpers.** A module function such as
+  `jacgame.shader.saturate(x: f32) -> f32` can be specialized by
+  [a portable kernel](../games/shaders.md#sharing-jac-shaders-between-vulkan-and-webgpu)
+  in a client. A native package retains the bodies of exported module functions
+  with only `f32` arguments and an `f32` result, including the helpers of that
+  form they call. A private helper retained for specialization stays private.
+  The client checks the computation in the calling kernel's context.
+- **Compile-time `embed()` inputs travel with the product.** Building a native
+  package records the bytes read by each module under `embedded/`. Detached
+  clients use those verified bytes when evaluating declarations. A file next to
+  the installed module cannot override a producer input. Rebuild the package
+  after changing an input. If a specialization requests a path the producer
+  never evaluated, the compiler reports E2396.
+- **A Jac package can use a C interface backed by C or C++.** Wire the module
+  to the Jac code that uses it. The distribution holds typed declarations,
+  forward declaration origins and bindings, plus the static archives the C
+  module names, under `native/`. Clients need no producer headers or sources.
+  The objects of its C and C++ sources, those of an `inline = true` module
+  included, are in the package archive. The linker
+  selects the members needed by the client. An initializer
+  in an unreferenced object does not run. If startup depends on a particular
+  object, call an initialization function it defines.
+  The distribution records system libraries and frameworks. It stores each
+  distinct static archive once by digest and preserves the distinction
+  between `archives` and `whole_archives` and each module’s export policy.
+  The compiler verifies the target, builder, bytes and link settings before
+  use. Prebuilt archives do not certify position independence, so packages
+  containing them cannot enter a shared library. C++ header APIs, separate
+  shared libraries, thin archives and custom linker flags are outside this
+  format.
+- **Build and use the Jac runtime.** Run `exojac build libjacrt` in
+  `rt/libjacrt`. Copy the whole `dist/libjacrt-<platform>` directory beside
+  your application as `../installed`. Add `jacrt = { path = "../installed" }`
+  under `[packages]` and import the services you use.
+
+  <!-- example: project main.jac -->
+  ```jac
+  """Read the runtime revision and a node identity."""
+  import from jacrt.api { abi_revision, graph_identity, collect_cycles }
+
+  node Visit {}
+
+  with entry {
+      item = Visit();
+      print(abi_revision(), graph_identity(item));
+      collect_cycles();
+  }
+  ```
+
+  `abi_revision()` reports the runtime layout revision. `graph_identity(item)`
+  returns the same identifier as `jid(item)`. `collect_cycles()` requests
+  collection of unreachable reference cycles.
+
+  The producer's `[project]` sets `runtime = "libjacrt"` to include the
+  compiler-selected runtime module group in the named native product. Only
+  one product can supply this group to a program. The consumer still needs
+  the compiler's runtime declarations. It checks the ABI, module membership
+  and exact input identities before reusing the runtime. The application
+  supplies its own entry point and descriptors for its classes and graph.
+- **Use JacGame independently.** In the `jacgame` project run
+  `exojac build libjacgame`. Move its entire `dist/libjacgame-<platform>`
+  directory to a sibling of the game project, for example `../installed`.
+  Declare `jacgame = { path = "../installed" }` under `[packages]`. Import
+  game APIs such as `import from jacgame.dynamics { World, Shape }` and
+  `import from jacgame.play { Clock, Tape }`. The same product supports
+  `jacgame.studio` for games that opt into
+  [inspection](../games/studio-link.md#studio-wire-contract). A game runs independently of
+  the editor and Desktop. The package includes the required static inputs
+  for its platform. JacGame builds its window, asset and audio backends
+  directly from the sources shipped with the engine.
+- **Building a native package builds its source dependencies.** If `view.panel`
+  imports `shapes.geometry`, declare the `shapes` source directory in `view` under
+  `[packages]`. Run `exojac build panel` in `view`. The build writes
+  `dist/panel-<platform>` and `dist/shapes.geometry-<platform>` there, leaving the
+  `shapes` checkout untouched. A dependency already supplied as a distribution
+  is verified and reused in place.
+  Each distribution records the exact results it imports. The build stores its
+  files by content and places each source dependency before its consumer.
+  A repeat build can skip analysis when its inputs, installed files and store
+  records still match. A changed input or damaged output sends the affected
+  package back through the build graph. Asking for `--explain` walks that graph
+  so the report shows where each result came from.
+  With `--explain`, the `package` line identifies the archive action and the
+  `distribution` line reports whether the build wrote files in the output
+  directory. The `content` line reports whether the store supplied the files
+  for that manifest digest. Each `requires` line names a direct dependency and
+  its exact manifest digest. For example, deleting `area.jac` from the output
+  of `shapes.geometry` causes the next build to restore it from the store.
+  The unchanged `view.panel` stays in place.
+  Building several packages together records a separate store root for each
+  product. Replacing one package allows collection of its superseded inputs
+  while shared dependencies remain available to the others.
+- **A built native package records the exact products it uses.** A client of the
+  built `panel` selects both directories under `[packages]`, as `view` and `shapes`.
+  Move them independently. The package records each direct dependency's project,
+  product, version and manifest digest. Producer paths stay local. A different
+  build of the same version cannot replace the recorded result (E2396).
+  A source client can use multiple products of one project. Each detached
+  dependency selects one product per project. A conflicting selection or a
+  cycle between distributions prevents publication (E2396).
 - **A module imports the libraries its own package declares.** `shapes` uses `units`, so `shapes`
   declares it. A module of the project that imports `units` is E2219 until the project declares it
   too: what a dependency brought is not the project's to use by accident.
@@ -106,7 +266,7 @@ numpy = ">=2"
 - **A library depends on no plugin.** Its `[packages]` declares none and its `jac.toml` binds no
   abstraction (E2221), and none of its modules imports one (E2218). It uses the language's
   abstractions (`root`, `by llm()`), and the project that uses it says what carries them out. The
-  one binding it makes is of its own browser space's `ui`, to a plugin neojac ships.
+  one binding it makes is of its own browser space's `ui`, to a plugin exojac ships.
 - **A library may hold pages: browser spaces its own `archwire.jac` declares**, each served at the
   `base` its `jac.toml` gives it. Every app whose program loads a module of the library builds
   them into the project's `.jac/build/<builder>/` and carries them inside its program, as it carries the
@@ -119,15 +279,15 @@ numpy = ">=2"
   project declares one (E2221), and a plugin it declares is one it binds or lists (E2227,
   [Plugins](../apps/plugins.md#binding-a-plugin)).
 - **A plugin's modules import its abstraction's contract, `common.contract`, the libraries it
-  declares and the standard library,** and nothing else of neojac's: no module of stdjac, and no
+  declares and the standard library,** and nothing else of exojac's: no module of stdjac, and no
   other abstraction's contract (E2233). A library a plugin declares is held to the same: it
   imports `common.contract` and the contract of the abstraction that plugin fills
-  ([Plugins](../apps/plugins.md#what-a-plugin-imports)). neojac's own libraries are such
-  libraries, each declared by its place in neojac's tree: `sqlfile`, which its `sqlite` and
+  ([Plugins](../apps/plugins.md#what-a-plugin-imports)). exojac's own libraries are such
+  libraries, each declared by its place in exojac's tree: `sqlfile`, which its `sqlite` and
   `accounts` plugins declare, and `accountbook`, which `accounts` does.
 - **A package may be an abstraction** a project declares of its own (`kind = "abstraction"`),
   which whoever imports its contract declares as it would a library: the project, each plugin of
-  it, and a library such a plugin declares. One named as neojac's abstractions are is E2217
+  it, and a library such a plugin declares. One named as exojac's abstractions are is E2217
   ([A project's own abstraction](../apps/plugins.md#a-projects-own-abstraction)).
 - **`[libraries]` and `[plugins]` are no tables of a `jac.toml`** (E2226): a package's packages
   are in `[packages]`.
@@ -153,7 +313,7 @@ numpy = ">=2"
 - **A package asked for by version states one.** One whose `jac.toml` has no `version` satisfies
   no requirement.
 
-neojac says what a version and a requirement are because the compiler checks one against the
+exojac says what a version and a requirement are because the compiler checks one against the
 other. It does not choose a version: that is a package manager's work.
 
 ### Installed packages
@@ -175,10 +335,10 @@ packages in that directory ([Writing a package manager](package-managers.md)).
   ```
 
   `installer` is the name of the program that put the package there, `from` is that program's
-  own, which neojac does not read, and `format` is the record's format, 1. An installed package
+  own, which exojac does not read, and `format` is the record's format, 1. An installed package
   with no record is refused (E5163), and so is a record of another format (E5164): a package
   someone keeps by hand is declared by `path`.
-- **An installer touches only the packages whose record names it.** `neojac install` leaves
+- **An installer touches only the packages whose record names it.** `exojac install` leaves
   another's packages and records as they are, and does not fetch over one (E5165).
 - **Nothing is machine-wide:** no directory outside the project is searched, and no environment
   variable adds one.
@@ -192,22 +352,22 @@ packages in that directory ([Writing a package manager](package-managers.md)).
 ### Fetching and pinning
 
 A package declared by its directory is used where it is. One declared by a repository is fetched by
-`neojac install`:
+`exojac install`:
 
 ```text
-$ neojac install
-neojac install: the library units at 6c8f55b32d8a in eco/jac/units
+$ exojac install
+exojac install: the library units at 6c8f55b32d8a in eco/jac/units
 ```
 
-- **It is fetched into `eco/jac/<name>`,** which is not tracked: `neojac install` adds `eco/jac/`
-  to the project's `.gitignore`. neojac is the installer of what it fetches, and records it as
-  any installer does: `eco/jac/<name>.json` names `neojac`, and its `from` holds the repository,
+- **It is fetched into `eco/jac/<name>`,** which is not tracked: `exojac install` adds `eco/jac/`
+  to the project's `.gitignore`. exojac is the installer of what it fetches, and records it as
+  any installer does: `eco/jac/<name>.json` names `exojac`, and its `from` holds the repository,
   the revision asked for and the commit. A build that finds it missing, or fetched for another `git` or
-  `rev` than `jac.toml` now has, is E5161, and `neojac install` is the fix.
+  `rev` than `jac.toml` now has, is E5161, and `exojac install` is the fix.
 - **`jac.lock` pins the commit,** as it pins every installed package ([below](#the-lock)). A `rev`
   that is a branch is pinned at the commit it named when it was first fetched, and stays there
   until `jac.toml` asks for another `rev`.
-- **`neojac install --frozen`** fetches exactly the commits `jac.lock` pins, and fails for a package
+- **`exojac install --frozen`** fetches exactly the commits `jac.lock` pins, and fails for a package
   it pins nothing for, or whose files are not the ones it pinned.
 - **Every package the project's packages declare is fetched too,** each once, into the same
   directory.
@@ -229,7 +389,7 @@ registry = "https://packages.example.org"
 [jac.units]
 version = "0.1.0"
 digest = "sha256:ebe3029117f00a21e55d5167bcfea5d77279d74f1eb847daf0195c67eca3aecd"
-installer = "neojac"
+installer = "exojac"
 
 [jac.units.from]
 git = "https://example.com/units.git"
@@ -237,7 +397,7 @@ rev = "v1.2.0"
 commit = "6c8f55b32d8a611f0d288e5035357a17934bfd9b"
 ```
 
-- **`neojac install` is the one writer of `jac.lock`.** It pins each installed package from what
+- **`exojac install` is the one writer of `jac.lock`.** It pins each installed package from what
   is in `eco/jac/` and from the record beside it: the package's `version`, its `installer`, the
   installer's `from`, and a `digest` of its files. A package manager reads the entries that name
   it, to install exactly what they pin.
@@ -246,24 +406,24 @@ commit = "6c8f55b32d8a611f0d288e5035357a17934bfd9b"
   the file's bytes in hexadecimal, and a newline. The digest is `sha256:` and the SHA-256 of
   those lines, in the order of their paths. A link to a directory inside a package is not
   followed.
-- **`neojac install` pins a package again** when its version or its `from` changed. It refuses
+- **`exojac install` pins a package again** when its version or its `from` changed. It refuses
   one whose files changed under the same version from the same place (E5166): that is not the
   package that was pinned.
 - **A declared package that is not installed stops it** (E5161): it names every one, with who
   asks for it and for what.
-- **`neojac install --frozen` writes nothing.** Every package the program needs is installed and
+- **`exojac install --frozen` writes nothing.** Every package the program needs is installed and
   pinned, and its version, its record and its files are what is pinned, or it stops (E5166),
   naming the package and what installed it.
-- **What nothing declares any more is no longer pinned.** neojac removes the package if it
+- **What nothing declares any more is no longer pinned.** exojac removes the package if it
   fetched it, and leaves another installer's where it is.
 - **On a fresh clone,** the project's package manager installs what `jac.lock` pins for it, and
-  `neojac install --frozen` fetches neojac's own and verifies them all.
+  `exojac install --frozen` fetches exojac's own and verifies them all.
 - **The lock's format is 2.** A lock of another format is E5164.
 
-### What a project's packages are: neojac packages
+### What a project's packages are: exojac packages
 
 ```text
-$ neojac packages
+$ exojac packages
 grid 1.4.0: a library, found, in eco/jac/grid, which 'jacpm' installed
     the project asks for version 1.2 or later, below 2.0.0
 cells: a package, missing, in eco/jac/cells
@@ -277,25 +437,25 @@ eco/jac/grid/jac.toml:7:1: error[E5161]: the package 'cells' is not installed as
 - **It prints the project's Jac packages as the compiler finds them:** each one's name, version
   and kind (and what a plugin fills), where its copy is and what installed it, every package that
   asks for it and for what, and whether it is found, missing, or wrong.
-- **Then the version of each abstraction's interface** in this neojac, which is what a plugin's
+- **Then the version of each abstraction's interface** in this exojac, which is what a plugin's
   `interface_ver` has to be ([Plugins](../apps/plugins.md#the-abstractions)), and every problem
-  with its place in a `jac.toml`: the ones `neojac check` reports.
+  with its place in a `jac.toml`: the ones `exojac check` reports.
 - **It reads and changes nothing:** it fetches no package, writes no lock, hashes no file.
 - **It exits 1 when a package is missing or a check fails,** so a script can ask whether a
   project's packages are installed.
 - **`--json` prints the same as one document,** for a program to read
-  ([Writing a package manager](package-managers.md#neojac-packages---json)).
+  ([Writing a package manager](package-managers.md#exojac-packages---json)).
 
 ### What a package needs of npm and PyPI
 
 A library or a plugin says what it needs of other ecosystems as a project does, and
-`neojac install` installs it with the project's own:
+`exojac install` installs it with the project's own:
 
 - **Its `[dependencies.pypi]`** is resolved together with the project's, into the project's
   `.jac/venv`, and pinned in `jac.lock`'s `[pypi]`.
 - **The `dependencies` of its `[npm."<directory>"]` tables** are written into every npm tree of
   the project, with the tree's own. Two askers of one npm package agree on its range (E5162).
-- **Neither is written into the project's `jac.toml`.** What `neojac npm` takes back from a tree is
+- **Neither is written into the project's `jac.toml`.** What `exojac npm` takes back from a tree is
   the project's own packages.
 
 ## npm trees
@@ -319,8 +479,8 @@ lodash = "^4.17.21"
 ```
 
 ```sh
-neojac install --npm nanoid lodash --tree eco/web    # add packages, making the tree if it is new
-neojac remove --npm lodash                           # take one out
+exojac install --npm nanoid lodash --tree eco/web    # add packages, making the tree if it is new
+exojac remove --npm lodash                           # take one out
 ```
 
 `--tree` names the tree's directory, as a path from where the command is run. A project's only
@@ -352,20 +512,22 @@ emails = "*"
 name = "emails"
 ```
 
-- **Which directories are members is npm's own answer.** neojac asks the workspace mapper npm
+- **Which directories are members is npm's own answer.** exojac asks the workspace mapper npm
   itself uses, which reads the root's `workspaces` and finds the `package.json` files it reaches.
   A `package.json` it does not reach (a test fixture, a template) is no tree, and none is made
-  of it.
+  of it. Its directory is still the enclosing package's own where that package ships it (its
+  `files` names `hooks/src`), or where the `package.json` has no `name` and only says how Node
+  reads the files beside it (`{ "type": "commonjs" }`): `absorb` leaves out neither.
 - **A workspace has one lock,** the root's, and `jac.lock` holds it under the root's name. A
   member has none.
-- **It is installed as one.** `neojac install` runs npm at the root, once, and prints the
+- **It is installed as one.** `exojac install` runs npm at the root, once, and prints the
   members with it. A space that names a member (`npm = "frontend"`) finds its packages as Node
   does, from the member's directory upward, and is built only when the workspace is installed as
   `jac.toml` and `jac.lock` say (E5160).
-- **`neojac npm` in a member's directory** is npm run in that workspace. What it writes to any of
+- **`exojac npm` in a member's directory** is npm run in that workspace. What it writes to any of
   the workspace's `package.json` files, and to the root's lock, is taken back.
 - **Every member is a table.** A member npm finds that `jac.toml` holds none for is E5159:
-  `neojac absorb` of the root's directory takes each in.
+  `exojac absorb` of the root's directory takes each in.
 - **A member links another by `workspace:`**, as pnpm's and yarn's users write it. It is
   `jac.toml`'s own form, and the one place a tree's table is not its `package.json` key for key:
 
@@ -374,7 +536,7 @@ name = "emails"
   emails = "workspace:*"
   ```
 
-  npm does not read `workspace:`, so the `package.json` neojac writes has the range npm links a
+  npm does not read `workspace:`, so the `package.json` exojac writes has the range npm links a
   member by: `*` for `workspace:*`, `workspace:^` and `workspace:~`, and the range itself for
   `workspace:<range>`. What npm writes back there is taken as the link it was written from, so
   the table keeps it. The package named must be one of the same workspace (E5170), and a link
@@ -411,9 +573,9 @@ shop/
         web/
             vite.config.ts        yours, tracked
             index.html            yours, tracked
-            package.json          written by neojac from jac.toml
-            package-lock.json     written by neojac from jac.lock
-            node_modules/         installed by neojac install
+            package.json          written by exojac from jac.toml
+            package-lock.json     written by exojac from jac.lock
+            node_modules/         installed by exojac install
             .jac/                 the tree's spaces, compiled
 ```
 
@@ -421,7 +583,7 @@ shop/
   yours that imports the tree's packages: a bundler's configuration, `tsconfig.json`,
   `index.html`, a stylesheet that imports a package. A tool finds a file's packages by looking in
   the directories above the file, so such a file is under its tree.
-- **What neojac writes there** is not tracked. The first time it writes a tree it adds the three
+- **What exojac writes there** is not tracked. The first time it writes a tree it adds the three
   to the project's `.gitignore`, by their paths from the root:
 
   ```text
@@ -464,27 +626,27 @@ dependencies = ["fastapi>=0.141"]
 ```
 
 - **A table is the manifest's own text**, its tables named under the directory's. Comments are
-  kept, and the file neojac writes from it is the file that was taken in, byte for byte.
+  kept, and the file exojac writes from it is the file that was taken in, byte for byte.
 - **The files are written where they stand**, `adder/Cargo.toml` and `geom/cmodule.toml`, not
   under `eco/`: cargo finds a crate's sources, and its workspace, from where its manifest is.
-  neojac writes them before any command looks for them, making a directory that holds nothing
+  exojac writes them before any command looks for them, making a directory that holds nothing
   else, and lists each in the project's `.gitignore`.
-- **`neojac absorb <directory>`** takes in every `Cargo.toml`, `cmodule.toml` and `pyproject.toml`
+- **`exojac absorb <directory>`** takes in every `Cargo.toml`, `cmodule.toml` and `pyproject.toml`
   under a directory, into the `jac.toml` of the project each is in. A workspace is a table for
   its root and one for each member.
 - **A `pyproject.toml`'s table is the project's manifest as its own tools read it**: its build
-  backend's, pytest's, a linter's. `neojac install` installs what it depends on, beside what
+  backend's, pytest's, a linter's. `exojac install` installs what it depends on, beside what
   `[dependencies.pypi]` lists ([Python](../interop/python.md#a-python-project-of-the-repository)).
-- **A Python project the repository holds is installed already, to pip.** Where what `neojac
+- **A Python project the repository holds is installed already, to pip.** Where what `exojac
   install` resolves depends on one of them (a test group's package that depends on the project
   itself), pip is given that project as installed, at its name and version, and takes it; no
-  release of it is fetched, and `jac.lock` pins none. The program imports the project as neojac
+  release of it is fetched, and `jac.lock` pins none. The program imports the project as exojac
   builds it, one copy.
-- **`neojac cargo`** writes the project's manifests first, and takes back what cargo changed as it
+- **`exojac cargo`** writes the project's manifests first, and takes back what cargo changed as it
   ends (`cargo add`, `cargo update`): a crate's manifest, never another kind's.
 - **A C module's `cmodule.toml` beside a module `jac.toml` holds is `jac.toml`'s own copy.** No
-  tool but neojac writes one, so neojac writes it from the table and never takes it back: an
-  absorb, a record and `neojac cargo` write it again where it differs. A `cmodule.toml` a tree
+  tool but exojac writes one, so exojac writes it from the table and never takes it back: an
+  absorb, a record and `exojac cargo` write it again where it differs. A `cmodule.toml` a tree
   has before `jac.toml` holds its directory is taken in as any manifest is.
 
 A program with no `jac.toml` above it keeps its manifests as files: a loose `main.jac` beside a
@@ -513,22 +675,22 @@ recorded = ["linux-aarch64", "macos-aarch64"]
   ([A record is of one platform](#a-record-is-of-one-platform)).
 - **It is a module of the project.** A file that imports it is wired from it. Until the table is
   there, an import of a name the package does not give, in a Python project that builds and has
-  no `[wheel]` table, is the module the build makes, with no wire and no error: a plain `neojac
+  no `[wheel]` table, is the module the build makes, with no wire and no error: a plain `exojac
   absorb` of such a tree exits 0, with the tree's build as its open item
-  ([Open items](#open-items)), and `neojac absorb --record` writes the table and the wire.
-- **`neojac absorb --record` writes the table**, for a module linked from a crate or from C,
+  ([Open items](#open-items)), and `exojac absorb --record` writes the table and the wire.
+- **`exojac absorb --record` writes the table**, for a module linked from a crate or from C,
   from what the repository's own build does ([Recording a build](#recording-a-build)).
-- **neojac builds it** with the Python project it is a module of
+- **exojac builds it** with the Python project it is a module of
   ([Building and testing a Python project](#building-and-testing-a-python-project)): a crate as
   a shared library with those features, a C module's sources linked into one, each linked as an
-  extension of neojac's CPython and named with the ending that interpreter loads. On Windows it
-  is refused (E5090). A crate's build is given that CPython wherever neojac runs cargo (a
-  build, a record, a port's reading, `neojac cargo`): PyO3's build script finds it by
+  extension of exojac's CPython and named with the ending that interpreter loads. On Windows it
+  is refused (E5090). A crate's build is given that CPython wherever exojac runs cargo (a
+  build, a record, a port's reading, `exojac cargo`): PyO3's build script finds it by
   `PYO3_PYTHON`, and a build for another target is given that target's CPython by PyO3's cross
   variables, so no Python need be on `PATH`.
 - **Under an npm tree it is a Node addon**, built from a C module where the tree's own code looks
-  for it, `<path>.node`: `neojac build <directory>/package.json` builds the tree's, and
-  `neojac test` builds them before the tree's suite. It exports Node-API's entry points
+  for it, `<path>.node`: `exojac build <directory>/package.json` builds the tree's, and
+  `exojac test` builds them before the tree's suite. It exports Node-API's entry points
   (`napi_register_module_v1`, `node_api_module_get_api_version_v1`), as one under a Python tree
   exports `PyInit_<name>`, whatever it is built from, and nothing else (below). The version entry
   is optional: an addon without it is Node-API version 8 to Node. An addon that registers itself
@@ -539,7 +701,7 @@ recorded = ["linux-aarch64", "macos-aarch64"]
   built on the system it is for (E5090), and its row must be recorded for the platform (E5172).
 - **A C module some of whose sources were ported is built from their Jac.** The extension module
   or the addon links the Jac its C module's `jac` lists with the sources that stay
-  ([C modules](../interop/c-modules.md#the-manifest)), so a recorded addon whose C++ `neojac port`
+  ([C modules](../interop/c-modules.md#the-manifest)), so a recorded addon whose C++ `exojac port`
   made Jac is built from the Jac and loads in Node as the C++'s did.
 
   ```toml
@@ -551,7 +713,7 @@ recorded = ["linux-aarch64", "macos-aarch64"]
   `obj`s are the extension module's: a function's parameters and result cross as a native
   space's do ([Python](../interop/python.md)), a Jac exception is the Python exception of its
   name, and an `obj` is a Python class, whose objects Python makes, calls and reads the fields of.
-  `neojac build native/eggs.jac` builds it alone, and `neojac build pyproject.toml` with its
+  `exojac build native/eggs.jac` builds it alone, and `exojac build pyproject.toml` with its
   project; it links nothing of the interpreter, whose C API the Python that imports it gives it.
 
   ```toml
@@ -592,7 +754,7 @@ recorded = ["linux-aarch64", "macos-aarch64"]
     a `u32` parameter), a Python `set` or `frozenset` is a Jac `set`, and a `list[u32]` the
     module gives is a Python list of its items.
 
-  `neojac port` writes such a module from a crate's PyO3 bindings
+  `exojac port` writes such a module from a crate's PyO3 bindings
   ([Porting Rust](../interop/port-rust.md)): `#[pyclass]` with its `#[pymethods]` is an `obj`
   holding the crate's value in a `:priv` field, with `__module__` `builtins` as PyO3 gives it,
   and a `#[pyclass]` with no `#[new]` an `obj` whose `init` is `:priv`. A Rust panic that ends a
@@ -606,7 +768,7 @@ recorded = ["linux-aarch64", "macos-aarch64"]
 
 - **It links its own C module and the C modules its `links` names, and no others.** A row
   built from a C module may list the other C modules of the project its link takes, each by the
-  directory of its table: `links = ["deps/sqlite3"]` (`neojac absorb --record` writes it from the
+  directory of its table: `links = ["deps/sqlite3"]` (`exojac absorb --record` writes it from the
   link it recorded). Each one's objects are made a library and given to the link, as a build
   system gives a static library, whether the extension is built from the C module's C and C++ or
   from their Jac. The archwire's flows say which names move between files, not what is linked.
@@ -644,7 +806,7 @@ A Python project the repository holds is built from `jac.toml` alone, with no bu
 ```toml
 [pypi."."]                            # pyproject.toml, as it stands
 
-[wheel."."]                           # what its wheel holds: written by `neojac absorb --record`
+[wheel."."]                           # what its wheel holds: written by `exojac absorb --record`
 files = ["spamlib/__init__.py", "spamlib/core.py", "spamlib/py.typed"]
 
 [extensions."spamlib/_tally"]
@@ -656,9 +818,9 @@ command = ["pytest", "tests", "--import-mode=append"]
 ```
 
 ```text
-$ neojac build pyproject.toml
+$ exojac build pyproject.toml
 .jac/build/pypi/top/site
-$ neojac test
+$ exojac test
 pyproject.toml: pytest tests --import-mode=append
 ...
 ============================== 33 passed in 1.11s ==============================
@@ -669,9 +831,9 @@ pyproject.toml: pytest tests --import-mode=append
 - **`[wheel."<directory>"]` is what the project's wheel holds of its files**, each by its path
   in the wheel. `root` is where those paths start below the project's directory (`src`), and is
   left out where that is the directory itself. Only the project's build backend knows the list,
-  so `neojac absorb --record` writes it from the wheel that backend makes, and no build reads the
+  so `exojac absorb --record` writes it from the wheel that backend makes, and no build reads the
   directory for it: a module added later is added to `files`, or the build is recorded again.
-- **`neojac build <directory>/pyproject.toml` makes that wheel's contents** in a directory of
+- **`exojac build <directory>/pyproject.toml` makes that wheel's contents** in a directory of
   `.jac/build/pypi/`, and prints it: the listed files, each extension module whose path is the
   project's ([Extension modules](#extension-modules)), and a `.dist-info` with its `METADATA`,
   `WHEEL`, `RECORD`, `entry_points.txt` and licenses.
@@ -680,12 +842,12 @@ pyproject.toml: pytest tests --import-mode=append
   `[wheel."<directory>".metadata]`, each field by its name in `METADATA`, and is used in place of
   the table's.
 - **A module of the wheel may be Jac**: `files` lists it by its `.jac` file
-  (`fastlib/api.jac`), as `neojac port` writes it when it ports the module. The build emits the
+  (`fastlib/api.jac`), as `exojac port` writes it when it ports the module. The build emits the
   project's cpython space ([archwire](../apps/archwire.md#a-space-of-a-tree)) and puts in the wheel
   the generated Python module, `fastlib/api.py`. Python starts the module on first import, with
   the runtime under a name of the wheel's own (`_jac_fastlib.py`). Tools such as `inspect` can
   read the installed source. A traceback from the wheel points into that file. An application
-  started by neojac keeps the original Jac locations.
+  started by exojac keeps the original Jac locations.
   The wheel targets the CPython version that compiled and checked the generated code. A pure
   wheel can carry `cp315-none-any`. A wheel with native extensions also names the ABI and
   platform. A Python test in the `_dev` space imports the package in its own process.
@@ -694,12 +856,15 @@ pyproject.toml: pytest tests --import-mode=append
   space's program for this platform never loads `_plan9`, so this platform's wheel holds no code
   of it and is tagged for its platform (`Root-Is-Purelib: false`); the wheel built for the
   platform whose program loads it holds it. Each build uses its own program to select modules.
+  A constant `comptime if False` skips that import on every platform. A module listed in
+  `files` remains available to Python callers when its only importer uses that constant guard.
+  This also applies to type-checking imports translated into constant guards by `exojac port`.
 - **`tag` is recorded where the build names one the interpreter would not**: `cp38-abi3`, for
   extension modules built against CPython's stable ABI.
-- **`[test.pypi."<directory>"]` is the project's own suite**: `command`, run by `neojac test`
+- **`[test.pypi."<directory>"]` is the project's own suite**: `command`, run by `exojac test`
   after the Jac tests, in the project's directory, with `.jac/venv` first on `PATH`. It names the
   `groups` (`[dependency-groups]`) and the `extras` (`[project.optional-dependencies]`) of the
-  `pyproject.toml` that the command needs, which `neojac install` installs with the rest, after
+  `pyproject.toml` that the command needs, which `exojac install` installs with the rest, after
   those `[install.pypi."<directory>"]` names (below).
   `absorb` writes it for a project that configures pytest, or holds pytest's `conftest.py` in its
   directory or one directory down, and has no test command of its own:
@@ -709,7 +874,7 @@ pyproject.toml: pytest tests --import-mode=append
   (below). Where
   the tree's tests are Jac, it runs over what its spaces emit
   ([Testing](test.md#a-projects-own-suites)).
-- **`[install.pypi."<directory>"]` is what `neojac install` installs of the project beyond its
+- **`[install.pypi."<directory>"]` is what `exojac install` installs of the project beyond its
   dependencies**, whether or not a test needs it: its `groups` and its `extras`, for every Python
   project, one that ships no wheel included (a workspace's root, whose scripts import what its
   `dev` group installs). `absorb` writes `groups` for a project uv describes (a `uv.lock` beside it
@@ -733,45 +898,47 @@ pyproject.toml: pytest tests --import-mode=append
   is told not to put it first either: `--import-mode=append`, or `importlib`.
 - **A suite that fails fails the run**, with its own output as it printed it.
 - **The project's wheel is a package of the archwire**: a `cpython` space that holds the project
-  by its directory, and `package <name> { ship <space>; }`. `neojac absorb --record` writes both,
-  named for the project, and `neojac build` packs the built directory into `dist/`
+  by its directory, and `package <name> = <space>;`. `exojac absorb --record` writes both,
+  named for the project, and `exojac build` packs the built directory into `dist/`
   ([archwire](../apps/archwire.md#packages)).
 
 ## Running npm
 
-`neojac npm` and `neojac npx` run in a tree: the one whose directory they are run in or under
-(the nearest, where one tree's directory holds another's), or the project's only tree. neojac writes the tree's `package.json` and lock first, and when npm ends
+`exojac npm` and `exojac npx` run in a tree: the one whose directory they are run in or under
+(the nearest, where one tree's directory holds another's), or the project's only tree. exojac writes the tree's `package.json` and lock first, and when npm ends
 it takes what npm wrote back into `jac.toml` and `jac.lock`:
 
 ```text
-$ neojac npm pkg set description="A shop"
-neojac: jac.toml took what npm wrote in eco/web
+$ exojac npm pkg set description="A shop"
+exojac: jac.toml took what npm wrote in eco/web
 ```
 
 Only the tree's table changes. The rest of `jac.toml`, its comments with it, is as it was.
 
-In a tree some of whose files `neojac port` made Jac, `neojac npm run`, `run-script`, `test` and
-`start`, and `neojac npx`, run in the tree as its space emits it, laid in
-`.jac/test/spaces/<space>/<tree>/`: the tree's own files, a forwarder of each ported source's own
-name at its place, and what the space emits in the laid tree's `.jac/`
-([neojac test](test.md#a-projects-own-suites)). So `neojac npm run build` and
-`neojac npx vite build` build the ported tree by its own configuration. npm's other commands
+In a tree some of whose files `exojac port` made Jac, `exojac npm run`, `run-script`, `test`,
+`start`, `pack` and `publish`, and `exojac npx`, run in the tree as its space emits it, laid in
+`.jac/test/spaces/<space>/<tree>/`: the tree's own files, and each ported module under its source's own
+name at its place
+([exojac test](test.md#a-projects-own-suites)). So `exojac npm run build` and
+`exojac npx vite build` build the ported tree by its own configuration. `exojac npm pack` packs
+the modules as JavaScript or TypeScript with Jac's runtime beside them, whatever the manifest's
+`files` lists, and leaves the archive where it is run. npm's other commands
 (`install`, `pkg`, `ls`) run in the tree itself.
 
-In a directory that is no Jac project (no `jac.toml` in it or above it), `neojac npm` is npm as it
+In a directory that is no Jac project (no `jac.toml` in it or above it), `exojac npm` is npm as it
 is anywhere, on that directory's own `package.json`.
 
 ### What a package's script builds
 
 A package that compiles as it is installed (a Node addon by `node-gyp`, a Python package from its
-source distribution) is built with neojac's own compilers, not with whatever the machine has:
+source distribution) is built with exojac's own compilers, not with whatever the machine has:
 
-- **npm's scripts, and a Python build backend, are given `CC`, `CXX` and `AR`**: `neojac cc`,
-  `neojac c++` and `neojac ar` of the neojac that is running, each left as it is where the
-  environment already names one. `neojac install`, `neojac npm` and `neojac npx` all do.
-- **neojac's cargo is first on `PATH`**, with the rest of what `neojac cargo` gives a build,
-  where the toolchain has Rust. PyO3's build script among them is given neojac's own CPython,
-  the one `neojac python` runs, by `PYO3_PYTHON`: a Python package built from a crate's source
+- **npm's scripts, and a Python build backend, are given `CC`, `CXX` and `AR`**: `exojac cc`,
+  `exojac c++` and `exojac ar` of the exojac that is running, each left as it is where the
+  environment already names one. `exojac install`, `exojac npm` and `exojac npx` all do.
+- **exojac's cargo is first on `PATH`**, with the rest of what `exojac cargo` gives a build,
+  where the toolchain has Rust. PyO3's build script among them is given exojac's own CPython,
+  the one `exojac python` runs, by `PYO3_PYTHON`: a Python package built from a crate's source
   distribution is built for the interpreter it is installed for, with no Python on `PATH`.
 - **What a build needs besides is the machine's**: `make` for `node-gyp`, and on macOS the
   `libtool` that node-gyp makes a static library with.
@@ -779,28 +946,28 @@ source distribution) is built with neojac's own compilers, not with whatever the
 A tree's own addon is recorded once and built from `jac.toml` from then on
 ([Recording a build](#recording-a-build)).
 
-## Taking in a repository: neojac absorb
+## Taking in a repository: exojac absorb
 
-`neojac absorb` takes the manifests a repository already has into `jac.toml`, each where it
+`exojac absorb` takes the manifests a repository already has into `jac.toml`, each where it
 stands, and writes the project's `archwire.jac`. No source file changes.
 
 ```sh
-neojac absorb --check          # what this repository is: nothing is written
-neojac absorb                  # make it a project
-neojac absorb --record         # and run its build, to write what that links
-neojac absorb crates           # the manifests under crates/, into the project this directory is in
+exojac absorb --check          # what this repository is: nothing is written
+exojac absorb                  # make it a project
+exojac absorb --record         # and run its build, to write what that links
+exojac absorb crates           # the manifests under crates/, into the project this directory is in
 ```
 
-Inside an existing project, running `neojac absorb` in `child/` and running
-`neojac absorb child` from the root select the same subtree. Only manifests in that subtree
+Inside an existing project, running `exojac absorb` in `child/` and running
+`exojac absorb child` from the root select the same subtree. Only manifests in that subtree
 are taken in. The enclosing project owns the resulting tables, wiring, ignore rules and
-`replaced-by-neojac/child/` originals. If the subtree has no manifest, the command reports
+`replaced-by-exojac/child/` originals. If the subtree has no manifest, the command reports
 that and leaves the project unchanged.
 
 A directory with no `jac.toml` in it or above it becomes a project: `absorb` makes the file. A
 project in no git repository becomes one too: `absorb` makes the repository at the project's
-root, with the [git neojac carries](git.md), ignores `.jac/` there, and lists `.git` in what it
-wrote. It commits nothing: `neojac git add -A` and `neojac git commit` are yours.
+root, with the [git exojac carries](git.md), ignores `.jac/` there, and lists `.git` in what it
+wrote. It commits nothing: `exojac git add -A` and `exojac git commit` are yours.
 
 ### Which manifests are the project's
 
@@ -820,13 +987,13 @@ Each ecosystem answers for its own:
   `[project] exclude`, so its files are no modules of the project
   ([Projects](projects.md#what-is-not-the-projects-source)).
 - **Nothing moves.** A manifest names its files by path, so it stays beside them. From then on
-  neojac writes it there from its table, and lists it in `.gitignore`.
+  exojac writes it there from its table, and lists it in `.gitignore`.
 - **A directory with a `jac.toml` of its own is another project**, and is passed by.
 - **What a build left is no source of the project.** Each directory git's own ignore list names
   (`.gitignore`, `.git/info/exclude` and the global excludes, as git reads them) that holds a
-  source file of a language neojac reads, a `build/` that a Python build copied the package
+  source file of a language exojac reads, a `build/` that a Python build copied the package
   into, is added to `[project] exclude`, and `absorb` says so ("what a build left: ...").
-  Nothing under `node_modules`, `eco`, `.jac` or `replaced-by-neojac`, at any depth, nor under
+  Nothing under `node_modules`, `eco`, `.jac` or `replaced-by-exojac`, at any depth, nor under
   any directory whose name starts with `.`, is what a build left: an installed package, in a
   tree's own `web/node_modules/` too, holds JavaScript, and git lists each ignored package by its
   path once anything under `node_modules` is tracked. A repository that is no git's gets none.
@@ -838,31 +1005,37 @@ nothing of the project's layering is known yet, so each module is a box of its o
 ([A project with no layers](../language/modules-layers.md#a-project-with-no-layers)). It then
 writes a wire for every import between the project's files, as each language's own engine reads
 them ([Declared wires](../language/modules-wiring.md#declared-wires---)), which is what
-`neojac fmt --fix archwire.jac` does.
+`exojac fmt --fix archwire.jac` does.
 
 After `absorb`, review the [layers](../language/modules-layers.md) and run
-`neojac arch` to check the result. Two diagnostics can appear together.
+`exojac arch` to check the result. Two diagnostics can appear together.
 
 - **E2380** means a level holds more than 10 boxes. Group related modules
   into layers and add a rule at each level a wire crosses. A wildcard such
   as `pkg.*` still places one box per module.
 - **E2204** identifies a dependency cycle. Grouping modules can resolve a cycle
-  between layers. Sibling modules in one `cpython` space are checked for
+  between layers. Sibling modules in one `cpython` or JavaScript space are checked for
   [cycles in module initialization](../language/modules-layers.md#the-boxes-of-a-level-do-not-take-from-each-other).
-  A function that imports `pkg.b` on demand can coexist with an import in
-  the other direction. Both imports still need wires. Outside that scope
+  A Python function that imports `pkg.b` on demand, or a JavaScript function that
+  uses what its file imports, can coexist with an import in the other
+  direction. Both imports still need wires. Outside that scope
   both count toward E2204. To break a cycle, consider moving a shared type
-  into a third module. Run `neojac fmt --fix archwire.jac` to refresh the
+  into a third module. Run `exojac fmt --fix archwire.jac` to refresh the
   wires after changing the imports.
 
 It declares a space for each npm tree that is a program's
 ([A space of a tree](../apps/archwire.md#a-space-of-a-tree)), named for its package, in the
 `graph spaces` block that is there or in a new one: a `node` space for a package that names a
 `main` or `exports` (`space store: node { "store"; }`), and a `browser` space, with
-`[spaces.<space>.ui] plugin` the `ui` plugin its dependencies name, for a tree a bundler builds.
+`[spaces.<space>.ui] plugin` the `ui` plugin its dependencies name, for a tree a bundler builds:
+one that names the bundler and holds the page it starts at, an `index.html`, or that names no
+`main` and no `exports`. So a library that names Vite for its tests alone is a `node` space.
 A tree that names no bundler, no `main` and no `exports`, and is no workspace's root (a package of
 email templates a server renders), is a `node` space with the `ui` plugin its dependencies name,
-`react` for one that depends on React. Once a Python project has its space ([Recording a build](#recording-a-build)), its tests and
+`react` for one that depends on React. A workspace's root that names none of them and holds
+JavaScript or TypeScript files outside its members (`scripts/release.ts`, `vitest.config.ts`) is a
+`node` space of those files, named for its package, or `workspace` where it has no name or a member
+has the same one (`space workspace: node { "."; }`). Once a Python project has its space ([Recording a build](#recording-a-build)), its tests and
 scripts are a second `cpython` space, `<space>_dev`, which each later absorb grows with what came
 since. An npm package's files that run in Node and that the package does not ship (its tests,
 its benchmarks: what its `files` leaves out) are a second `node` space the same way,
@@ -884,13 +1057,13 @@ item**. `absorb` lists each at its file, and does not guess:
 
 | Kind | Reported for | What closes it |
 |---|---|---|
-| `build` | A `setup.py` beside a `pyproject.toml`, or a `pyproject.toml` whose build backend is in the repository (`backend-path`); any other Python project that builds a wheel and has no `[wheel]` table yet, whose build backend says what the wheel holds, so that no space holds its Python until a record does; a `binding.gyp` beside a `package.json` | `neojac absorb --record` ([Recording a build](#recording-a-build)): a Python project's module linked from a crate or from C, what its wheel holds and the space that holds its Python, and an npm tree's addon linked from C |
+| `build` | A `setup.py` beside a `pyproject.toml`, or a `pyproject.toml` whose build backend is in the repository (`backend-path`); any other Python project that builds a wheel and has no `[wheel]` table yet, whose build backend says what the wheel holds, so that no space holds its Python until a record does; a `binding.gyp` beside a `package.json` | `exojac absorb --record` ([Recording a build](#recording-a-build)): a Python project's module linked from a crate or from C, what its wheel holds and the space that holds its Python, and an npm tree's addon linked from C |
 | `lock` | `uv.lock`, `poetry.lock`, `pdm.lock`, `Pipfile.lock`; `bun.lock`, `pnpm-lock.yaml`, `yarn.lock` | The same versions pinned by pip or npm in `jac.lock` ([A lock another tool wrote](#a-lock-another-tool-wrote)) |
 | `form` | `pnpm-workspace.yaml`, and a key of a `pnpm` table in `package.json` that npm has no counterpart of (`packageExtensions`) | The form npm reads. `pnpm.overrides` and a `workspace:` dependency are no open item: absorb rewrites the one ([below](#what-absorb-rewrites)) and `jac.toml` holds the other ([Workspaces](#workspaces)) |
 | `tests` | A Python project with no test command of its own that neither configures pytest nor holds a `conftest.py`; one that does where several dependency groups name pytest, or none does | `[test.pypi."<directory>"]`, the command that runs its tests, or its `groups` ([Building and testing a Python project](#building-and-testing-a-python-project)) |
 
 ```text
-$ neojac absorb --check
+$ exojac absorb --check
 spamlib is a Python project (pyproject.toml) and a Rust package (Cargo.toml)
 
   jac.toml     [pypi."."]   pyproject.toml, as it stands
@@ -906,8 +1079,8 @@ nothing written
 
 ### A lock another tool wrote
 
-A lock neojac's engines do not read is not copied into `jac.lock`. Its pins are what
-`neojac install` holds the engine to, and `jac.lock` records what the engine then installed.
+A lock exojac's engines do not read is not copied into `jac.lock`. Its pins are what
+`exojac install` holds the engine to, and `jac.lock` records what the engine then installed.
 
 | Lock | Read as | Held by |
 |---|---|---|
@@ -919,11 +1092,11 @@ A lock neojac's engines do not read is not copied into `jac.lock`. Its pins are 
 open items.
 
 ```text
-$ neojac install
-neojac install: cffi: pinned 2.0.0 by another tool's lock, which has no wheel for this Python and does not build (.jac/pins/cffi-2.0.0.log): 2.1.1 is used
-neojac install: 73 PyPI distributions in .jac/venv
-neojac install: the npm tree ., with its workspaces frontend, packages/mail
-$ neojac absorb --check
+$ exojac install
+exojac install: cffi: pinned 2.0.0 by another tool's lock, which has no wheel for this Python and does not build (.jac/pins/cffi-2.0.0.log): 2.1.1 is used
+exojac install: 73 PyPI distributions in .jac/venv
+exojac install: the npm tree ., with its workspaces frontend, packages/mail
+$ exojac absorb --check
 ...
 locks
   bun.lock: 530 of 531 pins reproduced by npm
@@ -949,29 +1122,29 @@ open items
   A name accepted is no longer held to the other lock's pin. `absorb` lists it beside the count,
   `and cffi accepted as installed`.
 - **While the other lock stands, it is what `jac.lock` is resolved under.** `jac.lock`'s
-  `[held_to]` names each such lock with a hash of its bytes, and a `neojac install` after one
+  `[held_to]` names each such lock with a hash of its bytes, and an `exojac install` after one
   changed resolves again under it. Where it and `jac.lock` disagree on a version, the other
   lock's is taken.
 - **Once it is reproduced, the other lock goes.** With each of its pins reproduced or accepted,
-  `neojac absorb` moves it to [`replaced-by-neojac/`](#what-neojac-replaced-replaced-by-neojac).
-  `jac.lock` pins the same versions, and `neojac install --frozen` installs them, with the lock
+  `exojac absorb` moves it to [`replaced-by-exojac/`](#what-exojac-replaced-replaced-by-exojac).
+  `jac.lock` pins the same versions, and `exojac install --frozen` installs them, with the lock
   there or not.
-- **`absorb` reads and compares; it resolves nothing.** Before the first `neojac install` the
+- **`absorb` reads and compares; it resolves nothing.** Before the first `exojac install` the
   item says that an install resolves with the pins.
 
 What pip does with a `uv.lock`:
 
 - **A name the lock pins at two versions,** one for each of two platforms, is left to pip.
-- **A pin with no wheel for neojac's CPython is built from its source,** with the toolchain's
+- **A pin with no wheel for exojac's CPython is built from its source,** with the toolchain's
   compilers and cargo. The first install under a lock takes as long as those builds do; pip
   keeps the wheels.
 - **A pin that cannot be installed is not held.** pip picks that package's version, and
-  `neojac install` names the package, the pin, the version used and the log of the build that
+  `exojac install` names the package, the pin, the version used and the log of the build that
   failed (`.jac/pins/`).
 
 What npm does with a `pnpm-lock.yaml` or a `bun.lock`:
 
-- **npm resolves by the lock's pins, and lays the tree out itself.** neojac hands them to npm as
+- **npm resolves by the lock's pins, and lays the tree out itself.** exojac hands them to npm as
   a `yarn.lock`, the one other lock npm reads while it resolves: each thing npm will ask for (a
   name and a range, as a `package.json` has them), with the version and the integrity the lock
   gives it. The file stands beside the tree only while npm resolves; what was handed over is
@@ -987,42 +1160,42 @@ What npm does with a `pnpm-lock.yaml` or a `bun.lock`:
   difference.
 - **A package another package carries inside its own archive** (`bundleDependencies`) is not
   compared: the other tools do not list it.
-- **pnpm's lock is YAML,** which neojac reads itself, with the YAML reader of the LLVM it is
+- **pnpm's lock is YAML,** which exojac reads itself, with the YAML reader of the LLVM it is
   built on: one document, its values by YAML 1.2's core schema. Nothing is fetched to read it.
   A package's ranges come from the registry the tree's own `.npmrc` names, as npm asks it.
-- **A lock in another format is said,** `its format is 6.0, and neojac reads 9`, and npm
+- **A lock in another format is said,** `its format is 6.0, and exojac reads 9`, and npm
   resolves without its pins. So it does where npm cannot install the pins together: the install
   says so, with npm's log.
 
-### What neojac replaced: `replaced-by-neojac/`
+### What exojac replaced: `replaced-by-exojac/`
 
 Once `jac.toml`, `jac.lock` or a record stands in for a file of the repository, absorb moves the
-file into `replaced-by-neojac/`, a folder at the project's top that holds each one at the place
+file into `replaced-by-exojac/`, a folder at the project's top that holds each one at the place
 it stood. The folder is what can be removed: delete it, and the clean-out is done.
-[`neojac port`](port.md#in-a-project) moves there each source it ports, and a C header with its
+[`exojac port`](port.md#in-a-project) moves there each source it ports, and a C header with its
 source once no C that stays reads it.
 
 ```text
-moved to replaced-by-neojac/
-  pyproject.toml  jac.toml holds it, and neojac writes it where it stood
-  Cargo.toml      jac.toml holds it, and neojac writes it where it stood
-  setup.py        the record stands in for it, and `neojac absorb --record` puts it back for its run
-  MANIFEST.in     the record stands in for it, and `neojac absorb --record` puts it back for its run
+moved to replaced-by-exojac/
+  pyproject.toml  jac.toml holds it, and exojac writes it where it stood
+  Cargo.toml      jac.toml holds it, and exojac writes it where it stood
+  setup.py        the record stands in for it, and `exojac absorb --record` puts it back for its run
+  MANIFEST.in     the record stands in for it, and `exojac absorb --record` puts it back for its run
   uv.lock         jac.lock reproduces its pins
 
-neojac writes these from jac.toml and jac.lock now, and git still tracks them
-  neojac git rm --cached Cargo.toml pyproject.toml
+exojac writes these from jac.toml and jac.lock now, and git still tracks them
+  exojac git rm --cached Cargo.toml pyproject.toml
 ```
 
 | File | Moved by | What stands where it was |
 |---|---|---|
-| A manifest `jac.toml` holds, and its ecosystem's own lock that `jac.lock` holds (`package-lock.json`, `Cargo.lock`) | The absorb that first takes it, as it stood | The one neojac writes, which `.gitignore` lists |
+| A manifest `jac.toml` holds, and its ecosystem's own lock that `jac.lock` holds (`package-lock.json`, `Cargo.lock`) | The absorb that first takes it, as it stood | The one exojac writes, which `.gitignore` lists |
 | A build's own files: `setup.py`, `MANIFEST.in`, `binding.gyp` and every other gyp file gyp loaded (a `.gypi` it includes, a vendored library's `.gyp`) | An `absorb --record` whose record says all the build made | Nothing |
 | Another tool's lock: `uv.lock`, `pnpm-lock.yaml`, `bun.lock` | An absorb, once each of its pins is reproduced or accepted | Nothing |
 
-- **A manifest is kept as it stood, and neojac's stands in its place.** neojac writes the file
+- **A manifest is kept as it stood, and exojac's stands in its place.** exojac writes the file
   where it was before any command reads it, since npm, pip and cargo read it there. git goes on
-  tracking a path it already tracks, so absorb prints the command that stops it. neojac changes
+  tracking a path it already tracks, so absorb prints the command that stops it. exojac changes
   nothing of git's index.
 - **A moved file's wires go with it.** Where `archwire.jac` wired a file absorb moves (a
   `setup.py` that imports the package is `_buildinfo --> setup`), the wire is dropped as the file
@@ -1032,15 +1205,15 @@ neojac writes these from jac.toml and jac.lock now, and git still tracks them
   `[extensions]` table and the wheel is a `[wheel]` table. Where the record leaves something
   unsaid, they stay.
 - **A record on another platform needs them again.** They are still the only description of what
-  a platform not yet recorded compiles. `neojac absorb --record` puts them back from the folder
+  a platform not yet recorded compiles. `exojac absorb --record` puts them back from the folder
   for its run and moves them again after it, so keep the folder, in version control, until every
   platform the project is built for is recorded: the `recorded` lists of `[extensions]` say
   which are.
 - **A lock is moved when nothing of it is open**: each pin reproduced, or accepted by name
-  ([A lock another tool wrote](#a-lock-another-tool-wrote)). One neojac does not read stays.
+  ([A lock another tool wrote](#a-lock-another-tool-wrote)). One exojac does not read stays.
 - **The folder is no part of the project.** A manifest in it is no tree, a program in it is no
-  source and has no wire, `neojac port` reads nothing there, and
-  [`neojac publish`](publish.md#release-from-a-script) does not send it: the platform builds an
+  source and has no wire, `exojac port` reads nothing there, and
+  [`exojac publish`](publish.md#release-from-a-script) does not send it: the platform builds an
   extension module from its `[extensions]` table alone, so its `recorded` must name the
   platform's machines (E5172 otherwise).
 - **`--check` moves nothing** and lists what an absorb would move. `--json` has `replaced`, each
@@ -1048,7 +1221,7 @@ neojac writes these from jac.toml and jac.lock now, and git still tracks them
   It has `tracked` as well, the manifests git still tracks.
 - **What goes with them is what only they offered**: an install from the repository's source by
   pip or npm, which reads `pyproject.toml`, `setup.py` or `binding.gyp`, and whatever reads a
-  manifest from the repository itself, a dependency scanner or an editor before any neojac
+  manifest from the repository itself, a dependency scanner or an editor before any exojac
   command has run.
 
 ### What absorb rewrites
@@ -1071,15 +1244,15 @@ rewritten
   removes a dependency (`"-"`), one to a `link:`, `catalog:` or `workspace:` target, or a root
   that already has `overrides` of npm's own.
 - **A `package.json` absorb rewrote, and one with a `workspace:` link, is no longer the bytes it
-  was**: `neojac git diff` shows the change, which is the rewrite.
+  was**: `exojac git diff` shows the change, which is the rewrite.
 
 ### Recording a build
 
-What a build program compiles is in no manifest, and is not read out of the program: neojac runs
+What a build program compiles is in no manifest, and is not read out of the program: exojac runs
 it and watches.
 
 ```text
-$ neojac absorb --record
+$ exojac absorb --record
 ...
 recorded
   [extensions."spamlib/_tally"]  the crate ., with pyo3/extension-module, python
@@ -1087,7 +1260,7 @@ recorded
 
 - **It installs an npm tree's packages as `jac.toml` says first**, where a build of it
   (node-gyp's) needs them, so that a fresh clone records in one run.
-- **It runs the project's own build**, the wheel its build backend makes, on neojac's CPython in
+- **It runs the project's own build**, the wheel its build backend makes, on exojac's CPython in
   a virtual environment of its own (`.jac/absorb/`), with the toolchain's `cc` and `cargo`
   [recording each run](../interop/c-and-cpp.md#recording-what-a-build-ran). That needs what the
   build needs: the network, for the packages its backend asks for.
@@ -1106,7 +1279,7 @@ recorded
   point missing from `[project]` prevents recording the wheel table.
   Every Python project with a build is recorded, one with no native code too.
 - **The project's space and its package are declared in `archwire.jac`**, once its wheel is
-  recorded: `space <name>: cpython { "<directory>"; }` and `package <name> { ship <name>; }`,
+  recorded: `space <name>: cpython { "<directory>"; }` and `package <name> = <name>;`,
   named for the project, in the `graph spaces` block that is there or in a new one. A project a
   space already holds, and a name a space, an app or a package already has, are left alone.
 - **A build that finds everything already made runs no compiler**, so the record is kept from
@@ -1140,11 +1313,11 @@ recorded
   ```
 
 - **An npm tree with a `binding.gyp` is recorded by its node-gyp build**, npm's own, run in the
-  tree with its packages installed (`neojac install` first). Each addon it links
+  tree with its packages installed (`exojac install` first). Each addon it links
   (`build/Release/<name>.node`) is traced as a Python project's module is. node-gyp builds
   against the toolchain's Node, whose headers are in `{lib}/node/include/node`, and fetches
   nothing for them; they are named as the toolchain's. node-gyp
-  runs `make`, which the system has to have. A tree some of whose files `neojac port` made Jac
+  runs `make`, which the system has to have. A tree some of whose files `exojac port` made Jac
   is built in its laid tree ([A project's own suites](test.md#a-projects-own-suites)), where its
   scripts find what they found, and what the build made there is recorded as one run in the tree.
   The record stands in for every build file gyp read, as gyp's own Makefile lists them: each
@@ -1155,7 +1328,7 @@ recorded
   found by its bytes, so it has one path on every system.
 - **A static library the link took is a C module of its own.** Each of its members is the object
   a recorded run compiled, found by its bytes, so whichever archiver made the library need not
-  be neojac's (on macOS node-gyp uses the machine's `libtool`). The extension's row lists each
+  be exojac's (on macOS node-gyp uses the machine's `libtool`). The extension's row lists each
   such module in `links`, in the order of the link; recording again on another platform keeps the
   modules the row listed already, first.
 - **A library loaded by its own convention is given its `exports`.** Where the library a recorded
@@ -1214,14 +1387,14 @@ recorded
   link that is none of a library, a framework or how an extension links, and a crate built with
   `--no-default-features` or `--all-features`.
 - **The build's own leavings stay**: `build/`, `target/`, an `.egg-info`, which the repository's
-  `.gitignore` usually names already. neojac adds `.jac/` to it.
+  `.gitignore` usually names already. exojac adds `.jac/` to it.
 - **It is a program of the repository that runs**, as it does under `pip install`: record a
   repository you would build.
 
 #### A record is of one platform
 
 A build compiles what its program decides for the system it runs on, so a record says what one
-platform's build did: `macos-aarch64`, `linux-x86_64`. `neojac absorb --record`, run again on
+platform's build did: `macos-aarch64`, `linux-x86_64`. `exojac absorb --record`, run again on
 another, adds that platform's record to the same tables.
 
 ```toml
@@ -1282,49 +1455,50 @@ recorded = ["linux-aarch64"]
   (E5156, E5157) is refused, and nothing of the others stays written.
 - **Absorbing again changes nothing**, and takes in what was added since.
 
-A Python project `neojac absorb` takes in is installed for, built, tested and packed
+A Python project `exojac absorb` takes in is installed for, built, tested and packed
 ([Building and testing a Python project](#building-and-testing-a-python-project)), and an npm
 tree's addon is recorded, built and tested with the tree's suite. An npm package is not packed
 yet, and no space holds one.
 
 ## What keeps the two in step
 
-- **What neojac writes is `jac.toml` and `jac.lock`, and nothing else.** A tree's `package.json`
+- **What exojac writes is `jac.toml` and `jac.lock`, and nothing else.** A tree's `package.json`
   holds what its table holds, in the order the table has it.
-- **npm resolves, neojac records.** `jac.lock`'s `[npm."<directory>"]` is the lock npm wrote, key for key.
+- **npm resolves, exojac records.** `jac.lock`'s `[npm."<directory>"]` is the lock npm wrote, key for key.
   Written back, it is the same file byte for byte.
 - **What one side cannot hold is refused, never dropped.** JSON's `null` has no value in TOML
   (E5156), and TOML's dates, `inf` and `nan` have none in JSON (E5155).
 - **A build checks what is installed.** A tree whose `node_modules` was not installed from
-  `jac.toml` and `jac.lock` as they are now is E5160, and `neojac install` is the fix. It runs npm
+  `jac.toml` and `jac.lock` as they are now is E5160, and `exojac install` is the fix. It runs npm
   only for a tree that is not as pinned. A tree whose table names no package (no dependency
   table with an entry, and no `workspaces`) is ready with nothing installed, and a member of a
   workspace is ready as its workspace is.
 
 ## What goes wrong
 
-| What neojac says | Why |
+| What exojac says | Why |
 |---|---|
 | `install: jac.toml declares no npm tree: name the directory of the one to make, --tree <directory> (eco/web, say)` | `--npm` in a project with no tree yet |
 | `install: jac.toml declares the npm trees eco/web, eco/mobile: say which, --tree <directory>` | `--npm` in a project with several |
 | `install: --tree names a directory of the project, and '../web' is outside it` | A tree is a directory of the project |
-| `npm: jac.toml declares the npm trees eco/web, eco/mobile: run it in the directory of the one it is for` | `neojac npm` where no tree's directory is, in a project with several |
-| `install --frozen: jac.lock pins nothing for the npm tree 'eco/web'; run neojac install` | `--frozen` before the tree was ever locked |
-| E5155, E5156, E5157, E5158 | A value or a form one file cannot hold of the other: `neojac docs E5156`. E5157 is also a `Cargo.toml` or `cmodule.toml` whose text cannot be moved under a table's name as it is |
-| E5159 | A workspace npm finds that `jac.toml` holds no table for: `neojac absorb` of the root's directory |
-| E5160 | A tree not installed as pinned: `neojac install` |
-| E5161 | A package that is not installed as a declaration asks: one declared by a version that is not in `eco/jac/`, or one from a repository that is not fetched (`neojac install`) |
+| `npm: jac.toml declares the npm trees eco/web, eco/mobile: run it in the directory of the one it is for` | `exojac npm` where no tree's directory is, in a project with several |
+| `install --frozen: jac.lock pins nothing for the npm tree 'eco/web'; run exojac install` | `--frozen` before the tree was ever locked |
+| E5155, E5156, E5157, E5158 | A value or a form one file cannot hold of the other: `exojac docs E5156`. E5157 is also a `Cargo.toml` or `cmodule.toml` whose text cannot be moved under a table's name as it is |
+| E5159 | A workspace npm finds that `jac.toml` holds no table for: `exojac absorb` of the root's directory |
+| E5160 | A tree not installed as pinned: `exojac install` |
+| E5161 | A package that is not installed as a declaration asks: one declared by a version that is not in `eco/jac/`, or one from a repository that is not fetched (`exojac install`) |
 | E5162 | Two askers of one npm package, at different ranges |
-| E5163, E5164, E5165 | An installed package with no record of what installed it, a record or a `jac.lock` of another format, and a package another installer put where `neojac install` is asked to fetch one |
+| E5163, E5164, E5165 | An installed package with no record of what installed it, a record or a `jac.lock` of another format, and a package another installer put where `exojac install` is asked to fetch one |
 | E5166 | An installed package that is not what `jac.lock` pins: its files changed, or under `--frozen` its version or where it came from |
-| E5167 | A Python project built or tested with no `[wheel."<directory>"]`: `neojac absorb --record` |
+| E5167 | A Python project built or tested with no `[wheel."<directory>"]`: `exojac absorb --record` |
 | E5168 | `[wheel."<directory>"]` lists a file the project no longer has |
-| E5169 | `neojac build` given a `pyproject.toml` that `jac.toml` holds no `[pypi."<directory>"]` for |
+| E5282 | A Python project whose build decides its `version`, with none in `[wheel."<directory>".metadata]` |
+| E5169 | `exojac build` given a `pyproject.toml` that `jac.toml` holds no `[pypi."<directory>"]` for |
 | E5172 | A build on a platform none of the project's extension modules is `recorded` for |
 | E5170 | A `workspace:` link to a package that is no tree of the same workspace |
 | E5171 | A `workspace:` link in a form npm is given no range for: a path, an alias |
-| `install --frozen: jac.lock pins nothing for the package 'units' as jac.toml asks for it; run neojac install` | `--frozen` after `jac.toml` came to ask for a package, or for another `git` or `rev` of one |
-| E2216, E2219, E2220, E2221, E2222 | A package that is not where it is declared or is no library, no plugin and no abstraction, a library imported that the package does not declare, a declaration that does not hold of the copy the program holds (another place, or a version that does not satisfy it), a library or a plugin that declares or binds a plugin, a library whose name the project's tree also has: `neojac docs E2219` |
-| E2226, E2227, E2228, E2229 | A `[libraries]` or a `[plugins]` table, a plugin a project declares and never uses, a version or a requirement that is not one, a package that needs a later neojac |
-| E2217, E2233 | A package that declares an abstraction named as one of neojac's; a plugin, or a library a plugin declares, that imports a module of stdjac or the contract of an abstraction it does not fill |
+| `install --frozen: jac.lock pins nothing for the package 'units' as jac.toml asks for it; run exojac install` | `--frozen` after `jac.toml` came to ask for a package, or for another `git` or `rev` of one |
+| E2216, E2219, E2220, E2221, E2222 | A package that is not where it is declared or is no library, no plugin and no abstraction, a library imported that the package does not declare, a declaration that does not hold of the copy the program holds (another place, or a version that does not satisfy it), a library or a plugin that declares or binds a plugin, a library whose name the project's tree also has: `exojac docs E2219` |
+| E2226, E2227, E2228, E2229 | A `[libraries]` or a `[plugins]` table, a plugin a project declares and never uses, a version or a requirement that is not one, a package that needs a later exojac |
+| E2217, E2233 | A package that declares an abstraction named as one of exojac's; a plugin, or a library a plugin declares, that imports a module of stdjac or the contract of an abstraction it does not fill |
 | E1287, E1288 | A space's tree is not declared, or not named among several |

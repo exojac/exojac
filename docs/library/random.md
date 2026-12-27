@@ -6,7 +6,7 @@ keywords: random, random.seed, random.random, random.randint, random.randrange, 
 
 `random` is CPython's Mersenne Twister generator, seeded the way CPython seeds it: after
 `random.seed(n)`, the same calls give the same numbers as CPython's `random`. It is native (see
-[The library](index.md), `neojac docs library`). It has every function of CPython's module, the
+[The library](index.md), `exojac docs library`). It has every function of CPython's module, the
 distributions included.
 
 ```jac
@@ -63,7 +63,11 @@ with entry {
     random.seed(42);
     print(random.random(), random.randint(1, 6), random.choice(["a", "b", "c"]));
     print(random.choices(["x", "y"], weights=[3, 1], k=4), random.sample(range(10), 3));
-    print(round(random.gauss(0.0, 1.0), 6), round(random.expovariate(2.0), 6), random.randbytes(4));
+    print(
+        round(random.gauss(0.0, 1.0), 6),
+        round(random.expovariate(2.0), 6),
+        random.randbytes(4),
+    );
     r = random.Random(7);
     state = r.getstate();
     first = r.random();

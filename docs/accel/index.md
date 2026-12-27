@@ -4,7 +4,7 @@ keywords: accel, accel module, accelerator programming, data parallelism
 ---
 # Devices, tensors and kernels
 
-neojac runs one program on the processor and on NVIDIA accelerators. Data that
+exojac runs one program on the processor and on NVIDIA accelerators. Data that
 lives on a device is a tensor; a function launched over tensors is a kernel;
 numbers computed side by side are a vector. The `accel` module has the tensors,
 the kernels and the devices. Vectors and fixed-size arrays are builtin.
@@ -95,7 +95,7 @@ compiler checks, and where they run:
 - The same work written where it is used, with that rule checked: a `flow for` over tensors
   ([Parallel loops over tensors](parallel-loops.md)).
 - Lists, objects or strs, or a sum, count, least or greatest kept as the loop goes: a plain
-  `flow for` ([Parallel loops: flow for](../language/flow-for.md), `neojac docs "flow for"`).
+  `flow for` ([Parallel loops: flow for](../language/flow-for.md), `exojac docs "flow for"`).
 - Threads that cooperate, meeting at barriers and sharing memory, on an accelerator: a
   [grid kernel](grid-kernels.md).
 
@@ -104,7 +104,7 @@ compiler checks, and where they run:
 Where code runs:
 
 - [What code needs from the place it runs](requirements.md): needs, places,
-  `E1540` (`neojac docs requirements`)
+  `E1540` (`exojac docs requirements`)
 - [What crosses into a place](crossing.md): plain, shared and sendable values,
   and the `Synchronized` interface
 
@@ -142,4 +142,4 @@ Vectors:
 
 The number types a kernel computes with (`f32`, `bf16`, the small float formats,
 `i128`, the wrapping and saturating operators) are language pages:
-`neojac docs numbers`. Structs are `neojac docs struct`.
+`exojac docs numbers`. Structs are `exojac docs struct`.

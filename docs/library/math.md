@@ -7,8 +7,8 @@ keywords: math, cmath, math.integer, math.fmax, math.fmin, math.signbit, math.is
 `math` holds the floating-point and integer functions of CPython's `math`, and `cmath` the
 complex ones of CPython's `cmath`, with CPython's results, correctly rounded where CPython's are,
 and its exceptions and messages. Both are native (see [The library](index.md),
-`neojac docs library`). In a kernel, `math` is the kernel's own: see
-[Kernel math](../accel/kernel-math.md) (`neojac docs kernel math`).
+`exojac docs library`). In a kernel, `math` is the kernel's own: see
+[Kernel math](../accel/kernel-math.md) (`exojac docs kernel math`).
 
 ```jac
 import math;
@@ -16,7 +16,13 @@ import cmath;
 
 with entry {
     print(math.sqrt(2.0), math.floor(-2.5), math.ceil(2.1), math.trunc(-3.7));
-    print(math.gcd(12, 18, 27), math.lcm(4, 6), math.comb(5, 2), math.perm(4), math.isqrt(17));
+    print(
+        math.gcd(12, 18, 27),
+        math.lcm(4, 6),
+        math.comb(5, 2),
+        math.perm(4),
+        math.isqrt(17),
+    );
     print(math.fsum([0.1] * 10), math.prod([1.5, 2.0], start=2), math.hypot(3.0, 4.0));
     print(math.log(8.0, 2.0), math.isclose(0.1 + 0.2, 0.3), math.factorial(20));
     print(cmath.sqrt(complex(-1, 0)), cmath.polar(complex(0, 1)), abs(complex(3, 4)));
@@ -61,7 +67,7 @@ ValueError: expected a nonnegative input, got -1.0
 `phase`, `polar`, `rect`, the trigonometric and hyperbolic functions and their inverses,
 `isclose`, `isfinite`, `isinf`, `isnan`.
 
-`complex` itself is a builtin type: see [Numbers](number-methods.md) (`neojac docs complex
+`complex` itself is a builtin type: see [Numbers](number-methods.md) (`exojac docs complex
 methods`). Jac has no imaginary literal (`1j`): write `complex(0, 1)`.
 
 ## Errors

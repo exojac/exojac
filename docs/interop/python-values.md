@@ -1,10 +1,10 @@
 ---
 description: How values cross between Jac and Python in a native program - PyObject, what Jac's values become in Python, exceptions both ways, Jac classes deriving from Python classes, threads and async.
-keywords: PyObject, neojac.JacObject, Python values, Python exception, JacCoroutine, JacAsyncGenerator, switch point
+keywords: PyObject, exojac.JacObject, Python values, Python exception, JacCoroutine, JacAsyncGenerator, switch point
 ---
 # Python values
 
-A native program that imports a Python module ([Python](python.md), `neojac docs Python`) holds
+A native program that imports a Python module ([Python](python.md), `exojac docs Python`) holds
 Python objects, and passes Jac values to Python. This page says what each side gets.
 
 ## Python's values in Jac
@@ -162,7 +162,7 @@ OverflowError: integer overflow
 | `int`, `str`, `list` and the other builtin types | Python's builtin of that name |
 | A function, lambda or bound method | A callable that calls it, with keyword arguments bound by name |
 | A `datetime`, `date`, `time`, `timedelta`, `timezone` or `ZoneInfo` | Python's own `datetime` value; one coming back is Jac's |
-| Any other Jac object | An instance of the class's Python class, a subclass of `neojac.JacObject`, whose attributes and methods are the Jac object's, callable when the class has `__call__`; it comes back to Jac as the same object |
+| Any other Jac object | An instance of the class's Python class, a subclass of `exojac.JacObject`, whose attributes and methods are the Jac object's, callable when the class has `__call__`; it comes back to Jac as the same object |
 | A `PyObject` | The object it is |
 
 Python calling a Jac function passes its arguments as Jac code's values arrive: each becomes the
@@ -264,7 +264,7 @@ with entry {
 ```output
 [1, 2, 3]
 (a: int, scale: int = 1) -> int True
-pen (<class 'main.Item'>, <class 'neojac.JacObject'>, <class 'object'>)
+pen (<class 'main.Item'>, <class 'exojac.JacObject'>, <class 'object'>)
 10 10
 ['a', 'bb', 'ccc']
 ```

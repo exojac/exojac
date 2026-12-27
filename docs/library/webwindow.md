@@ -6,8 +6,8 @@ keywords: WebView2, Edge WebView2 runtime, Win32 window, webwindow, webwindow.sh
 
 `webwindow` shows a URL in a window of the desktop the program runs on. The window holds the
 platform's own web view, so a program that uses it carries no browser of its own. It is what a
-desktop app's window is ([Hosts](../apps/hosts.md#desktop-apps)), and what `neojac code --window`
-opens ([neojac code](../toolchain/code.md)).
+desktop app's window is ([Hosts](../apps/hosts.md#desktop-apps)), and what `exojac code --window`
+opens ([exojac code](../toolchain/code.md)).
 
 A program with one window and nothing to say to it calls `show`:
 
@@ -77,6 +77,7 @@ with entry {
 | `webwindow.Window(url: str, title: str, width: int = 1100, height: int = 720, min_width: int = 480, min_height: int = 320, icon: str = "", titled_by_page: bool = False, page_bar: bool = False, name: str = "", menus: list[Menu] \| None = None, chosen: Callable[[Window, str], None] \| None = None, closing: Callable[[Window], bool] \| None = None, dropped: Callable[[Window, list[str]], None] \| None = None)` | A window that shows the page at `url`: its content is `width` by `height` points and no smaller than `min_width` by `min_height`. Nothing is shown until `open` |
 | `webwindow.run()` | Runs the desktop's loop, and returns once the last open window is closed, at once where none is open. Raises `OSError` where a window that was opened could then not show its page |
 | `webwindow.later(does: Callable[[], None])` | Asks the thread that runs the windows to call `does`, soon. It is what every other thread says to a window with |
+| `webwindow.turn()` | Does what `later` was asked for so far, on the thread that calls it. A program calls it while it is still getting ready and `run` has not begun, so that what other threads ask for does not wait |
 | `webwindow.quit()` | Closes every window, asking none of them, so that `run` returns |
 | `webwindow.choose_directory(prompt: str, over: Window \| None = None, start: str = "") -> str \| None` | Asks for a directory with the desktop's own chooser, under the line `prompt`, and gives its path, or `None` when the chooser is dismissed. A directory may be made in the chooser. With `over` the chooser belongs to that window. With `start` the chooser opens in that directory, or in the nearest directory above it that exists: what a field already holds, a `~` in it read as the home directory. Raises `OSError` as `open` does |
 | `webwindow.asked_to_open(heard: Callable[[list[str]], None] \| None = None) -> list[str]` | Gives the paths the system started the program to open, and has `heard` called with those it is asked to open while it runs ([What a program is asked to open](#what-a-program-is-asked-to-open)) |
@@ -92,9 +93,11 @@ A `Window`'s methods:
 | `open()` | Shows the window, or brings it to the front when it is shown already. Raises `OSError`, saying why, where no window can be shown, and `ValueError` where its menus cannot be |
 | `close()` | Closes the window without asking it |
 | `front()` | Brings the window before the others and gives it the keyboard |
+| `beckon(urgent: bool = False)` | Asks someone who is in another program to look: the Dock's icon bounces, or the taskbar's button flashes. Once, or until the window is looked at where it is urgent |
 | `retitle(title: str)` | Gives the window another title |
 | `tell(what: str, value: any = None)` | Tells the window's page: a `webwindow` event on the page's `window`, whose `detail` is `{what, value}`. `value` is anything `json.dumps` writes |
 | `set_menus(menus: list[Menu])` | Gives the window other menus, in place of the ones it has. Raises `ValueError` where they cannot be |
+| `picture(taken: Callable[[bytes, str], None])` | Has `taken` called on the windows' thread with what the window shows, as a PNG in the screen's own pixels, and `""`; or with no bytes and why there is no picture: the window is closed or minimized, the system gave none, or a tool shows the window |
 | `act(role: str)` | Does what an item with that role does |
 | `choose(item: Item)` | Does what choosing `item` from a menu does |
 | `drop(paths: list[str])` | Does what dropping those files and folders on the window does |
@@ -145,10 +148,13 @@ import time;
 import webwindow;
 import from webwindow { Window }
 
-def counts(window: Window) {
-    def told {
-        window.tell("tick", time.time());
-    }
+glob window = Window(url="http://127.0.0.1:8000/", title="Count");
+
+def told {
+    window.tell("tick", time.time());
+}
+
+def counts {
     for n in range(3) {
         time.sleep(1.0);
         webwindow.later(told);
@@ -157,12 +163,8 @@ def counts(window: Window) {
 }
 
 with entry {
-    window = Window(url="http://127.0.0.1:8000/", title="Count");
     window.open();
-    def works {
-        counts(window);
-    }
-    threading.Thread(target=works, daemon=True).start();
+    threading.Thread(target=counts, daemon=True).start();
     webwindow.run();
 }
 ```
@@ -259,7 +261,7 @@ document.querySelector("#close").onclick = () => say({ key: bar.key, does: "act"
 | `{key, does: "act", role}` | Acts on a role, as `act` does: `minimize`, `maximize` and `close` for the buttons |
 | `{key, does: "drag"}` | Begins moving the window with the pointer. A page says it when the first button is pressed on its bar, and not on a menu or a button in it |
 
-- **A page neojac compiled says it by the event.** Any other page gives the web view the same
+- **A page exojac compiled says it by the event.** Any other page gives the web view the same
   object as JSON text: `window.chrome.webview.postMessage(text)` on Windows, and
   `window.webkit.messageHandlers.webwindow.postMessage(text)` on macOS and Linux.
 - **What is said with another `key` is not heard,** nor anything from a window with no
@@ -427,7 +429,7 @@ last closed by the same program, maximized if it was, with the zoom its page had
 
 A program run where `JAC_DEV_FRAMED` is set opens no window on the desktop. The variable names a
 tool that shows the program's windows itself, as
-[`neojac code`](../toolchain/code.md#a-programs-windows) does in its App card: `<port>:<token>`,
+[`exojac code`](../toolchain/code.md#a-programs-windows) does in its App card: `<port>:<token>`,
 a listener at `127.0.0.1` and the token the program sends it first, on a line of its own. The
 program is the one that runs on a desktop. `open`, `run`, `later`, a window's menus, what it
 hears, what its page says to it and `choose_directory` do what they do there, each carried by a
@@ -455,7 +457,7 @@ A menu is said as `{"title", "role", "items"}` and an item as `{"gap", "title", 
 key where the item gives none, and the key as `{"name", "mod", "shift", "alt", "ctrl"}`. Menus
 laid again as they were are the layout they were.
 
-The tool shows each window's page in a frame, and a page neojac compiled talks to what frames
+The tool shows each window's page in a frame, and a page exojac compiled talks to what frames
 it, by `postMessage`, each message an object under the key `webwindow`:
 
 | | Says | For |
@@ -488,7 +490,7 @@ What differs from a window of the desktop:
 | macOS | WKWebView in an AppKit window, both part of macOS | In the menu bar at the top of the screen, those of the window in front, after the app's own menu | `there is no desktop session to show a window in`: the program was started outside a signed-in desktop, over SSH or by a daemon |
 | Linux | WebKitGTK 4.1 in a GTK 3 window, opened as the window opens | In a bar at the top of the window | `GTK 3 and WebKitGTK 4.1 are not installed`, or `there is no display to show a window on` |
 | Windows | WebView2, the web view of Microsoft Edge, in a window of Windows' own. Its runtime is part of Windows 11 and installed on most Windows 10; the program finds it where it is installed and carries nothing of it | In a bar at the top of the window | `the WebView2 runtime is not installed`, or `there is no desktop to show a window on` |
-| Every other | None | None | `neojac has no web view for this platform yet` |
+| Every other | None | None | `exojac has no web view for this platform yet` |
 
 On macOS the program becomes an app while a window is open, with an icon in the Dock:
 
@@ -511,6 +513,9 @@ On Linux and Windows:
 - The `quit` item's title is Quit on Linux and Exit on Windows, unless it is given one.
 - In full screen the menu bar is put away with the window's frame, and the items' keys go on
   working.
+
+A page that fills the screen (`element.requestFullscreen()`) does so on every platform. On Linux and
+Windows its window goes to full screen with it and back; on macOS the page gets a screen of its own.
 
 On Windows:
 

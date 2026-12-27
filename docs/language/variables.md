@@ -33,6 +33,10 @@ An assignment statement is an expression (the target) followed by `assignment`.
 
 A target is a name, a field, an item, or a parenthesized tuple of targets. Anything else is E0142.
 
+A [decorator](decorators.md#align-of-a-local-variable) before the statement that declares a local
+variable records a fact of it: `@align(64) row: array[u8, 64] = array[u8, 64]();` holds it at a
+multiple of 64 bytes.
+
 Plain `=` evaluates the value once, then visits the targets from left to right. In
 `items()[key()] = value();`, the calls run in the order `value()`, `items()`, `key()`.
 This also holds when a setter handles the write. An augmented assignment such as
@@ -212,7 +216,7 @@ with entry {
 
 `x op= e` computes `x op e` and assigns the result to `x`: `n += 1`. What each operator does to a
 list, a tuple, an object or an item, and in what order the target is evaluated, is in
-[Augmented assignment](variables-augmented.md) (`neojac docs +=`).
+[Augmented assignment](variables-augmented.md) (`exojac docs +=`).
 
 ## Globals: `glob`
 
@@ -549,7 +553,7 @@ An edge between two nodes is removed with `a del --> b`, not `del`
 runs: a list removes an item or a slice, a dict a key, and a tuple raises `TypeError: 'tuple' object doesn't support item deletion`.
 
 `del` of anything else is E0083: a literal, a call's result, a module global, and a declared
-field, of the program's own classes or of one neojac carries. A declared field always exists: a
+field, of the program's own classes or of one exojac carries. A declared field always exists: a
 field that can be empty says so in its type, `T | None`, and `obj.field = None;` ends its value,
 running its drop there ([Ownership](ownership.md)). `delattr()` of an attribute that is no declared
 field goes through its class's `__delattr__` ([Built-in functions](../library/builtins.md)). A name

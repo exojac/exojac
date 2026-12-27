@@ -68,9 +68,9 @@ with entry {
 }
 ```
 
-To build the client, neojac follows the declarations the wire names and the types those
+To build the client, exojac follows the declarations the wire names and the types those
 declarations use. A helper module used only inside `greet` belongs to the server build.
-Editing that helper alone leaves the client unchanged. Run `neojac build cli --explain`
+Editing that helper alone leaves the client unchanged. Run `exojac build cli --explain`
 to see which units the client needs.
 
 With the `api` app running and `JAC_REMOTE_API` giving its address, the `cli` app prints:

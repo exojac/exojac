@@ -1,29 +1,29 @@
 ---
 name: starting-a-project
-description: Use when creating a new Jac project or adding structure to a loose .jac file: neojac create, which makes a git repository with jac.toml, archwire.jac and a first commit, then modules with impl and test annexes, the lint rules every project keeps, that checks, builds, tests and formats with neojac.
+description: Use when creating a new Jac project or adding structure to a loose .jac file: exojac create, which makes a git repository with jac.toml, archwire.jac and a first commit, then modules with impl and test annexes, the lint rules every project keeps, that checks, builds, tests and formats with exojac.
 ---
-# Starting a neojac project
+# Starting an exojac project
 
 ## When to use this
 
-Use it to start a project from nothing, or to turn one `.jac` file into a project that has tests and settings. It assumes `writing-jac`. A project whose code runs in several places (a server and a browser, a CPython space) declares its spaces in the same `archwire.jac`: continue in `building-an-app` once the layout below is in place. Python packages are `using-python-packages`.
+Use it to start a project from nothing, or to turn one `.jac` file into a project that has tests and settings. It assumes `writing-jac`. A project whose code runs in several places (a server and a browser, a CPython space) declares its spaces in the same `archwire.jac`: continue in `building-an-app` once the layout below is in place. Python packages are `using-python-packages`. **A game starts with `exojac create <name> --game`:** continue in `building-a-game`.
 
 ## Before you start
 
 ```sh
-neojac docs toolchain/projects     # neojac create, what makes a project, the layout, what neojac writes
-neojac docs reference/jac-toml     # every key of jac.toml
-neojac docs toolchain/git          # neojac git: the git neojac carries, and what it has of git's commands
+exojac docs toolchain/projects     # exojac create, what makes a project, the layout, what exojac writes
+exojac docs reference/jac-toml     # every key of jac.toml
+exojac docs toolchain/git          # exojac git: the git exojac carries, and what it has of git's commands
 ```
 
-**Every project is a git repository, from its first file.** `neojac create` makes the project one, with its first commit. neojac carries git, as `neojac git`, so there is nothing to install and nothing to check for: do not look for a `git` on the machine, and do not skip the repository because there is none. A project in none is warned of it by every command (W2083).
+**Every project is a git repository, from its first file.** `exojac create` makes the project one, with its first commit. exojac carries git, as `exojac git`, so there is nothing to install and nothing to check for: do not look for a `git` on the machine, and do not skip the repository because there is none. A project in none is warned of it by every command (W2083).
 
 ## Steps
 
-### 1. Make the project: neojac create
+### 1. Make the project: exojac create
 
 ```sh
-neojac create shelf
+exojac create shelf
 cd shelf
 ```
 
@@ -32,14 +32,14 @@ It makes the directory, the smallest project that builds and runs, and a reposit
 - **`create` refuses when git has no name and email for you** and there is no terminal to ask at, with nothing made. It says the two commands that set them. Ask your user for the name and the email, never invent them, run the two commands, then run `create` again:
 
   ```sh
-  neojac git config --global user.name "<their name>"
-  neojac git config --global user.email "<their email>"
+  exojac git config --global user.name "<their name>"
+  exojac git config --global user.email "<their email>"
   ```
 
-- **In a directory that is in a repository already** (`neojac git rev-parse --show-toplevel` prints one), `create` writes the files and makes no second repository and no commit: the project is part of that repository, which has them to commit.
-- **A directory that holds source already is refused.** To turn loose `.jac` files into a project, write the two files below by hand beside them, name each module in `graph layers`, open each with its docstring (step 2), and run `neojac git init -b main` there if the directory is in no repository. A repository with manifests of other ecosystems is `adopting-a-repository`.
+- **In a directory that is in a repository already** (`exojac git rev-parse --show-toplevel` prints one), `create` writes the files and makes no second repository and no commit: the project is part of that repository, which has them to commit.
+- **A directory that holds source already is refused.** To turn loose `.jac` files into a project, write the two files below by hand beside them, name each module in `graph layers`, open each with its docstring (step 2), and run `exojac git init -b main` there if the directory is in no repository. A repository with manifests of other ecosystems is `adopting-a-repository`.
 
-The directory that holds `jac.toml` is the project's root: neojac reads its settings there, imports stop climbing there, and neojac keeps what it makes in `.jac/` there. It is the repository's root too.
+The directory that holds `jac.toml` is the project's root: exojac reads its settings there, imports stop climbing there, and exojac keeps what it makes in `.jac/` there. It is the repository's root too.
 
 `jac.toml`, as `create` wrote it:
 
@@ -49,8 +49,8 @@ name = "shelf"
 ```
 
 - `[project]` names the project.
-- Every project keeps the `"clean"` lint rules, and that is intended (`writing-jac`, step 2). `neojac check`, `build`, `run` and `test` all report them, so a comment stops a build.
-- `[test] directories` is where `neojac test` looks when it is given no paths. Without it, that is the root.
+- Every project keeps the `"clean"` lint rules, and that is intended (`writing-jac`, step 2). `exojac check`, `build`, `run` and `test` all report them, so a comment stops a build.
+- `[test] directories` is where `exojac test` looks when it is given no paths. Without it, that is the root.
 
 ### 2. Write a module as declarations, with its impl annex
 
@@ -87,7 +87,7 @@ impl Shelf.ranked -> list[str] {
 }
 ```
 
-If you write the impls in the module first, `neojac fmt --fix .` moves them into `impl/`.
+If you write the impls in the module first, `exojac fmt --fix .` moves them into `impl/`.
 
 ### 3. Write the tests in a test annex
 
@@ -144,15 +144,15 @@ graph import {
 }
 ```
 
-`neojac run shelf` prints `['pen', 'ink'] 3`.
+`exojac run shelf` prints `['pen', 'ink'] 3`.
 
 - **A wire is `provider ++> consumer { names }`, and it lists every name the consumer spells of the provider**: functions, `obj`, `node` and `edge` types, enums and `glob`s, including an edge written only inside `+>:E:+>` or `[->:E:->]` and a type written only in an annotation. A type the consumer only gets back from a call, never writing its name, is not listed (E1146).
 - **One wire per provider and consumer.** Add a name to it in the change that first spells it, and take it out when the last use goes. Consumers that each spell all of the same names share a wire, `store ++> main | report { Shelf }`; different names, `core ++> [main { now }, view { Tick }]`.
 - **Unsure of a wire?** Write the import as in a loose file: E1144 rejects it and prints the exact wire. Paste the wire, delete the import.
 - A subdirectory is a dotted path: `lib/money.jac` is `lib.money`, as in `lib.money ++> main { Price }`.
-- **A project is built by its apps.** The space `shelf` is the program `main.jac` starts, and the app `shelf` runs it: `neojac build` and `neojac run` take the app's name, never the module's path (E5153), and a project that declares no app has nothing to build (E5152). `neojac build shelf -o shelf --release` writes the program where `-o` says.
+- **Build by product name.** `exojac build` builds every app and package in the archwire. A project with neither gives E5152. The app `shelf` runs the space whose entry is `main.jac`. Use `exojac run shelf` to run it or `exojac build shelf -o shelf --release` to keep the program. Naming the project module as a program gives E5153.
 
-**Layers.** `graph layers` places every module once (E2201, E2202). A project of four modules or fewer lists them at the top, as above, and has no layer (E2381). Up to ten modules may stand at the top; more need layers (E2380). A layer holds two to ten boxes. Count each child layer once and each matching module once, including those placed by `pkg.*`. Open the layer with a docstring whose summary is at most 120 characters. Projects of 5 to 16 modules can have layers only at the top (`neojac docs layer`).
+**Layers.** `graph layers` places every module once (E2201, E2202). A project of four modules or fewer lists them at the top, as above, and has no layer (E2381). Up to ten modules may stand at the top; more need layers (E2380). A layer holds two to ten boxes. Count each child layer once and each matching module once, including those placed by `pkg.*`. Open the layer with a docstring whose summary is at most 120 characters. Projects of 5 to 16 modules can have layers only at the top (`exojac docs layer`).
 
 <!-- example: not checked: a graph layers block is valid only in a file named archwire.jac, beside the modules it groups -->
 ```jac
@@ -178,7 +178,7 @@ graph import {
 ```
 
 - A wire between sibling modules needs no rule (a rule there is E2375). A wire into or out of a layer needs an `edge` rule from the box it leaves to the box it enters, and one rule names all of a box's targets: `edge Data: data --> ui | main;`. Write the rule with its first wire: a rule no wire uses is E2205.
-- Keep dependencies between boxes at one level acyclic (E2204). Move shared code into a module below both consumers. Files of one C++ module may refer to each other. Keep their wires and check which module owns each file in the build tables.
+- Keep dependencies between boxes at one level acyclic (E2204). Move shared code into a module below both consumers. Modules beside each other in one `cpython` or JavaScript space may use each other in function bodies. Files of one C++ module may refer to each other. Keep their wires and check which module owns each file in the build tables.
 
 | Error | Means | Fix |
 |---|---|---|
@@ -201,31 +201,91 @@ graph import {
 dist/
 ```
 
-`.jac/` holds what neojac makes as it works, and `dist/` apps' artifacts. Both are made again by the commands; never commit them. Commit `jac.lock` if one appears.
+`.jac/` holds what exojac makes as it works, and `dist/` apps' artifacts. Both are made again by the commands; never commit them. Commit `jac.lock` if one appears.
 
 ### 6. Commit it
 
 `create` made the first commit. Once the checks below pass, record the work on top of it. Every later change is a commit too: small, and with a message that says why, since the source carries no comments to say it.
 
 ```sh
-neojac git add -A
-neojac git status --short             # what the commit will hold: no .jac/, no dist/
-neojac git commit -m "A store, its tests and the app that ranks it"
+exojac git add -A
+exojac git status --short             # what the commit will hold: no .jac/, no dist/
+exojac git commit -m "A store, its tests and the app that ranks it"
 ```
 
-`neojac git` is git's command line with git's options and output, so what you know of git holds.
+`exojac git` is git's command line with git's options and output, so what you know of git holds.
+
+## Publishing a native library to a local client
+
+Create a project named `shapes`. In `jac.toml`, give the library its
+version and project name.
+
+<!-- example: project jac.toml -->
+```toml
+[project]
+name = "shapes"
+kind = "library"
+version = "1.0.0"
+```
+
+Declare the public function in `area.jac`.
+
+<!-- example: project area.jac -->
+```jac
+"""Compute areas for square plots."""
+def:pub square(n: int) -> int;
+```
+
+Implement it in `impl/area.impl.jac`.
+
+<!-- example: project impl/area.impl.jac -->
+```jac
+impl square(n: int) -> int {
+    return n * n;
+}
+```
+
+In `archwire.jac`, place the module in the layers and give the package
+one native space.
+
+<!-- example: project archwire.jac -->
+```jac
+graph layers {
+    area;
+}
+
+graph spaces {
+    space surface: native { area; }
+    package geometry = surface;
+}
+```
+
+Name each API module explicitly. The space has no entry point. Wire helper
+modules to the API as usual and leave them out of the space: they are private to the
+package, from the project's own apps too (E2393). Run
+`exojac build geometry --explain`.
+Move the entire `dist/geometry-<platform>` directory beside the client under
+the name `installed`. Put `shapes = { path = "../installed" }` under the
+client's `[packages]` and write `import from shapes.area { square }`. The
+import uses the project name. The build command uses the product name.
+
+Build the client for the same target with a compatible compiler ABI. Check the package units
+in `--explain` and run the client with the producer checkout absent. For
+transitive dependencies, give the client each exact distribution under its
+own project name. See [native packages](../../toolchain/packages.md) and
+[using libjac](../../toolchain/build.md#using-libjac-in-another-project).
 
 ## What a correct result looks like
 
 Run from the root:
 
 ```sh
-neojac check main.jac                 # quiet, status 0: main and what it imports, with the lint rules
-neojac check store.jac                # quiet: store's own tests are checked here, not from main
-neojac run shelf                      # build the app shelf, then run it
-neojac test                           # every module with tests under [test] directories
-neojac fmt --check .                  # quiet, status 0
-neojac git status --short             # after step 6: nothing, the work tree is committed
+exojac check main.jac                 # quiet, status 0: main and what it imports, with the lint rules
+exojac check store.jac                # quiet: store's own tests are checked here, not from main
+exojac run shelf                      # build the app shelf, then run it
+exojac test                           # every module with tests under [test] directories
+exojac fmt --check .                  # quiet, status 0
+exojac git status --short             # after step 6: nothing, the work tree is committed
 ```
 
 ## Mistakes to expect
@@ -235,27 +295,27 @@ neojac git status --short             # after step 6: nothing, the work tree is 
 | E2087 | A declaration with no body: the annex is missing or misnamed | `impl/<module>.impl.jac`, named after the module |
 | W3010 | An impl's signature differs from its declaration's | Copy the declaration's signature |
 | E2016, E2017 | An impl for a body written inline, or a second impl | One body per declaration |
-| W3055 `[separate-impls]`, W3056 `[impls-in-annex]` | A body written in its declaration, an impl in the module, or an annex beside it | `neojac fmt --fix .` |
-| W3050 `[strip-comments]`, W3051 `[strip-docstrings]` | A comment, or a docstring other than the one a module's file opens with | Say what it said in the commit message (`writing-jac`, step 2), and run `neojac fmt --fix .` |
+| W3055 `[separate-impls]`, W3056 `[impls-in-annex]` | A body written in its declaration, an impl in the module, or an annex beside it | `exojac fmt --fix .` |
+| W3050 `[strip-comments]`, W3051 `[strip-docstrings]` | A comment, or a docstring other than the one a module's file opens with | Say what it said in the commit message (`writing-jac`, step 2), and run `exojac fmt --fix .` |
 | E2231 | The project has no `archwire.jac` | Write it at the root (step 4) |
-| `create: a project's first commit says who made it, and git has no name and email for you` | git has no `user.name` or `user.email`, and `create` had no terminal to ask at | Ask your user for them, run the two `neojac git config --global` commands it names, and run `create` again (step 1) |
+| `create: a project's first commit says who made it, and git has no name and email for you` | git has no `user.name` or `user.email`, and `create` had no terminal to ask at | Ask your user for them, run the two `exojac git config --global` commands it names, and run `create` again (step 1) |
 | `create: <directory> holds source files` | `create` makes a project where there is none | Write `jac.toml` and `archwire.jac` by hand there (step 1), or `adopting-a-repository` |
-| `warning[W2083]` at `jac.toml` on every command | A project written by hand is in no git repository | `neojac git init -b main` at the root (step 1) |
-| `git: command not found` | A script or a habit calls `git`, and the machine has none | `neojac git <the same arguments>`: neojac carries it |
-| `.jac/` or `dist/` in `neojac git status` | A project written by hand does not ignore them | The two lines of `.gitignore` (step 5) |
+| `warning[W2083]` at `jac.toml` on every command | A project written by hand is in no git repository | `exojac git init -b main` at the root (step 1) |
+| `git: command not found` | A script or a habit calls `git`, and the machine has none | `exojac git <the same arguments>`: exojac carries it |
+| `.jac/` or `dist/` in `exojac git status` | A project written by hand does not ignore them | The two lines of `.gitignore` (step 5) |
 | E2373 | A module's, a layer's or an edge rule's docstring opens with a paragraph of more than 120 characters | Say what it is for in a shorter first paragraph, and put the rest after a blank line |
 | E2377 | A module's file does not open with a docstring | Open it with one that says what the module owns (step 2) |
 | W1100 | An import names no module | Check the name, and that the file is under the root |
 | `no tests found`, status 5 | Nothing under the paths has a `test` block | Check `[test] directories` (`testing-and-formatting`) |
-| A test annex's error not reported by `check main.jac` | Only the main module's tests are checked | `neojac check store.jac` or `neojac test` |
+| A test annex's error not reported by `check main.jac` | Only the main module's tests are checked | `exojac check store.jac` or `exojac test` |
 
 ## Where to look things up
 
 | Question | Command |
 |---|---|
-| `neojac create`, project layout, annexes, variants, `.jac/` | `neojac docs toolchain/projects` |
-| The git neojac carries: its commands, what it refuses, signing in to a server | `neojac docs toolchain/git` |
-| Every `jac.toml` key | `neojac docs reference/jac-toml` |
-| Wires | `neojac docs language/modules-wiring` |
-| Layers and the shape of a project | `neojac docs layer` |
-| Spaces and apps (`archwire.jac`) | `neojac docs apps/index` |
+| `exojac create`, project layout, annexes, variants, `.jac/` | `exojac docs toolchain/projects` |
+| The git exojac carries: its commands, what it refuses, signing in to a server | `exojac docs toolchain/git` |
+| Every `jac.toml` key | `exojac docs reference/jac-toml` |
+| Wires | `exojac docs language/modules-wiring` |
+| Layers and the shape of a project | `exojac docs layer` |
+| Spaces and apps (`archwire.jac`) | `exojac docs apps/index` |

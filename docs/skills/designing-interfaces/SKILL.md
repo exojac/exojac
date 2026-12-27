@@ -5,7 +5,7 @@ description: Use when designing or revising a web, mobile or desktop interface, 
 # Designing interfaces
 
 Use this for visible changes. For Jac components, routes and browser bindings use
-`neojac skills pages-and-components`. Skip visual work for a change confined to data or logic.
+`exojac skills pages-and-components`. Skip visual work for a change confined to data or logic.
 
 ## Decide what deserves attention
 
@@ -40,17 +40,17 @@ only when they help orientation. Respect reduced motion.
 
 ## Inspect and refine
 
-Run the app on the App card in neojac code. For a browser page, open its running address
-with `neojac browse open <url>`. Capture the same task at several sizes.
+Run the app on the App card in exojac code. For a browser page, open its running address
+with `exojac browse open <url>`. Capture the same task at several sizes.
 
 ```sh
-neojac browse set viewport 1440 900
-neojac browse screenshot wide.png
-neojac browse set viewport 768 1024
-neojac browse screenshot tablet.png
-neojac browse set viewport 390 844
-neojac browse screenshot phone.png
-neojac browse errors
+exojac browse set viewport 1440 900
+exojac browse screenshot wide.png
+exojac browse set viewport 768 1024
+exojac browse screenshot tablet.png
+exojac browse set viewport 390 844
+exojac browse screenshot phone.png
+exojac browse errors
 ```
 
 Look at the images. Does the eye land on the right thing? Check for clipping, overlap,

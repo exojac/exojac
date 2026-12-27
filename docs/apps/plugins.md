@@ -1,5 +1,5 @@
 ---
-description: Plugins, the mechanisms behind the language's abstractions - the abstractions that take one and where each declares itself, the place a program is built for and the plugins it provides, binding a plugin in jac.toml, the plugins neojac ships, listing several and picking one where the program runs, the two that are picked as a space is built, an abstraction's settings and a plugin's, and secrets, a project's own plugin by its path, an abstraction a project declares of its own and plugin(), writing one against its abstraction's contract, what a plugin imports and what its host gives it, and what is refused.
+description: Plugins, the mechanisms behind the language's abstractions - the abstractions that take one and where each declares itself, the place a program is built for and the plugins it provides, binding a plugin in jac.toml, the plugins exojac ships, listing several and picking one where the program runs, the two that are picked as a space is built, an abstraction's settings and a plugin's, and secrets, a project's own plugin by its path, an abstraction a project declares of its own and plugin(), writing one against its abstraction's contract, what a plugin imports and what its host gives it, and what is refused.
 keywords: binding a plugin, standard plugin, a project's own abstraction, plugin(), kind = "abstraction", kind = "place", [provides], --place, contract, store.contract, common.contract, Host, store, sqlite, Store, Secret, settle, an abstraction's settings, AuthSettings, give_settings, sqlfile, open_db, accountbook, AccountsAuth, Book, JAC_STORE, auth plugin, transport, http plugin, process_jobs, loop_schedule, memory_limits, files plugin, mail plugin, smtp
 ---
 # Plugins
@@ -16,7 +16,7 @@ which plugin carries out each:
 | Whoever runs a place | the place's `jac.toml` | which plugin provides each abstraction there |
 
 A project that names no plugin runs on a developer's machine with nothing set up, where each
-abstraction has its **standard plugin**, which neojac ships; and the same project, unchanged, is
+abstraction has its **standard plugin**, which exojac ships; and the same project, unchanged, is
 built for another place, whose plugins are its own ([The place a program is built
 for](#the-place-a-program-is-built-for)). For most abstractions, the machine a program runs on
 may then pick among the plugins the program was built with.
@@ -41,7 +41,7 @@ These are the language's. A project may also declare an abstraction of its own, 
 program asks of a mechanism that no language's word names
 ([A project's own abstraction](#a-projects-own-abstraction)).
 
-**Each abstraction declares itself,** in a directory of its own in neojac's `abstractions/`, which a
+**Each abstraction declares itself,** in a directory of its own in exojac's `abstractions/`, which a
 release carries with `rt/`:
 
 ```text
@@ -108,7 +108,7 @@ compiler checks the methods. Most interfaces are at version 1. The exceptions ar
 is a class that runs with the program, so a program may hold several and start with one. `ui` and
 `bundler` decide what the compiler and the build make of a JavaScript space, so a space is built
 with one of each, and they have a page of their own:
-[UI plugins and bundlers](ui-bindings.md) (`neojac docs apps/ui-bindings`).
+[UI plugins and bundlers](ui-bindings.md) (`exojac docs apps/ui-bindings`).
 
 ## The place a program is built for
 
@@ -142,8 +142,8 @@ schema = "apps"
 ```
 
 ```sh
-neojac dev web                        # this machine: sqlite, accounts, local_files, ...
-neojac build web --place ../cloud     # cloud_store, cloud_accounts, and neojac's for the rest
+exojac dev web                        # this machine: sqlite, accounts, local_files, ...
+exojac build web --place ../cloud     # cloud_store, cloud_accounts, and exojac's for the rest
 ```
 
 - **A place is named by its directory,** and `--place <directory>` is an option of every command
@@ -154,7 +154,7 @@ neojac build web --place ../cloud     # cloud_store, cloud_accounts, and neojac'
   `ui` and `bundler` are picked as a space is built, by the project, and a place names neither
   (E5158). A name that is no plugin is E2214, and a plugin of another abstraction E2215, at its
   line.
-- **`[packages]` declares the place's plugins** as a project declares its own; a plugin neojac
+- **`[packages]` declares the place's plugins** as a project declares its own; a plugin exojac
   ships needs no line. A plugin the place declares and `[provides]` does not name is E2227.
 - **A place gives the settings of the plugins it provides,** in `[<abstraction>.<plugin>]`
   (`schema` above). An abstraction's own settings are the project's, and where a service is (a
@@ -195,11 +195,11 @@ indent = 2
 registration = false
 ```
 
-- **`[packages]` declares the plugins that are not neojac's own,** beside the project's
+- **`[packages]` declares the plugins that are not exojac's own,** beside the project's
   libraries and as they are declared, each by its version (`postgres = "0.4"`, an
   [installed package](../toolchain/packages.md#installed-packages)) or by where its package is: a
   directory, or a repository at a revision (`{ git = "...", rev = "..." }`), which
-  `neojac install` fetches and `jac.lock` pins
+  `exojac install` fetches and `jac.lock` pins
   ([Packages](../toolchain/packages.md#fetching-and-pinning)). The plugin's own `jac.toml`
   says that it is one. A standard plugin needs no line there.
 - **A plugin the project declares is one it uses:** `plugin` names it or a table lists it, for
@@ -316,7 +316,7 @@ path = "/var/lib/api/accounts.db"
 
 - **They are the fields of a class the abstraction's contract declares,** which its `jac.toml`
   names as `settings`: `auth`'s are `auth.contract.AuthSettings`'s. `auth` is the one abstraction
-  with settings of its own in this neojac
+  with settings of its own in this exojac
   ([Serving a space](server.md#the-accounts-plugin) has them).
 - **Every plugin of the abstraction is given them:** its class derives from that class beside the
   interface (`obj Accounts(Auth, AuthSettings)`), so they are fields of every plugin, and the
@@ -350,6 +350,7 @@ Giving one a value in `jac.toml` is E1053.
 | `http` | `transport`: requests over HTTP, a call's reply as JSON and a stream's events as they are made, and the server that answers them | `client_header`, the header a gateway in front of it writes each request's client address into ([Serving a space](server.md#the-address-a-caller-calls-from)); `origins`, the origins of the pages of other origins that may call the app ([Serving a space](server.md#pages-of-other-origins)) |
 | `anthropic` | `llm`: a model behind Anthropic's Messages API | `model`, `address`, `timeout`, `retries`, `rates`, and the secret `key` ([Asking a model: `llm`](../language/llm.md#the-model-plugins)) |
 | `openai` | `llm`: a model behind an OpenAI-compatible Chat Completions API: OpenAI's, or another provider's or a local server's that speaks it | `model`, `address`, `timeout`, `retries`, `rates`, and the secret `key` ([Asking a model: `llm`](../language/llm.md#the-model-plugins)) |
+| `acp` | `agent`: a coding agent that does a whole task itself, over the Agent Client Protocol | `command`, the agent a call names none in place of ([A coding agent's answer](../language/agent.md#which-agent-and-where)) |
 | `process_jobs` | `jobs`: each job in a copy of the program | `dir`, where a job's input and what it says are kept while it runs: `jobs` in the app's data directory |
 | `loop_schedule` | Checks all scheduled functions on one timer in the listening loop | `tick`, a positive interval in seconds, defaults to `0.25` |
 | `memory_limits` | `limits`: uses counted in the program's memory | `sweep_at`, how many actors' uses are kept before those whose window has passed are let go: `1024` |
@@ -390,7 +391,7 @@ class = "jsonstore.store.JsonStore"
   `<plugin>.<module>.<Class>`: here `JsonStore` of `store.jac` in the package's directory.
 - `interface_ver` is the version of the abstraction's interface the plugin was written for
   ([The abstractions](#the-abstractions)). It is required (E2216 without it), and a plugin whose
-  `interface_ver` is not this neojac's is E2230. When an interface's version goes up, a plugin is
+  `interface_ver` is not this exojac's is E2230. When an interface's version goes up, a plugin is
   written again for the new one and published as a new version of its own, which says so.
 - The package is a project, so it has an `archwire.jac` that places its modules
   ([Projects](../toolchain/projects.md#archwirejac)), and each of its modules opens with a
@@ -457,7 +458,7 @@ obj JsonStore(Store) {
 
 ### What a plugin imports
 
-A plugin's modules import four things, and nothing else of neojac's (E2233):
+A plugin's modules import four things, and nothing else of exojac's (E2233):
 
 | Import | What it gives |
 |---|---|
@@ -473,7 +474,7 @@ library that plugins of two abstractions declare imports neither's contract. A p
 through nothing.
 
 The built-in words of the abstractions (`@job`, `llm` and the rest) are stdjac's too, and a
-plugin says none of them. `neojac check` in the plugin's own directory holds each of its modules
+plugin says none of them. `exojac check` in the plugin's own directory holds each of its modules
 to all of this, with no app around it ([check](../toolchain/check.md#checking-a-package)).
 
 **What a plugin needs of the program that runs it, the program gives it.** `open` is handed the
@@ -500,7 +501,7 @@ needs nothing of the program is in the contract itself, a function or a class a 
 
 **`sqlfile` is a library,** not a part of any contract: `open_db` opens a SQLite file at a layout,
 makes a new one, and upgrades an older one by the steps the plugin gives, telling the plugin's
-host what it upgraded. neojac's `sqlite` and `accounts` plugins declare it, by its place in neojac's
+host what it upgraded. exojac's `sqlite` and `accounts` plugins declare it, by its place in exojac's
 tree, as a plugin declares any library:
 
 ```toml
@@ -532,7 +533,7 @@ so only a plugin of `auth` declares it.
 - **What is taken is an answer, not an error:** `add` says whether the account was made. So a
   book over a database several programs reach is a statement or two for each method, and holds
   no transaction open.
-- **neojac's `accounts` gives a book over a SQLite file,** whose key is the process's own. A
+- **exojac's `accounts` gives a book over a SQLite file,** whose key is the process's own. A
   plugin that keeps accounts where every instance of an app reaches them gives a book over that,
   with a key they all read, and is the same plugin otherwise.
 - **A class that sets `postinit` fields of its own** calls `super.postinit()` first: the
@@ -584,7 +585,7 @@ settings = ["minify"]
   effects become, which hosts the library runs on and which npm packages are its own
   ([A project's own `ui` plugin](ui-bindings.md#a-projects-own-ui-plugin)).
 - **A `[bundler]` table** names the script that bundles a space, the one that serves it under
-  `neojac dev`, and the settings a project may give it
+  `exojac dev`, and the settings a project may give it
   ([A project's own bundler](ui-bindings.md#a-projects-own-bundler)).
 - **A plugin that fills one of the two and has no such table** is E2216.
 - **Its settings are the names its table lists,** written in `jac.toml` and read as the space is
@@ -592,7 +593,7 @@ settings = ["minify"]
 
 ### A second plugin of each abstraction
 
-The repository's `tests/plugins/` holds a second plugin for each abstraction that is picked as a
+The repository's `tests/integration/plugins/` holds a second plugin for each abstraction that is picked as a
 program starts, each a package a project declares by its path, and the suite runs one built
 program under both. Each is a short
 example of its interface:
@@ -639,10 +640,10 @@ standard = "plain"
 ```
 
 - **It is a package whose `[project]` says `kind = "abstraction"`,** with the `[abstraction]` table
-  neojac's own have ([The abstractions](#the-abstractions)), and its contract beside it, in
-  `contract.jac`. Its name is its own: one named as neojac's are is E2217.
+  exojac's own have ([The abstractions](#the-abstractions)), and its contract beside it, in
+  `contract.jac`. Its name is its own: one named as exojac's are is E2217.
 - **It is picked as a program starts** (`picked = "start"`): a project adds nothing to what the
-  compiler makes of a space. `per` is `"project"` or `"space"`, as neojac's.
+  compiler makes of a space. `per` is `"project"` or `"space"`, as exojac's.
 - **Its interface declares `open(host: dyn Host)`,** the first thing the program asks of the plugin,
   with what it needs of the program: `data_dir()`, `secret(s)`, `upgraded(what)`
   ([What a plugin imports](#what-a-plugin-imports)). One with no `open` is E2216.
@@ -673,7 +674,7 @@ def greeter -> dyn Greeter {
 ```
 
 - **The name is a string the compiler reads,** so it binds the abstraction's plugins where the
-  program is built: a name that is no abstraction the project declares, one of neojac's (whose
+  program is built: a name that is no abstraction the project declares, one of exojac's (whose
   words reach them), or a name that is no string is E2243.
 - **Its value is the contract's interface.** The program holds it as a `dyn` of the interface, and
   calls what the interface declares; what crosses is the contract's types.
@@ -682,25 +683,25 @@ def greeter -> dyn Greeter {
 
 | Code | Condition |
 |---|---|
-| E2214 | `jac.toml`, a project's or a place's, names a plugin that its `[packages]` does not declare and neojac does not ship |
+| E2214 | `jac.toml`, a project's or a place's, names a plugin that its `[packages]` does not declare and exojac does not ship |
 | E2215 | A plugin is bound to an abstraction it does not fill |
 | E2216 | A plugin's package is not where `[packages]` says, or its manifest does not say what it fills: its `class`, or for `ui` and `bundler` its table; or an abstraction's `[abstraction]` is not as above, or its interface has no `open` |
-| E2217 | A package declares an abstraction named as one of neojac's own |
+| E2217 | A package declares an abstraction named as one of exojac's own |
 | E2218 | A module imports a plugin |
 | E2221 | A library or a plugin declares a plugin: only a project does |
 | E2227 | The project declares a plugin that no binding names and no abstraction lists, or a place one that its `[provides]` does not name |
 | E2239 | `--place` names a directory that is no place: no `jac.toml`, no `kind = "place"`, or no `[provides]` |
 | E2242 | The program uses an abstraction that its project leaves open and its place does not provide |
-| E2243 | `plugin()` is asked for what is no abstraction the project declares: one of neojac's, a name no package of the project's is, or no string |
+| E2243 | `plugin()` is asked for what is no abstraction the project declares: one of exojac's, a name no package of the project's is, or no string |
 | E2244 | The program uses an abstraction of its project's that has no standard plugin, and neither the project nor the place it is built for names one |
-| E2230 | A plugin was written for another version of its abstraction's interface than this neojac's |
+| E2230 | A plugin was written for another version of its abstraction's interface than this exojac's |
 | E2233 | A plugin, or a library a plugin declares, imports a module of stdjac or the contract of an abstraction it does not fill |
 | E1050, E1052, E1053 | A setting left out, a key that is no setting, a value of another type. E1053 too for a plugin's class that does not derive from its abstraction's settings |
 | E1281 | The plugin's class does not conform to the abstraction's interface |
 | E5158 | An abstraction's table holds something other than `plugin`, plugins' tables and the abstraction's own settings; a plugin's table holds a setting of the abstraction; a class's table (`[llm.models.<Class>]`) names no plugin, or is named for no class it can bind; `[packages]` an entry that is no source; or a place's `[provides]` a key that is no abstraction picked as a program starts, or the place a table other than its plugins'. For `ui` and `bundler`: the table of a plugin the space is not built with, a setting the plugin does not list, or a form `jac.toml` had before (`ui = "preact"`, `bundler_config`) |
 | E1214 | A `ui` plugin that does not run on the space's host |
 | E2366 | A class derives from two classes `jac.toml` binds to a plugin each, neither of which derives from the other |
-| E5090 | Spaces that run in one program are bound to different plugins for an abstraction a space has one of; or a plugin is bound for one crossing (`[crossings.<a>.<b>.transport]`), which neojac does not build yet: every crossing of a project is carried by the plugin its `[transport]` binds |
+| E5090 | Spaces that run in one program are bound to different plugins for an abstraction a space has one of; or a plugin is bound for one crossing (`[crossings.<a>.<b>.transport]`), which exojac does not build yet: every crossing of a project is carried by the plugin its `[transport]` binds |
 
 ## Differences from Python and from the reference design
 

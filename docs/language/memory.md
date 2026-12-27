@@ -17,7 +17,7 @@ cycles, and whether counting is used at all.
 
 ## Choosing a profile
 
-- `neojac build --memory managed|rc|nogc` (and `neojac check --memory ...`)
+- `exojac build --memory managed|rc|nogc` (and `exojac check --memory ...`)
   picks the profile for that run.
 - Without `--memory`, the project's `jac.toml` may pick it, for its builds
   and its tests:
@@ -29,7 +29,7 @@ cycles, and whether counting is used at all.
 
 - Without either, the profile is `managed`.
 
-A profile neojac does not know is an error (`--memory arena`, or
+A profile exojac does not know is an error (`--memory arena`, or
 `profile = "arena"`). So are `enforce` and `exempt` patterns under
 `profile = "nogc"`, which holds every module to the contract already. Under
 `managed` and `rc`, those patterns hold chosen modules to the contract: see
@@ -211,6 +211,8 @@ counting alone never frees a cycle.
 - **`JAC_GC=off`** in the environment of a `managed` program stops the
   collector from running on its own; `__rc_collect_cycles()` still runs it.
   `__rc_gc_disable()` and `__rc_gc_enable()` do the same from the program.
+  Reference counting still reclaims dead objects, including storage held
+  for objects once considered possible cycle roots.
 
 A value of a type no cycle can pass through (a number, a string, a
 container of those, a class whose fields are of such types) is never
@@ -324,4 +326,4 @@ refuses them (E1540).
 - CPython may run `__del__` of objects still alive when the interpreter
   exits; a native program does not.
 - The reference design warns about a profile it does not know, or `enforce` and `exempt`
-  patterns under `nogc`; neojac refuses them.
+  patterns under `nogc`; exojac refuses them.

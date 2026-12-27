@@ -35,7 +35,7 @@ with entry {
 1.0 24.0
 ```
 
-`dl` is neojac's own module; Python has none of that name. What it raises is what CPython's
+`dl` is exojac's own module; Python has none of that name. What it raises is what CPython's
 `ctypes.CDLL` raises for the same failures.
 
 ## The module
@@ -151,7 +151,7 @@ import dl;
 
 with entry {
     try {
-        dl.open("libneojac-no-such-library.so.1");
+        dl.open("libexojac-no-such-library.so.1");
     } except OSError as e {
         print("OSError");
     }
@@ -191,4 +191,4 @@ with entry {
 
 The file name differs by platform (`libm.so.6`, `/usr/lib/libSystem.B.dylib`, `ucrtbase.dll`).
 Choose it from `sys.platform`, as above, or put each platform's names in a variant of one module
-(`names.linux.jac`, `names.darwin.jac`, `names.windows.jac`; `neojac docs variant`).
+(`names.linux.jac`, `names.darwin.jac`, `names.windows.jac`; `exojac docs variant`).

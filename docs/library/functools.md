@@ -6,7 +6,7 @@ keywords: functools, functools.reduce, functools.partial, functools.lru_cache, f
 
 `functools` has `reduce`, `partial`, `lru_cache`, `cache`, `cmp_to_key` and `Placeholder` of
 CPython's `functools`, with CPython's results, exceptions and messages. It is native (see
-[The library](index.md), `neojac docs library`). Its decorators that change a function or a class
+[The library](index.md), `exojac docs library`). Its decorators that change a function or a class
 as the program runs are left out, and the caches are applied by a call rather than with `@`.
 
 ```jac
@@ -29,7 +29,9 @@ def by_len(a: str, b: str) -> int {
 with entry {
     print(reduce(lambda (a: int, b: int) -> int { return a + b; }, [1, 2, 3, 4], 10));
     cube = partial(power, exp=3);
-    print(cube(2), cube.keywords, partial(power, 2)(10), partial(power, Placeholder, 2)(5));
+    print(
+        cube(2), cube.keywords, partial(power, 2)(10), partial(power, Placeholder, 2)(5)
+    );
     print(fib(30), fib.cache_info());
     print(sorted(["ccc", "a", "bb"], key=cmp_to_key(by_len)));
 }
@@ -68,7 +70,7 @@ partial with a `Placeholder` left unfilled raises `TypeError`.
 ## Caching a function
 
 A Jac decorator runs as the program compiles (see [Decorators](../language/decorators.md),
-`neojac docs decorator`), so a run-time
+`exojac docs decorator`), so a run-time
 wrapper such as `lru_cache` is applied by calling it. To cache a recursive function, write its
 body under one name and bind the cached wrapper to the name the body calls, as a `glob`, as
 `fib` above. Writing `@lru_cache` is E1490:

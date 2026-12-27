@@ -9,6 +9,11 @@ for instances of the class. Each is declared as an ordinary `def` (see
 [Methods](methods.md)), without `self` in its parameters. The names and what
 they are asked for are Python's, with the exceptions listed at the end.
 
+An impl in the class's module may give one too: of an interface that requires it
+(see [Interfaces](interfaces.md#conforming-apart-from-the-type)), or of a
+generic class for the instances that meet a bound (see
+[Methods under a bound](generics-classes.md#methods-under-a-bound)).
+
 ## The methods
 
 | Used by | Methods |

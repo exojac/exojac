@@ -55,8 +55,8 @@ a wrong prototype is in C. To have Clang read the real headers instead, make the
 Related pages: [pointers and native memory](pointers-and-native-memory.md) for `ptr[T]`, views
 and `pin`; [opening a library as the program runs](dl.md) for libraries that may be absent;
 [C modules](c-modules.md) for C source compiled into the program; [C and C++](c-and-cpp.md) for
-building a library with `neojac cc`. The other direction, a Jac module built as a C library, is
-`neojac build --lib`: see [Building programs](../toolchain/build.md) (`neojac docs build`).
+building a library with `exojac cc`. The other direction, a Jac module built as a C library, is
+`exojac build --lib`: see [Building programs](../toolchain/build.md) (`exojac docs build`).
 
 ## Types in a declaration
 
@@ -86,7 +86,7 @@ A parameter, a result and a record field are written in these types. Anything el
 
 A C or Rust 64-bit signed integer is an `int`, the integer Jac code computes with, and an
 unsigned one is a `u64`. The sized types are described in [Numbers](../language/numbers.md)
-(`neojac docs numbers`). A sized result widens to `int` where one is wanted.
+(`exojac docs numbers`). A sized result widens to `int` where one is wanted.
 
 A `bool` crosses as the platform's C ABI passes `_Bool`, whichever side defines the function: a
 `bool` a C function returns is its byte's low bit, whatever the byte's other bits hold (code
@@ -158,7 +158,7 @@ import from c {
 }
 
 with entry {
-    print(getenv("NEOJAC_DOCS_NO_SUCH_VARIABLE"));
+    print(getenv("EXOJAC_DOCS_NO_SUCH_VARIABLE"));
     print(strlen("four"), strlen(b"abc\x00zz"), strlen(bytearray(b"hello\x00")));
 }
 ```
@@ -313,7 +313,9 @@ def say(buf: ptr[i8], fmt: ptr[i8], *args: VaList) -> i32 {
 
 with entry {
     buf = calloc(64, 1);
-    print(total(i32(3), i32(1), i32(2), i32(3)), say(buf, ptr[i8]("%d-%.1f"), i32(7), 1.5));
+    print(
+        total(i32(3), i32(1), i32(2), i32(3)), say(buf, ptr[i8]("%d-%.1f"), i32(7), 1.5)
+    );
 }
 ```
 
@@ -324,7 +326,9 @@ with entry {
 Such a function is C's: what it raises reaches no Jac caller, and is reported where it returns
 to its caller, as an exception of any Jac function C calls is. A `VaList` is a parameter or a
 local of the function that holds it, never a field, a global, a result or an item of a
-collection (E1169); a `ptr[VaList]` is plain data, which any of them may hold. Native and wasm; refused on any other host (E5090). This is how `neojac
+collection (E1169); a `ptr[VaList]` is plain data, which any of them may hold, and so is a C
+function pointer whose parameter is a list (`has print_to: Callable[[ptr[i8], VaList], i32] | None
+= None` in a `struct`). Native and wasm; refused on any other host (E5090). This is how `exojac
 port` writes a C function defined with `...` ([Porting C](port-c.md)).
 
 C's `printf` writes through the C library's own buffer, which Jac's `print` does not share:
@@ -362,7 +366,16 @@ import from mix {
   steps by the vector's size.
 
 The processor vendors' intrinsics (`_mm_add_ps`, `vaddq_f32`) are C functions of vectors, which
-neojac carries as modules of the standard library: see [machine](../library/machine.md).
+exojac carries as modules of the standard library: see [machine](../library/machine.md).
+
+### `setjmp` and `longjmp`
+
+`setjmp`, `sigsetjmp`, `vfork` and `getcontext` return twice, under each name a C library gives
+them, and a function that calls one is compiled for it, as C's is: a local that holds the same
+value from before the first return to after the second reads the same after it. A local that
+changes in between is indeterminate, as in C; keep it where a pointer reaches it. A `longjmp`
+leaves the functions it passes without running their `finally` blocks, `with` exits or drops, so
+jump only over calls that own nothing.
 
 ## Records
 
@@ -375,7 +388,7 @@ A record's fields are of the types in the table above, other records included, a
 [struct](../language/structs.md) or union the program declares that holds only C plain data
 (numbers, pointers, function pointers, and arrays, records and structs of those): a struct is laid
 out as C lays out a struct of its fields, so it is that C record wherever C data holds it, a
-record's field or a global of an import block ([Globals](#globals)), as the header `neojac port`
+record's field or a global of an import block ([Globals](#globals)), as the header `exojac port`
 keeps beside a ported module declares it. A struct that holds a reference is no C data (E5090). A
 record has no bases, methods, static fields or properties (E5090), and cannot contain itself
 (E1150): link records through `ptr[T]` fields.
@@ -501,7 +514,7 @@ whether bit-fields may cross a storage unit. For example, a three-bit field foll
 by a 64-bit field under `#pragma pack(1)` occupies nine bytes on Linux x86-64.
 Reading or writing the second field preserves the first three bits. Windows starts
 a separate unit when the field type changes size. The C module reader and
-`neojac port` check every offset, the size and the alignment against Clang.
+`exojac port` check every offset, the size and the alignment against Clang.
 
 A field of type `array[T, N]`, `T` a number, a pointer, a C function pointer
 (`Callable[[P], R] | None`), a C record, a Jac struct of plain C data or an array of these,
@@ -530,7 +543,9 @@ with entry {
     f = Flags(ready=u32(1), level=i32(-2), code=u32(5));
     f.level = i32(9);
     print(f.ready, f.level, f.code, f.after);
-    buf = Label(name=array[i8, 16](), flags=i16(3), extra=array[u32, 2](u32(0), u32(7)));
+    buf = Label(
+        name=array[i8, 16](), flags=i16(3), extra=array[u32, 2](u32(0), u32(7))
+    );
     buf.name[0] = i8(65);
     print(buf.name[0], buf.extra[1]);
 }
@@ -739,7 +754,9 @@ function of that signature is passed as it is, and C calls it:
 
 ```jac
 import from c {
-    def qsort(base: ptr[i32], n: int, size: int, cmp: Callable[[ptr[i32], ptr[i32]], i32]) -> None;
+    def qsort(
+        base: ptr[i32], n: int, size: int, cmp: Callable[[ptr[i32], ptr[i32]], i32]
+    ) -> None;
     def calloc(n: int, size: int) -> ptr[i32];
     def free(p: ptr[i32]) -> None;
 }
@@ -915,7 +932,7 @@ the `| None` type, are `None`. `ptr(f)` of an `f` that is `None` is the null add
 `NULL` stops C's program. Nothing makes a program test it first, though `if f is not None` narrows
 it, as for any `T | None`. A
 `Callable[[P], R]` place (no `| None`) holds a function value made from the address whatever it
-is; calling one made from the null address is undefined, as in C. This is how `neojac port` writes
+is; calling one made from the null address is undefined, as in C. This is how `exojac port` writes
 every C function pointer ([Porting C](port-c.md)): `f != NULL` is `f is not None`.
 
 ```jac
@@ -930,7 +947,8 @@ import from c {
             total: Callable[[Duo], i32] | None;
     }
 
-    def signal(sig: i32, handler: Callable[[i32], None] | None) -> Callable[[i32], None] | None;
+    def signal(sig: i32, handler: Callable[[i32], None] | None) -> Callable[[i32], None]
+        | None;
 }
 
 def swapped(p: Duo) -> Duo {
@@ -1070,7 +1088,9 @@ import from c {
         has run: Callable[[int], int];
     }
 
-    def qsort(base: ptr[i32], n: int, size: int, cmp: Callable[[ptr[i32], ptr[i32]], i32]) -> None;
+    def qsort(
+        base: ptr[i32], n: int, size: int, cmp: Callable[[ptr[i32], ptr[i32]], i32]
+    ) -> None;
     def calloc(n: int, size: int) -> ptr[i32];
     def free(p: ptr[i32]) -> None;
 }
@@ -1152,7 +1172,9 @@ array the library defines is (`glob doc: array[i8];` for C's `extern const char 
 ```jac
 import from c {
     glob limit: i32 = 9;
-    glob weights: array[f32, 5] = array[f32, 5](f32(1.0), f32(3.0), f32(3.0), f32(5.0), f32(9.0));
+    glob weights: array[f32, 5] = array[f32, 5](
+        f32(1.0), f32(3.0), f32(3.0), f32(5.0), f32(9.0)
+    );
 }
 
 with entry {
@@ -1240,7 +1262,7 @@ by a call, a field or an item of one
 What follows `import from` names the library: `z` by the platform's convention, `"libz.so.1"` as
 a file, `vendor.chipmunk` as a library the project provides. How each is found on each platform, and
 how a program links the libraries it binds, is in
-[Naming and linking a C library](c-libraries-linking.md) (`neojac docs project library`).
+[Naming and linking a C library](c-libraries-linking.md) (`exojac docs project library`).
 
 ## What is rejected
 
@@ -1309,7 +1331,7 @@ with entry {
 | E1158 | A C function declared with `**kwargs` |
 | E1195 | A lambda that captures a variable of the function around it, or a bound method, passed as a callback, assigned to a `Callable` field of a C record or given to `ptr()` |
 
-`neojac docs E1150` prints any of these with its message. The codes of naming a library
+`exojac docs E1150` prints any of these with its message. The codes of naming a library
 (E5148, E5149, W5021) are in [Naming and linking a C library](c-libraries-linking.md).
 
 ## Differences from Python and from the reference design

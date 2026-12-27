@@ -76,10 +76,10 @@ on every device. An int sum is the same at every width.
 `target().vector_bits` is the width in bits of the vector registers of the
 processor the program is built for, so `target().vector_bits // 32` is how many
 `f32` lanes one register holds. The processor's code is for any x86-64 or
-aarch64 processor, where that is 128. `neojac build --cpu` names a newer
+aarch64 processor, where that is 128. `exojac build --cpu` names a newer
 processor, and `vector_bits` is then that one's width. A vector wider than the
 registers is computed a register at a time. `target()` is with the compile-time
-values: see `neojac docs vector_bits`.
+values: see `exojac docs vector_bits`.
 
 A width that is not a power of two is reported in the copy of the function that
 asks for it (`E1411`), together with the call that made the copy (`E1229`):

@@ -1,10 +1,10 @@
 ---
-description: What neojac build makes of a desktop app for its platform to install - a Debian package on Linux, a setup program on Windows, a disk image on macOS - the keys that name and describe the app, its icon at every size, an app that is also a command, a build given its program and its version, how each is signed, and what installing and removing it does.
+description: What exojac build makes of a desktop app for its platform to install - a Debian package on Linux, a setup program on Windows, a disk image on macOS - the keys that name and describe the app, its icon at every size, an app that is also a command, a build given its program and its version, how each is signed, and what installing and removing it does.
 keywords: installing an app, app setup program, app setup.exe, app bundle, Info.plist, icon, icns, ico, hicolor, apps.name, apps.identifier, apps.version, apps.publisher, apps.icon, apps.command, apps.category, apps.description, apps.homepage, apps.copyright, apps.entitlements, --with-program, --app-version, an app that is also a command, command line, PATH, signing an app, Authenticode, Jsign, AppUserModelID
 ---
 # Installing a desktop app
 
-`neojac build <app>` of a [desktop app](hosts.md#desktop-apps) writes what its platform installs,
+`exojac build <app>` of a [desktop app](hosts.md#desktop-apps) writes what its platform installs,
 and that alone, in `dist/`:
 
 | Built for | `dist/` holds | A user installs it by |
@@ -14,19 +14,19 @@ and that alone, in `dist/`:
 | macOS | `<app>-<platform>.dmg`, a disk image of `<name>.app` | opening it and dragging the app onto its link to Applications |
 
 The app's program is built in `.jac/build/<app>/app-<platform>/`, with what it loads beside it.
-`neojac run <app>` and `neojac dev` run it from there, and install nothing. An app with no window is
+`exojac run <app>` and `exojac dev` run it from there, and install nothing. An app with no window is
 built as any other ([Artifacts](building.md#artifacts)).
 
-`neojac build <app> --program` builds the program and no installable: `dist/` then holds the
+`exojac build <app> --program` builds the program and no installable: `dist/` then holds the
 program, as it holds an app's that has no window, and `-o` names where it is written. It is for
 what starts the program itself: a script, a test, or a release that packs the program its own way.
 `dist/` holds the one or the other, whichever the last build made.
 
 ```sh
-neojac build desk                           # dist/desk-linux-x86_64.deb on Linux
-neojac build desk --target windows-x86_64   # dist/desk-windows-x86_64-setup.exe, from any system
-neojac build desk --program                 # dist/desk-linux-x86_64, the program
-neojac run desk                             # the program itself, installed nowhere
+exojac build desk                           # dist/desk-linux-x86_64.deb on Linux
+exojac build desk --target windows-x86_64   # dist/desk-windows-x86_64-setup.exe, from any system
+exojac build desk --program                 # dist/desk-linux-x86_64, the program
+exojac run desk                             # the program itself, installed nowhere
 ```
 
 ## A build given its program and its version
@@ -35,16 +35,16 @@ A release that does something to the program before it is installed (signs it it
 to it, measures it) builds the program, does that, and has the installable made of the result:
 
 ```sh
-neojac build desk --program -o out/desk            # the program
+exojac build desk --program -o out/desk            # the program
 ./seal out/desk                                    # what the release does to it
-neojac build desk --with-program out/desk --app-version 1.4.2 -o out/desk.deb
+exojac build desk --with-program out/desk --app-version 1.4.2 -o out/desk.deb
 ```
 
 `--with-program <file>` makes what the platform installs with that file as the app's program, in
 place of the one the build would put there. The rest is the build's: what the program loads beside
 it, the icon, the menu's entry, the launcher and the signatures. The build still answers for the
 program. It takes the file when the program it would build stands, built from the project's
-source as it is now with these options, whichever neojac built it; when it does not, it builds
+source as it is now with these options, whichever exojac built it; when it does not, it builds
 that program first, as any build does, and then installs the file. On Windows a program given
 already signed is left as it is signed, and one given unsigned is signed with the rest.
 
@@ -120,7 +120,7 @@ entry's `Categories`; Debian as the package's `Section`. Windows has no category
 
 ## The icon
 
-`icon` names one square PNG of at least 512 pixels a side, from which neojac makes every size a
+`icon` names one square PNG of at least 512 pixels a side, from which exojac makes every size a
 desktop shows. It reads any PNG: grayscale, truecolor or palette, with an alpha channel, a `tRNS`
 transparency or neither, at 1 to 16 bits a channel, interlaced or not, and checks every chunk's
 CRC. A file that is no PNG it can read is [E2360](../reference/diagnostics/e22-4.md#e2360), which
@@ -180,7 +180,7 @@ with entry {
 On Windows a program is a console program or a windowed one, and never both: Windows opens a
 console for the first wherever it is started, and gives the second none to write to. So the
 command is the app's program, a console program, and `<name>.exe` is a windowed program of
-neojac's, with the app's icon, that starts it with no console: by its own path as `sys.argv[0]`,
+exojac's, with the app's icon, that starts it with no console: by its own path as `sys.argv[0]`,
 with the arguments it was given, and without waiting for it. Its source is the runtime's
 `setup/launch.windows.jac`, beside the setup program's.
 
@@ -200,16 +200,15 @@ The build writes the package itself, with no tool of Debian's, so it is made on 
 `<package>` is the app's name in the archwire, in lower case, with each `_` a `-`. The package's
 `control` gives its version, its architecture (`amd64` or `arm64`), its maintainer (the publisher),
 its installed size, its section (the [category](#the-category)'s), its homepage where the app says
-one, its description (a line of which that says nothing is written as Debian writes one, ` .`), and
-what it depends on: the C library neojac builds for, GTK 3 and WebKitGTK 4.1, which its window
-opens. The program gives GTK the identifier
-as its name, so the desktop knows its window for the menu's entry. `sudo apt remove <package>`
+one, and its description (Debian represents a blank line as ` .`). The package requires glibc
+2.29 or later, GTK 3 and WebKitGTK 4.1. The program gives GTK the identifier as its name,
+so the desktop can match the window to the menu entry. `sudo apt remove <package>`
 removes it.
 
 ## On Windows, a setup program
 
-`<app>-<platform>-setup.exe` is neojac's setup program, built windowed for the platform with the
-app's icon (`neojac build --icon`), so Explorer shows the setup file as the app, with a zip
+`<app>-<platform>-setup.exe` is exojac's setup program, built windowed for the platform with the
+app's icon (`exojac build --icon`), so Explorer shows the setup file as the app, with a zip
 at its end that holds `setup.json` and the app's program and what it loads, under `app/`. The zip's
 offsets count from the start of the file, so the whole file is a zip as it stands. `setup.json`
 says the name, the identifier, the version, the publisher, the program the shortcut opens, the
@@ -256,7 +255,7 @@ The image holds `<name>.app` and a link to `/Applications`. In `<name>.app/Conte
 | Path | Is |
 |---|---|
 | `MacOS/<app>` | The app's program, and what it loads beside it. `MacOS/<name>` where the app is [also a command](#an-app-that-is-also-a-command) |
-| `Info.plist` | The name, the identifier, the version, the program, the icon, the [category](#the-category) where the app says one, and the macOS neojac builds for, as the least the app runs on |
+| `Info.plist` | The name, the identifier, the version, the program, the icon, the [category](#the-category) where the app says one, and the macOS exojac builds for, as the least the app runs on |
 | `Resources/AppIcon.icns` | The icon |
 
 The bundle is signed with the hardened runtime and the entitlements the app needs under it:
@@ -265,7 +264,7 @@ The bundle is signed with the hardened runtime and the entitlements the app need
 packages, a space in its process, a shared library), and with those `entitlements` lists, for what
 the build cannot find the app needs: a program that makes code as it runs, a microphone, a camera.
 `codesign` and `hdiutil` are macOS's own, so a
-desktop app for macOS is built on a Mac: `neojac build desk --target macos-aarch64` elsewhere stops
+desktop app for macOS is built on a Mac: `exojac build desk --target macos-aarch64` elsewhere stops
 with [E5090](../reference/diagnostics/e50.md#e5090) and writes nothing in `dist/`. An app whose
 archwire runs a page in its window is refused before anything of it is built; one whose window is
 its program's `show()` is known to be a desktop app only once its program's code is read, so its
@@ -280,9 +279,9 @@ missing.
 
 | Platform | Variables | Given all of them |
 |---|---|---|
-| macOS | `NEOJAC_SIGN_P12`, `NEOJAC_SIGN_PASSWORD`, `NEOJAC_NOTARY_KEY`, `NEOJAC_NOTARY_KEY_ID`, `NEOJAC_NOTARY_ISSUER_ID` ([Environment](../reference/environment.md#signing-an-app)) | The bundle is signed with the Developer ID the certificate is, with a timestamp, notarized by Apple and stapled; then the image is signed, notarized and stapled too |
-| Windows | `NEOJAC_SIGN_AZURE_TENANT_ID`, `NEOJAC_SIGN_AZURE_CLIENT_ID`, `NEOJAC_SIGN_AZURE_CLIENT_SECRET`, `NEOJAC_SIGN_AZURE_ENDPOINT`, `NEOJAC_SIGN_AZURE_ACCOUNT`, `NEOJAC_SIGN_AZURE_PROFILE` | Azure Artifact Signing signs the setup program and the app's program before they go into the setup file, and then the setup file, whole: Authenticode's digest covers what follows the program's image, so the zip is added first and the signature last. The setup program's own signature stays in the file, as data the outer signature covers, and the uninstaller setup writes is the setup program as it was signed |
+| macOS | `EXOJAC_SIGN_P12`, `EXOJAC_SIGN_PASSWORD`, `EXOJAC_NOTARY_KEY`, `EXOJAC_NOTARY_KEY_ID`, `EXOJAC_NOTARY_ISSUER_ID` ([Environment](../reference/environment.md#signing-an-app)) | The bundle is signed with the Developer ID the certificate is, with a timestamp, notarized by Apple and stapled; then the image is signed, notarized and stapled too |
+| Windows | `EXOJAC_SIGN_AZURE_TENANT_ID`, `EXOJAC_SIGN_AZURE_CLIENT_ID`, `EXOJAC_SIGN_AZURE_CLIENT_SECRET`, `EXOJAC_SIGN_AZURE_ENDPOINT`, `EXOJAC_SIGN_AZURE_ACCOUNT`, `EXOJAC_SIGN_AZURE_PROFILE` | Azure Artifact Signing signs the setup program and the app's program before they go into the setup file, and then the setup file, whole: Authenticode's digest covers what follows the program's image, so the zip is added first and the signature last. The setup program's own signature stays in the file, as data the outer signature covers, and the uninstaller setup writes is the setup program as it was signed |
 
 A Debian package is not signed: the repository it is published in signs its index. Windows' signer
-is [Jsign](https://github.com/ebourg/jsign), on a Java of its own, both pinned by neojac and fetched
+is [Jsign](https://github.com/ebourg/jsign), on a Java of its own, both pinned by exojac and fetched
 into its store the first time an app is signed.

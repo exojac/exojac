@@ -131,7 +131,7 @@ A kernel's code may use:
 - conversions by a type's name: `f32(x)`, `int(x)`, `u64(x)`. A float converted to an int
   truncates toward zero, as in ordinary code: `u64(1.5)` is 1 and `u64(-0.5)` is 0
 - a sized int's least value as a negated literal: `x: i32 = -2147483648`, `y: i8 = -128`
-- `abs`, and `min` and `max` of two numbers
+- `abs`, and `min` and `max` of numbers of one type
 - an int's own operations: the wrapping and saturating operators (`+%`, `*|`
   and the rest), `popcount`, `clz`, `ctz`, `rotl`, `rotr`, `bswap`, `bitrev`
   (see [Numbers](../language/numbers.md))

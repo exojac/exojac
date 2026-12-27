@@ -22,8 +22,8 @@ ordinary code and in a [kernel](kernels.md).
 [Vectors](vectors.md).
 
 `fma` is computed in software on a processor without the instruction. The
-baseline x86-64 processor that neojac compiles for is one, so there `fma` is
-several times slower than `*` and `+`. `neojac build --cpu` names a processor
+baseline x86-64 processor that exojac compiles for is one, so there `fma` is
+several times slower than `*` and `+`. `exojac build --cpu` names a processor
 that has it.
 
 ```jac
@@ -146,7 +146,10 @@ with entry {
     print(b.as_bits().as_float(), simd[f16, 2](1.0, -2.0).as_bits());
     words = simd[u32, 2](16909060, 255);
     print(words.as_lanes(u16), words.as_lanes(u8));
-    print(simd[u8, 8](1, 0, 0, 0, 2, 0, 0, 0).as_lanes(u32), simd[f32, 4](1.0).as_lanes(u64));
+    print(
+        simd[u8, 8](1, 0, 0, 0, 2, 0, 0, 0).as_lanes(u32),
+        simd[f32, 4](1.0).as_lanes(u64),
+    );
 }
 ```
 

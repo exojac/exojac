@@ -449,7 +449,8 @@ with entry {
 | `Iterable[T]` | A value a `for` loop can take items of type `T` from | A list, tuple, set, dict (its keys), str, bytes, range, iterator |
 
 A parameter typed `Iterable[T]` takes any of them, an object whose class defines `__iter__`, and
-an `any`. `iter(x)` gives an iterator over an iterable.
+an `any`. `iter(x)` gives an iterator over an iterable: of a value whose class defines
+`__iter__`, what that method returns, with the type it says.
 
 - A collection gives its items each time it is iterated; an iterator only the first time. A
   function that loops twice over an `Iterable[int]` sees `[1, 2]` twice from a list and once from
@@ -574,7 +575,10 @@ with entry {
     print(first, second, next(g).name, next(g, None));
     print([s.name for s in sorted(spots(3), key=named, reverse=True)]);
     held = [Spot(name="a"), Spot(name="b")];
-    print([(i, s.name) for (i, s) in enumerate(iter(held))], [s.name for s in reversed(held)]);
+    print(
+        [(i, s.name) for (i, s) in enumerate(iter(held))],
+        [s.name for s in reversed(held)],
+    );
 }
 ```
 

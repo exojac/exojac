@@ -5,7 +5,7 @@ keywords: urllib, urllib.parse, urllib.request, urllib.error, urllib.response, u
 # urllib
 
 Five native modules handle URLs and open them (see [The library](index.md),
-`neojac docs library`):
+`exojac docs library`):
 
 | Module | What it has |
 |---|---|
@@ -94,7 +94,7 @@ import urllib.request;
 import urllib.robotparser;
 import http.cookiejar;
 import http.server;
-import threading;
+import from http.server { HTTPServer }
 
 class Site(http.server.BaseHTTPRequestHandler) {
     def do_GET -> None {
@@ -122,11 +122,16 @@ class Site(http.server.BaseHTTPRequestHandler) {
     override def log_message(format: str, *args: any) -> None {}
 }
 
+def serve(srv: &mut HTTPServer) {
+    srv.serve_forever(0.01);
+}
+
 with entry {
-    srv = http.server.HTTPServer(("127.0.0.1", 0), Site);
-    t = threading.Thread(target=srv.serve_forever, args=(0.01,));
-    t.start();
-    base = f"http://127.0.0.1:{srv.server_port}";
+    srv: own HTTPServer = HTTPServer(("127.0.0.1", 0), Site);
+    port = srv.server_port;
+    done = srv.shutdown_requested;
+    task = flow serve(&mut srv);
+    base = f"http://127.0.0.1:{port}";
     jar = http.cookiejar.CookieJar();
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar));
     for n in range(2) {
@@ -134,7 +139,9 @@ with entry {
             print(resp.status, resp.read(), [c.name for c in jar]);
         }
     }
-    req = urllib.request.Request(base + "/echo", data=b"shout", headers={"X-Demo": "1"});
+    req = urllib.request.Request(
+        base + "/echo", data=b"shout", headers={"X-Demo": "1"}
+    );
     print(req.get_method(), req.selector, req.get_header("X-demo"));
     with urllib.request.urlopen(req, timeout=5.0) as resp {
         print(resp.read(), resp.geturl() == base + "/echo");
@@ -144,8 +151,8 @@ with entry {
     } except urllib.error.HTTPError as e {
         print(e, e.code, isinstance(e, urllib.error.URLError), len(e.read()) > 0);
     }
-    srv.shutdown();
-    t.join();
+    done.set();
+    wait task;
     srv.server_close();
     try {
         urllib.request.urlopen("gopher://example.org/");
@@ -194,7 +201,7 @@ or `parse(lines)`) and answers `can_fetch(useragent, url)`, `crawl_delay`, `requ
   environment (`http_proxy`, `no_proxy`, ...) there.
 
 For an HTTP server, see [http.server](http.md), or [Servers](../apps/server.md)
-(`neojac docs apps/server`) for a Jac application's.
+(`exojac docs apps/server`) for a Jac application's.
 
 ## Where to go next
 

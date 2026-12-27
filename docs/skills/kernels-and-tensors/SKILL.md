@@ -10,21 +10,21 @@ Use it for array math: element-wise work, reductions, matrix rows, SIMD inner lo
 meant for an NVIDIA GPU. A kernel run per index runs on the processor too, unchanged.
 
 - Load `writing-jac` first. Calling a C or Rust numeric library instead: `using-c-and-rust`.
-- A `flow for` over plain values (no tensors) runs on threads: `neojac docs flow for`.
+- A `flow for` over plain values (no tensors) runs on threads: `exojac docs flow for`.
 
 ## Before you start
 
 ```sh
-neojac docs accel            # the model in one page, and the map of the accel pages
-neojac docs kernel           # what a kernel's code may and may not do
-neojac docs requirements     # places and E1540
-neojac docs numbers          # the sized types: i32, u8, f32, bf16, wrapping operators
+exojac docs accel            # the model in one page, and the map of the accel pages
+exojac docs kernel           # what a kernel's code may and may not do
+exojac docs requirements     # places and E1540
+exojac docs numbers          # the sized types: i32, u8, f32, bf16, wrapping operators
 ```
 
 Decide where the code runs. A kernel and a `flow for` over tensors run on the device their
 tensors live on: the processor unless a tensor is made `on=cuda(i)`. Grid kernels
 (`k.launch`, shared memory, barriers, warps) run on an accelerator only; write those only when
-the target has one (`neojac docs grid kernel`).
+the target has one (`exojac docs grid kernel`).
 
 Choose the form by what the work touches:
 
@@ -35,7 +35,7 @@ Choose the form by what the work touches:
 | `flow for` over `&xs`, `&mut xs`, chunks or a range, no tensor | Lists, objects, strs; sums, counts, least, greatest | Nothing shared between iterations (E1308) | `+=`, `*=`, `min`, `max` of an outer int or float | The processor's threads, up to `JAC_THREADS` chunks |
 | `kernel(f).launch(grid, block, ...)` | Threads that cooperate: barriers, shared memory, warps | Kernel code (E1540) | Atomics, shared memory, warps | An NVIDIA accelerator only |
 
-`neojac docs accel` has the full table.
+`exojac docs accel` has the full table.
 
 ## Steps
 
@@ -114,7 +114,7 @@ with entry {
 ```
 
 `m[..., 1]` and `transpose()` are views of the same memory. `dot8` needs a length that is a
-multiple of 8; `neojac docs vector-memory` shows masked loads for a tail.
+multiple of 8; `exojac docs vector-memory` shows masked loads for a tail.
 
 **Sized numbers** keep their width, and overflow raises unless you ask for wrapping (`+%`) or
 saturating (`+|`) arithmetic. A `flow for` over plain values runs on threads, and an object
@@ -155,7 +155,7 @@ OverflowError
 
 ## What a correct result looks like
 
-- `neojac check` passes; the output matches a plain loop over `tolist()` on small sizes.
+- `exojac check` passes; the output matches a plain loop over `tolist()` on small sizes.
 - A kernel's fault (index out of range, overflow, division by zero) is raised once it is done,
   naming it: `integer overflow in kernel bump.flow` for a `flow for` in `bump`.
 - Without an accelerator, `cuda_count()` is 0 and `cuda(0)` raises `RuntimeError`.
@@ -205,8 +205,8 @@ dimension. Its body still writes a tensor's items of its own, `y[i] = ...`.
 
 ## Where to look things up
 
-- `neojac docs tensor`, `neojac docs views`: making, indexing, slicing, `reshape`, `blocks`.
-- `neojac docs parallel loop over tensors`: stepped loops and `tiles`.
-- `neojac docs simd`, `neojac docs vector-memory`: lanes, masks, gather and scatter.
-- `neojac docs devices`: `cpu()`, `cuda(i)`, `JAC_CUDA`, `JAC_THREADS` (threads, 4 by default).
-- `neojac docs grid kernel`: `launch`, `barrier`, warps (accelerator only); `neojac docs Synchronized`.
+- `exojac docs tensor`, `exojac docs views`: making, indexing, slicing, `reshape`, `blocks`.
+- `exojac docs parallel loop over tensors`: stepped loops and `tiles`.
+- `exojac docs simd`, `exojac docs vector-memory`: lanes, masks, gather and scatter.
+- `exojac docs devices`: `cpu()`, `cuda(i)`, `JAC_CUDA`, `JAC_THREADS` (threads, 4 by default).
+- `exojac docs grid kernel`: `launch`, `barrier`, warps (accelerator only); `exojac docs Synchronized`.

@@ -8,7 +8,7 @@ A [generic](generics.md) function or class means the same whatever the
 compiler makes of it. This page says what it makes, which decides what a
 body may do with its type parameter as a value and when a body is checked
 for one type. Type parameters themselves are on [Generics](generics.md)
-(`neojac docs type parameter`).
+(`exojac docs type parameter`).
 
 ## One function, or a copy for each type
 
@@ -21,7 +21,9 @@ How a generic declaration compiles is the compiler's choice:
   one: a parameter bounded by an interface (its abilities, and builtin
   numbers' operators, are then called directly), by several bounds, by
   `Iterable[E]` or by a type its argument fits; a body that calls another
-  function copied so; a body that reflects on `T` (below); and a body with
+  function copied so; a body that takes, makes or gives a class that is made
+  for each type (`Shelf[T]` where a `Shelf` holds a `list[T]`); a body that
+  reflects on `T` (below); and a body with
   [value parameters](comptime-parameters.md). A copied function may call
   itself.
 - **A type parameter may stand for a [struct](structs.md) whatever its
@@ -42,12 +44,83 @@ value and `slot = item;` writes through the loan. The caller must lend
 writable storage. A scalar cannot be lent this way (E1330), and a shared
 borrow cannot supply a mutable one (E1331).
 
+A pointer to a type parameter, `ptr[T]`, also needs the concrete type: `p[i]` steps by the
+size of a `T` and reads that many bytes. A function or a generic class that names one is copied
+for each type it is used with, so `def first[T](items: ptr[T]) -> T { return items[0]; }` reads
+one byte of a `ptr[u8]` and a whole struct of a pointer to structs.
+
+An array of a type parameter, `array[T, N]`, is laid out from its item, so a function that
+takes, returns or makes one is copied for each type in the same way. With a `comptime` length
+one function serves every array:
+
+```jac
+def last[T, comptime N: int](items: &array[T, N]) -> T {
+    return items[N - 1];
+}
+
+with entry {
+    print(last(&array[u8, 3](1, 2, 3)), last(&array[f64, 2](0.5, 1.5)));
+}
+```
+
+```output
+3 1.5
+```
+
+The item must be a type an array can hold. A call with any other, such as `str`, is an error
+at the call (E1420).
+
+A generic class whose methods reflect on its type parameter, or use it as a value, is copied
+for each type it is given, as a function is: a `comptime if conforms(T, I)`, an
+`isinstance(x, T)`, a `T(x)`, or a call that gives `T` to a function or a method that reflects.
+So is a class that names such a class applied to its own parameter.
+
+```jac
+import from jaclang.comptime { kind, Kind }
+
+def kind_of[T](x: T) -> str {
+    comptime k = kind(T);
+    return k.name;
+}
+
+obj Box[T] {
+    has item: T;
+
+    def says -> str {
+        return kind_of[T](self.item);
+    }
+
+    def takes(x: any) -> bool {
+        return isinstance(x, T);
+    }
+}
+
+with entry {
+    print(Box[int](3).says(), Box[str]("a").says(), Box[str]("a").takes("b"));
+}
+```
+
+```output
+INT STR True
+```
+
 A method that is copied for each call neither overrides nor is overridden
 (E5090); see [Generic methods](generics.md).
 [Generic classes](generics-classes.md) are compiled the same way: one class
 for every type argument that is not a value type, an instance of its own
 for each value type, and a copy for each type where a parameter is bounded
-by an interface.
+by an interface or the class holds a `list`, `dict`, `set` or `frozenset`
+of it ([how its instances hold their values](generics-classes.md#how-its-instances-hold-their-values)). On native and WebAssembly targets a generic class that conforms
+to a generic interface at its own parameter (`obj Held[T](Box[T])`) is copied as well,
+so that the methods it takes from the interface make what the interface says they do,
+a `list[int]` through a `dyn Box[int]`. Copying passes on to whatever names a
+copied class at its own type parameter: a generic function or class whose body makes
+a `Held(x)` or reads a `Held[T]` field is copied for each argument too, wherever each
+of them is declared. A function that takes a `dyn` of a generic interface at its own
+parameter, or a class that holds one, is copied too where a default method of that
+interface makes or gives such a class. Each copy is checked as a class written for that
+type would be. A default method whose body does so is checked in each class that
+conforms to its interface, and not where the interface declares it.
 
 ## Reflecting on a type parameter
 
@@ -70,6 +143,8 @@ where that type is one `isinstance` does not take, such as an enum or
 `issubclass` gives at run time, so a `comptime if` on it compiles only the
 branch its copy picks, and that branch may use what only its `T` has. A
 type that conforms to `C` by an `impl` alone is not a subclass of it:
+`conforms(T, C)`, from `jaclang.comptime`, asks whether it conforms by any
+route, as a bound `T: C` does (see [Reflection](reflection.md)).
 
 ```jac
 obj Keyed {

@@ -429,10 +429,10 @@ with entry {
 A function's name, a lambda and a bound method (`counter.bump`) are values of a `Callable` type,
 such as `Callable[[int], int]`: they can be passed, stored and returned. What fits which
 `Callable`, how a call through a value binds its arguments, and objects and classes used as
-functions are in [Function values](functions-values.md) (`neojac docs Callable`).
+functions are in [Function values](functions-values.md) (`exojac docs Callable`).
 
-Type parameters (`def first[T](xs: list[T]) -> T`) are in `neojac docs generics`, compile-time
-parameters (`comptime n: int`) in `neojac docs comptime`, decorators in `neojac docs decorators`,
+Type parameters (`def first[T](xs: list[T]) -> T`) are in `exojac docs generics`, compile-time
+parameters (`comptime n: int`) in `exojac docs comptime`, decorators in `exojac docs decorators`,
 `async def` in [Async](async.md), and generator functions in [Generators](generators.md).
 
 ## `self` first, outside a class

@@ -323,4 +323,4 @@ their files in one place.
 | `RuntimeError: a File this program made has no address until an app keeps it` | A script asked `url()` of a file it made |
 | A link built from `f.id` is 404 | Nothing kept the file: return the `File`, or ask it for `url()` |
 | A piece is `rejected`: `a piece goes at a multiple of 4194304 bytes: one with fewer is the file's last` | A client of its own sent a piece that is not the last with fewer bytes than the begin's `piece`, and then another |
-| `neojac does not support `File` in a node space yet` | A module of a node or wasm space says `File` |
+| `exojac does not support `File` in a node space yet` | A module of a node or wasm space says `File` |

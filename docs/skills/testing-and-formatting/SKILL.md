@@ -1,6 +1,6 @@
 ---
 name: testing-and-formatting
-description: Use when writing or running tests for Jac code, reading a failing neojac test run, formatting Jac source with neojac fmt, or satisfying the lint rules a project keeps: test blocks, neojac test with -k, fmt, fmt --check, fmt --fix and [check.lint].
+description: Use when writing or running tests for Jac code, reading a failing exojac test run, formatting Jac source with exojac fmt, or satisfying the lint rules a project keeps: test blocks, exojac test with -k, fmt, fmt --check, fmt --fix and [check.lint].
 ---
 # Testing and formatting
 
@@ -11,10 +11,10 @@ Use it to add tests to Jac code, to run them and read what failed, to format wha
 ## Before you start
 
 ```sh
-neojac docs language/tests       # the test declaration
-neojac docs toolchain/test       # neojac test: finding modules, -k, -o, output, statuses
-neojac docs toolchain/fmt        # the layout, --check, --fix
-neojac docs toolchain/lint       # every lint rule, and which fmt --fix applies
+exojac docs language/tests       # the test declaration
+exojac docs toolchain/test       # exojac test: finding modules, -k, -o, output, statuses
+exojac docs toolchain/fmt        # the layout, --check, --fix
+exojac docs toolchain/lint       # every lint rule, and which fmt --fix applies
 ```
 
 ## Steps
@@ -64,17 +64,26 @@ test "text that is no number" {
 }
 ```
 
-- A test is checked like the rest of the module. Each test runs in a process of its own: the module's own code (globals and plain `with entry` blocks) runs first, then the one test, so a global one test changes is unchanged for every other, and a module's tests run at the same time. A test that writes files writes them under `os.environ["NEOJAC_TEST_DIR"]`, a private directory that starts empty and is removed when the test finishes. Print any failure details you need to keep.
-- **A program's main code goes in `with entry:__main__`**, as above: it runs when the module is built and run as the program, and not under `neojac test` or when the module is imported. Keep a plain `with entry` for setup the tests rely on.
+- A test is checked like the rest of the module. Each test runs in a process of its own: the module's own code (globals and plain `with entry` blocks) runs first, then the one test, so a global one test changes is unchanged for every other, and a module's tests run at the same time. A test that writes files writes them under `os.environ["EXOJAC_TEST_DIR"]`, a private directory that starts empty and is removed when the test finishes. Print any failure details you need to keep.
+- **A program's main code goes in `with entry:__main__`**, as above: it runs when the module is built and run as the program, and not under `exojac test` or when the module is imported. Keep a plain `with entry` for setup the tests rely on.
 - To test that something raises, catch it: `try { cents("x"); assert False, "no error"; } except ValueError {}`.
 - A walker is tested by building a small graph in the test, spawning, and asserting on the walker's fields (`modelling-with-graphs`).
 
 ### 2. Run the tests of what you changed
 
 ```sh
-neojac test prices.jac             # one module; its annexes come with it
-neojac test prices.jac -k label    # only tests whose names contain "label"
-neojac test                        # the directories jac.toml's [test] lists
+exojac test prices.jac             # one module; its annexes come with it
+exojac test prices.jac -k label    # only tests whose names contain "label"
+exojac test                        # the directories jac.toml's [test] lists
+```
+
+Use `--list` to preview the exact selection as one JSON record per line. A project
+that names [test groups](../../toolchain/test.md#test-groups) runs one with `--group`,
+which a path or `-k` narrows. To preview another platform, add `--target`.
+
+```sh
+exojac test --group quick --list
+exojac test --group quick
 ```
 
 For the module above, where two tests are wrong on purpose:
@@ -96,13 +105,13 @@ A failure is a diagnostic at the line the test stopped at: `FAILED[rt <exception
 | 1 | A test failed, a runner did not build, or the command line was wrong |
 | 5 | No tests found under the paths, or `-k` matched none |
 
-`neojac test prices.jac -o runner` builds the runner without running it; `./runner -k label` runs it, for a debugger or another platform.
+`exojac test prices.jac -o runner` builds the runner without running it; `./runner -k label` runs it, for a debugger or another platform.
 
 ### 3. Format only the files you changed
 
 ```sh
-neojac fmt prices.jac impl/prices.impl.jac
-neojac fmt --check prices.jac      # lists files that would change, exit 1 if any
+exojac fmt prices.jac impl/prices.impl.jac
+exojac fmt --check prices.jac      # lists files that would change, exit 1 if any
 ```
 
 There are no layout options. `fmt` never changes meaning, keeps every comment, and refuses to write a file that does not parse (exit 1, with the diagnostics). Do not run it over a whole tree you did not change.
@@ -111,7 +120,7 @@ There are no layout options. `fmt` never changes meaning, keeps every comment, a
 
 Jac formats to 88 columns. Wrap module, layer and edge rule docstrings by hand, counting quotes and indentation.
 
-Every project keeps the `"clean"` rules (`writing-jac`, step 2), and `neojac check`, `build`, `run` and `test` all report them. A program in no project (no `jac.toml` above it) is judged by none.
+Every project keeps the `"clean"` rules (`writing-jac`, step 2), and `exojac check`, `build`, `run` and `test` all report them. A program in no project (no `jac.toml` above it) is judged by none.
 
 - `[check.lint] select` only adds the two rules in no group: `select = ["no-print"]`. A name the project keeps already (`"style"`, `"clean"`) is E3058.
 
@@ -127,14 +136,14 @@ calc.jac:3:5: error[W3002]: a `has` after one with the same modifiers belongs in
 calc.jac:23:5: error[E3012]: print() is not allowed in this project [no-print]
 ```
 
-`neojac fmt --fix <files>` rewrites every finding that has a fix (the `clean` rules except `docstring-width`) and every old spelling the language rejects, then formats: it moves bodies into `impl/<module>.impl.jac`, and deletes comments and docstrings, but the docstring a module's file opens with. `no-print` and `too-many-params` need you. `neojac fmt --fix --check <files>` lists what `--fix` would change, writing nothing.
+`exojac fmt --fix <files>` rewrites every finding that has a fix (every `clean` rule) and every old spelling the language rejects, then formats: it moves bodies into `impl/<module>.impl.jac`, and deletes comments and docstrings, but the docstring a module's file opens with. `no-print` and `too-many-params` need you. `exojac fmt --fix --check <files>` lists what `--fix` would change, writing nothing.
 
 ## What a correct result looks like
 
 ```sh
-neojac check prices.jac            # quiet, status 0: types, the module's tests, the lint rules
-neojac test prices.jac             # "N passed", "1 of 1 module passed", status 0
-neojac fmt --check prices.jac      # quiet, status 0
+exojac check prices.jac            # quiet, status 0: types, the module's tests, the lint rules
+exojac test prices.jac             # "N passed", "1 of 1 module passed", status 0
+exojac fmt --check prices.jac      # quiet, status 0
 ```
 
 ## Mistakes to expect
@@ -145,17 +154,17 @@ neojac fmt --check prices.jac      # quiet, status 0
 | E0013 | A `test` inside a function | Tests are top-level |
 | Status 5, `no tests found` | No module under the paths has a test, or `-k` matched nothing | Check `[test] directories` and the `-k` text |
 | A test's print is missing | Output is shown only for a failing test | Assert on the value instead |
-| The program's own work runs during `neojac test` | Its main code is in a plain `with entry` | Move it into `with entry:__main__` |
-| W3050 `[strip-comments]`, W3051 `[strip-docstrings]` | A comment, or a docstring other than the one a module's file opens with, in a project's source | Say what it said in the commit message (`writing-jac`, step 2), and run `neojac fmt --fix <files>` |
-| E3057 | A name in `select` that is no rule | Use a rule name from `neojac docs toolchain/lint` |
+| The program's own work runs during `exojac test` | Its main code is in a plain `with entry` | Move it into `with entry:__main__` |
+| W3050 `[strip-comments]`, W3051 `[strip-docstrings]` | A comment, or a docstring other than the one a module's file opens with, in a project's source | Say what it said in the commit message (`writing-jac`, step 2), and run `exojac fmt --fix <files>` |
+| E3057 | A name in `select` that is no rule | Use a rule name from `exojac docs toolchain/lint` |
 | E3058 | `select` names a rule the project keeps already | Remove it |
-| `internal error: neojac fmt would change the syntax tree` | A formatter defect; the file is left as it was | Report it with the file (`resolving-diagnostics`) |
-| A test annex's errors not shown by `check main.jac` | Only the main module's tests are checked | `neojac check <module>.jac`, or `neojac test` |
+| `internal error: exojac fmt would change the syntax tree` | A formatter defect; the file is left as it was | Report it with the file (`resolving-diagnostics`) |
+| A test annex's errors not shown by `check main.jac` | Only the main module's tests are checked | `exojac check <module>.jac`, or `exojac test` |
 
 ## Where to look things up
 
 | Question | Command |
 |---|---|
-| `[test]` keys | `neojac docs test.directories` |
-| `assert` | `neojac docs assert` |
-| `[check.lint]` keys | `neojac docs check.lint.select` |
+| `[test]` keys | `exojac docs test.directories` |
+| `assert` | `exojac docs assert` |
+| `[check.lint]` keys | `exojac docs check.lint.select` |

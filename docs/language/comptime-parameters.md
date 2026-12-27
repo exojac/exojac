@@ -11,7 +11,7 @@ type or a sized integer type (`[comptime N: int]`, `[comptime N: u64]`), or a `C
 stands for a value known at compile time, which each use gives. A function, a method or an
 archetype may have them, beside or instead of
 [type parameters](generics.md) (`[T]`, `[T: Shape]`), which stand for
-types; see [Generics](generics.md) (`neojac docs type parameter`) and
+types; see [Generics](generics.md) (`exojac docs type parameter`) and
 [Generic classes](generics-classes.md).
 
 ```jac
@@ -275,7 +275,12 @@ with entry {
     c = Cursor[int, str](k=1, v="x");
     same: Cursor[int, str, False] = c;
     print(same.kind(), Cursor[int, str, True](k=2, v="y").kind(), type(c).__name__);
-    print(Grid[3]().cells(), type(Grid[3]()).__name__, area(Grid[5]()), Named["hi"]().say(1));
+    print(
+        Grid[3]().cells(),
+        type(Grid[3]()).__name__,
+        area(Grid[5]()),
+        Named["hi"]().say(1),
+    );
 }
 ```
 
@@ -530,7 +535,7 @@ with entry {
 
 ## Differences from Python
 
-- **Python has no value parameters.** `[comptime N: int]` is neojac's, and
+- **Python has no value parameters.** `[comptime N: int]` is exojac's, and
   makes `Vec[3]` and `Vec[4]` different types, sized at compile time.
 
 ## See also

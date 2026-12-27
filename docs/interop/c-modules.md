@@ -6,11 +6,11 @@ keywords: C module, cmodule.toml, C vector, freestanding C, {lib}, {platform}, {
 
 A directory holding a `cmodule.toml` is a C module: C (or C++) source that a program compiles with
 it and imports as it imports a Jac module. In a project (a directory with a `jac.toml`) the manifest
-is a table of `jac.toml`, `[c."<directory>"]`, which neojac writes as that file: `neojac absorb
-<directory>` takes an existing one in ([Packages](../toolchain/packages.md#rust-crates-c-modules-and-python-projects)). Clang, inside neojac, reads the module's headers, so the
+is a table of `jac.toml`, `[c."<directory>"]`, which exojac writes as that file: `exojac absorb
+<directory>` takes an existing one in ([Packages](../toolchain/packages.md#rust-crates-c-modules-and-python-projects)). Clang, inside exojac, reads the module's headers, so the
 program binds what they declare without writing declarations of its own, and compiles its sources
 into the program. To call a library that is already built, declare its functions instead: see
-[C libraries](c-libraries.md) (`neojac docs C library`).
+[C libraries](c-libraries.md) (`exojac docs C library`).
 
 A C module is one of two things, by who holds its manifest:
 
@@ -107,7 +107,7 @@ with entry {
 ```
 
 ```sh
-neojac build main.jac -o main && ./main
+exojac build main.jac -o main && ./main
 ```
 
 ```text
@@ -146,7 +146,7 @@ headers (`<stdio.h>`, `<stdint.h>`) are not part of the module.
 | A `const T *` parameter | `ptr[T] \| &T \| None`: as a `T *` is, and `&x` as well, since the function only reads through it |
 | A `void *` parameter | `ptr \| None`: a pointer, `None`, or `&mut x` of a variable of any C plain data |
 | A pointer to a function | `Callable[[P, ...], R] \| None`, which a named Jac function is passed as, or `None` for `NULL`; a C function of a module is passed as its own address, to a parameter or a record's field: with `int64_t pick(int64_t (*f)(int64_t), int64_t x)` and `twice` of one module wired in, `pick(twice, 21)` is C's `pick(twice, 21)`. Where a Jac function takes it (`def applied(f: Callable[[int], int], x: int) -> int`), a C function that takes and gives numbers and pointers is a function value as a named Jac function is, which calls it as a direct call does: `applied(twice, 21)` |
-| A pointer to a function pointer (`int (**out)(int)`), a parameter's, a result's or a field's, a callback's parameter among them | `ptr[Callable[[i32], i32] \| None]`, [a place in C memory that holds a function pointer](c-libraries.md#a-pointer-to-a-function-pointer), as `neojac port` writes it: `struct Finder { int (*find)(int, int (**)(int)); }` is `find: Callable[[i32, ptr[Callable[[i32], i32] \| None]], i32] \| None` |
+| A pointer to a function pointer (`int (**out)(int)`), a parameter's, a result's or a field's, a callback's parameter among them | `ptr[Callable[[i32], i32] \| None]`, [a place in C memory that holds a function pointer](c-libraries.md#a-pointer-to-a-function-pointer), as `exojac port` writes it: `struct Finder { int (*find)(int, int (**)(int)); }` is `find: Callable[[i32, ptr[Callable[[i32], i32] \| None]], i32] \| None` |
 | A pointer to a function of no prototype (`long long (*)()`, Windows' `FARPROC` that `GetProcAddress` gives) | `ptr`: an address and no more, since what the function takes is not stated; C converts it to a prototype before a call, and so does a Jac program, `Callable[[ptr], i32](p)`, where it calls through it |
 | A `struct` | A record, constructed by keyword (`point(x=1.0, y=2.0)`, fields left out are zero), passed and returned by value |
 | A `typedef` that gives a record another name (`typedef Texture Texture2D;`) | A type alias of the record: `Texture2D` is the type and its constructor, as `Texture` is |
@@ -157,7 +157,7 @@ headers (`<stdio.h>`, `<stdint.h>`) are not part of the module.
 | A `union`, a `typedef union` | A [union](../language/structs.md#unions), used by address and as a field, and passed and returned by value as the target's C calling convention passes it (`double number_value(union number n)` is `number_value(number(f=1.5))`) |
 | A record with no name that is a field's type, by value, through a pointer or as an array's item (`struct { union { ... } amount; }`, `struct { struct { ... } *items; }`) | A record named by its record and field (`shape_tagged_amount`), reached through the field; a pointer to it is `ptr[shape_tagged_amount]` |
 | A record with no name that is a variable's type at file scope (`static const struct { ... } codes[] = {...};`) | A record named for the variable, `struct_codes` where the variable holds the name |
-| An anonymous member, a record with no name and no field name (`struct value { int32_t kind; union { int64_t whole; double real; }; }`) | A field `anon0` (the next anonymous member `anon1`) of a record named by its record and that name (`value_anon0`): C's `v.whole` is `v.anon0.whole`. Where the record has a field of its own named `anon0`, the member stays unnamed, and `neojac port` refuses a use of it |
+| An anonymous member, a record with no name and no field name (`struct value { int32_t kind; union { int64_t whole; double real; }; }`) | A field `anon0` (the next anonymous member `anon1`) of a record named by its record and that name (`value_anon0`): C's `v.whole` is `v.anon0.whole`. Where the record has a field of its own named `anon0`, the member stays unnamed, and `exojac port` refuses a use of it |
 | A record whose tag is also a function's name (`struct extent` beside `int64_t extent(struct extent *e)`) | A record named `struct_` and its tag, `obj extent as struct_extent` in the interface: `struct_extent(w=i32(6), h=i32(7))`. It is the one type `struct extent` is across the program, and a wire names it `struct_extent` (see [A record named in Jac other than by its tag](c-libraries.md#a-record-named-in-jac-other-than-by-its-tag)). A header of a C++ module is read so too, its C functions (`extern "C"`, glibc's `statx` beside `struct statx`) counted as any function |
 | An `extern` variable | A global the program reads and assigns in place; one of an opaque type is used through `addressof()` |
 | A thread-local variable (`extern _Thread_local int64_t shapes_tls_count;`) | A thread-local global, `@thread_local glob shapes_tls_count: int`, each thread reading and writing its own |
@@ -173,7 +173,7 @@ headers (`<stdio.h>`, `<stdint.h>`) are not part of the module.
 | A function a header declares and the compiler itself is the definition of (`void _mm_pause(void);`) | The same |
 | A vector type as a function's parameter or result: `__m128`, `float32x4_t`, a `vector_size` type | The `simd[T, N]` of its lanes ([Vectors](c-libraries.md#vectors)); a pointer to one is a `ptr[simd[T, N]]` |
 
-**A header's `static inline` function** defines no symbol, so neojac writes a shim for it: a C
+**A header's `static inline` function** defines no symbol, so exojac writes a shim for it: a C
 function that calls it, compiled with the module's flags (as bitcode in an inline module, so the
 call costs nothing once LLVM inlines it). The interface declares it under its own name, and the
 program calls it as any C function: `shapes_point_sum(&pt)`. Only the shims of the functions a
@@ -226,7 +226,7 @@ export = true                      # the program exports its symbols (below)
 shared = "counter"                 # built into a shared library beside the program (below)
 vendored = true                    # another project's code, kept in this one (below)
 interpreter = true                 # an interpreter's C API: an extension module links none of it (below)
-host = "neojac-python"             # its code is in a library neojac carries (below)
+host = "neojac-python"             # its code is in a library exojac carries (below)
 object = true                      # its artifact is one object file (below)
 platforms = ["wasm32-wasi"]        # built for these platforms alone (below)
 
@@ -243,10 +243,10 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
 - `name` (in a project's table) gives the module a key of its own, by which a wire names it
   (`[c."probe/arch"] name = "_probe"`, `_probe ++> main { ... }`); the table stays keyed by its
   directory. It is identifiers joined by `.`, and a key no Jac or Python module of the program
-  has (E2270). `neojac absorb --record` writes it, as the last part of the extension module the
+  has (E2270). `exojac absorb --record` writes it, as the last part of the extension module the
   module is built into. Without it the module's key is its directory. A module at the
   project's root, whose directory names no module, takes a `name` (E5132 otherwise), which
-  `neojac absorb` writes as the directory's own name. A program that reaches the
+  `exojac absorb` writes as the directory's own name. A program that reaches the
   module both by its `name` and through the wires of the files it holds (a ported file's
   `_probe ++> probe.arch.osx { ... }` beside a C file's own `-->` wires) reaches one module,
   built and linked once. A wire from the module, where its directory is also a Python package,
@@ -255,22 +255,24 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
   path from the module's directory, or `<name>`, a header found on the module's include path,
   the system's included (`headers = ["<Python.h>"]`). A module whose sources are all gone (every
   one ported to Jac) stays a module over such headers: its interface binds what the wires name,
-  their `static inline` functions included, through a shim neojac compiles. A header beside a
+  their `static inline` functions included, through a shim exojac compiles. A header beside a
   Jac module of its stem is that module's face to C ([below](#calling-jac-from-c)), never one of
   a C module's headers.
 - Every key is optional. A dependency with no `headers` (one that is only `archives`, say: a
   library built elsewhere) has no interface: a program binds its functions by declaring them
   (below). A module of the project's own takes its interface from its files: the `headers` it
   lists, which may differ by target (`[target.linux] headers = [...]`), as
-  `neojac absorb --record` writes them from what each platform's build read; where it has no
+  `exojac absorb --record` writes them from what each platform's build read; where it has no
   `headers` key, every header of its directory. A module an extension module's record names is
   read for the platforms that record lists alone (`[extensions."<path>"] recorded`), as its build
-  and `neojac port` read it; one no record names is read for every platform. A directory that holds every platform's headers
+  and `exojac port` read it; one no record names is read for every platform. A directory that holds every platform's headers
   (`arch/linux/init.h` beside `arch/osx/init.h`) names each target's, so that no target reads
   another's. A header of the project outside the module's directory that its build reads
   (`../include/clamp.h`) is the module's when `headers` names it: its `static inline` functions
   are bound with the module's, and a header of the project that defines such functions belongs
-  to one C module, the one whose build reads it, as `absorb --record` writes it.
+  to one C module, the one whose build reads it, as `absorb --record` writes it. That holds for a
+  header in another C++ module's directory too (`include = [".", "../later"]`,
+  `headers = ["<entry.h>"]`): the module that names it has what it declares.
 - Paths in `headers`, `sources`, `include`, `archives`, `whole_archives`, a files table's name
   and its `include` are relative to the module's directory, and may climb out of it
   (`archives = ["../../api/libplain.a"]`). A files table's `include` must name a directory
@@ -281,10 +283,10 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
 - `frameworks` names the macOS frameworks the module's code calls, so it belongs in
   `[target.darwin]`. At the top level it
   is refused (E5132, `macOS's go in [target.darwin]`) in a build for another operating system.
-- `{lib}` in a path is the toolchain's `lib/`, which neojac carries inside itself and writes out
+- `{lib}` in a path is the toolchain's `lib/`, which exojac carries inside itself and writes out
   into its store as a build needs it, and `{platform}` the program's platform (`linux-x86_64`,
   `macos-aarch64`, `windows-x86_64`, ...). So a module builds on the C libraries the toolchain
-  has for each platform, another platform's fetched with that platform's neojac the first time
+  has for each platform, another platform's fetched with that platform's exojac the first time
   ([build](../toolchain/build.md#--target-building-for-another-platform)):
 
   ```toml
@@ -296,7 +298,7 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
 - A define's value may name `{lib}`, `{platform}` and `{dir}`, the module's own directory, each as
   a C string's contents: `defines = ['DATA_DIR="{dir}/data"']`. A Jac module of the module's `jac`
   reads a define of its table at compile time, `define("DATA_DIR")` of `jaclang.comptime`, filled
-  as its C's is ([Compile-time values](../language/compile-time-values.md#define)); `neojac port`
+  as its C's is ([Compile-time values](../language/compile-time-values.md#define)); `exojac port`
   writes a use of one that names a place as that, never as the building machine's path.
 - An assembly source (`.S`, `.s`) is compiled too.
 - `prebuilt_shared = "lib/foo"` (Windows) links `lib/foo.lib` and copies `lib/foo.dll` beside the
@@ -305,7 +307,7 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
   it names the library, by a path from the archive's directory (`libfoo.a.shared` holding
   `libfoo.so`). On Linux a plain build then links the library, not the archive, and the program
   finds it where it was at the build; a `--release` build links the archive in
-  ([build](../toolchain/build.md#--release)). The LLVM a build of neojac itself links says this
+  ([build](../toolchain/build.md#--release)). The LLVM a build of exojac itself links says this
   of its archives.
 - `crates` names Rust crates the module's code links, by their directories, each holding a
   `Cargo.toml`: each is built in the program's one Rust link, against its one standard library,
@@ -314,18 +316,18 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
   its wire is the one way.
 - `vendored = true` says the module is another project's code kept in this repository (a
   library's amalgamation, a dependency's sources): it is built as it is, and
-  [`neojac port`](../toolchain/port.md#in-a-project) reads none of it (a path into it is E4011).
+  [`exojac port`](../toolchain/port.md#in-a-project) reads none of it (a path into it is E4011).
   No tool can tell that from the files, so `absorb` never writes it: the project says it. An
   extension module or an addon that uses it links it by its row's `links`
   ([Extension modules](../toolchain/packages.md#extension-modules)), and never takes its
   functions from the process that loads it (E5270); the extension exports its entry points alone,
   so its calls of them reach its own copy on every system.
 - `jac` lists the Jac modules the module's own sources were ported to, by paths from its
-  directory: [`neojac port`](../toolchain/port.md#in-a-project) takes a source off `sources` and
+  directory: [`exojac port`](../toolchain/port.md#in-a-project) takes a source off `sources` and
   lists its Jac here. They are the module's code as its C was, never a space's: a program, an
   extension module or a Node addon built from the module links them with the sources that stay,
   and no npm tree's space takes them, whatever the tree's `files` names. A program built from
-  the module itself (`neojac build <dir>`, `neojac run <dir>`) starts the Jac runtime before
+  the module itself (`exojac build <dir>`, `exojac run <dir>`) starts the Jac runtime before
   a native `main`. Bare `with entry` blocks in the listed Jac modules run at startup. Clang
   identifies the definition of `main` for the selected target.
   When port translates `main`, it writes a function and calls it from `with entry:__main__`.
@@ -387,7 +389,8 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
   sources that more than one of its sources includes is a module of its own (`duo.stock`;
   `tag.h`, though `tag.cpp` has its name), which owns its classes, so a class is one Jac
   class for every Jac module of `jac` that names it (`one.jac` gives `three.jac`'s `peek` its
-  `Stock` and its `Pair[i32]`). When one header declares `class Item;` and another defines
+  `Stock` and its `Pair[i32]`). A header of another C++ module of the project is a module in the
+  same way, with sources in its table or not. When one header declares `class Item;` and another defines
   it, each translation unit uses the class from the defining header. Even a file that sees only
   the declaration can pass `nullptr` as `None` where a function expects an `Item *`.
   A C-like record such a header declares is its module's as a
@@ -406,7 +409,7 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
   the class's header's only where friends alone declare it. The names a header gives are one
   answer for every reader of them: the header gives
   each C++ function it declares, and a wire for one names the header's module, the wire
-  `neojac fmt --fix` writes into a source that stays C++ (`duo.internals --> duo.debug { safe }`
+  `exojac fmt --fix` writes into a source that stays C++ (`duo.internals --> duo.debug { safe }`
   for `cr::safe`, which `cred.cpp` defines) as the one port writes for a ported caller
   (`duo.internals ++> duo.user { safe, start }`); a C function is its definer's, as C links it.
   An enum such a header declares is its module's as a class is: a unit that reaches it binds it
@@ -440,15 +443,15 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
   ([Extension modules](../toolchain/packages.md#extension-modules)) compiles against the
   module's headers and links nothing of it, neither its sources nor its archives, libraries and
   frameworks, and takes those functions from the interpreter that loads it (on macOS it is linked
-  as a bundle whose undefined symbols the loader resolves, as a C extension is). neojac's CPython
+  as a bundle whose undefined symbols the loader resolves, as a C extension is). exojac's CPython
   says it of itself.
-- `host = "<library>"` says the module's code is in a library neojac carries: `neojac-python`,
-  CPython with what Jac code reaches it through, or `neojac-node`, the same of Node. neojac loads
+- `host = "<library>"` says the module's code is in a library exojac carries: `neojac-python`,
+  CPython with what Jac code reaches it through, or `neojac-node`, the same of Node. exojac loads
   that library as its own interpreter, and a program using the module links it and has it beside
   the program (`libneojac-python.so`, `.dylib` on macOS; on Windows `neojac-python.dll` and
   `libnode.dll`), compiling none of the module's sources and linking none of its archives,
   libraries, frameworks and crates: those say what the library is made of, by the build of
-  neojac's release, and a release carries the library and not the archives, so the sources,
+  exojac's release, and a release carries the library and not the archives, so the sources,
   archives and crates such a table names need not be there. A program that is an extension module compiles what a module of
   `neojac-python` lists into itself, since the interpreter that loads it may be any CPython. The
   key is the runtime's own; another name is E5132. In a build for `wasm32-wasi` and in a bare
@@ -473,7 +476,7 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
   that is no platform is E5132.
 - `object = true` makes the module's artifact one relocatable object file, which another build
   links: the object of its one source, or the relocatable link of several (`-r`).
-  `neojac build <directory> -o <file>` writes it, for the platform `--target` names. An object is
+  `exojac build <directory> -o <file>` writes it, for the platform `--target` names. An object is
   linked into nothing and holds no Jac, so the keys that are a program's or a library's (`jac`,
   `libs`, `ldflags`, `frameworks`, `archives`, `whole_archives`, `crates`, `also_in`, `inline`,
   `export`, `interpreter`, `shared`, `prebuilt_shared`), in its table or a target table, are
@@ -489,11 +492,11 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
   ```
 
   ```sh
-  neojac build start -o start.o --target wasm32-wasi
+  exojac build start -o start.o --target wasm32-wasi
   ```
 
   Its sources are compiled as every C module's are, `-fPIC` and `-ffunction-sections` among the
-  flags neojac gives Clang after the table's own.
+  flags exojac gives Clang after the table's own.
 - A key the manifest does not know is E5132.
 
 ### Shared, exported and whole
@@ -530,19 +533,19 @@ program's module links it in, each source a unit of its own. The optimizer then 
 C and the Jac, as it does between Jac modules, at the cost of optimizing its code again with the
 program's on every build. C's own constructs carry through: `__attribute__((constructor))` functions run before
 the program's code and `destructor` ones after it, and `used` data, weak references and computed
-gotos are kept. `neojac build --c-archive` builds no program, so there an inline module compiles to
+gotos are kept. `exojac build --c-archive` builds no program, so there an inline module compiles to
 objects, which the archive holds with every other module's.
 
 A program's functions of Jac are compiled for the processor its C is compiled for: the
 platform's baseline as Clang defines it, or the one jac.toml's
 [`[cpu]`](../reference/jac-toml.md#cpu) or `--cpu` names. So a function of an inline module is
-compiled into the function of Jac that calls it in every build, and a shim neojac wrote for a
+compiled into the function of Jac that calls it in every build, and a shim exojac wrote for a
 header's function leaves nothing of itself in the program.
 
 ## The vendors' intrinsics
 
 The processor vendors' intrinsics are C functions that Clang's own headers define:
-`<immintrin.h>` for x86-64, `<arm_neon.h>` for AArch64. neojac carries each as an inline C
+`<immintrin.h>` for x86-64, `<arm_neon.h>` for AArch64. exojac carries each as an inline C
 module of the library, [`machine.x86_64` and `machine.aarch64`](../library/machine.md), so a
 program imports an intrinsic and a call of it is the instruction it names:
 
@@ -589,7 +592,7 @@ A project's own C module over a compiler's header is written the same way, for a
 ## C++ sources
 
 A source Clang takes for C++ by its name (`.cc`, `.cpp`, `.cxx`, ...) compiles as
-[`neojac c++`](c-and-cpp.md) compiles it, with libc++ and the module's `cxxflags` besides its
+[`exojac c++`](c-and-cpp.md) compiles it, with libc++ and the module's `cxxflags` besides its
 `cflags`. A header ending in `.h` that is C++ (a header-only library) is read as C++ when the
 module's table says `language = "c++"`; a module with no sources may list its `headers` alone.
 A C++ library built already is such a module that lists its `headers` and the `archives` it
@@ -618,7 +621,7 @@ of it.
   names, and a name a rendered interface takes from another module's interface (a class one
   header declares and another's signatures name) of the module that declares it. What a
   rendered interface declares asks nothing.
-- **A C++ source that [`neojac port`](../toolchain/port.md) reads** names what its own code
+- **A C++ source that [`exojac port`](../toolchain/port.md) reads** names what its own code
   names, as Clang resolved it: a class by its qualified name, and a member by its own class's
   qualified name and its name (`clang::Decl::getKind`), so a member of that name of another
   class is not bound.
@@ -678,7 +681,7 @@ of it.
   precompiled headers, indexes and declaration rows by the Clang reader that made them and the
   reading's inputs, including flags, requested names and instances, and every file the reader
   opened. The reader's identity covers its source, the headers and file system it uses, its
-  build options and the linked LLVM release. A change elsewhere in neojac can render a new
+  build options and the linked LLVM release. A change elsewhere in exojac can render a new
   Jac interface from those rows without running Clang again.
 - **An instance a reading cannot make is left out of it**, and the rest is read: an instance or a
   call the program asks for that does not compile against the library's headers (a class no
@@ -688,7 +691,7 @@ of it.
 ### What Jac uses of C++
 
 A C++ file is wired into Jac as a C file is (`shapes.figures ++> main { Figure, Rect, scaled }`),
-and Jac uses what it declares as C++ means it, through C-ABI shims neojac compiles from it.
+and Jac uses what it declares as C++ means it, through C-ABI shims exojac compiles from it.
 Nothing needs to be `extern "C"`.
 
 | C++ | Jac |
@@ -696,13 +699,14 @@ Nothing needs to be `extern "C"`.
 | A class | An `obj`, its methods called as Jac's: `r.area()`, `Figure.alive()` for a static one |
 | A constructor | `C.make(args)` calls a constructor. If a static method already has the name `make`, constructors take names such as `make_()` and `make_i32(n)`. For `C()`, Clang selects the constructor for a call without arguments. It can be a template such as the one that makes an empty `std_unique_ptr[C]()`, or a constructor such as `explicit C(unsigned reserve = 0)` whose defaults the interface can supply. E1621 reports an unavailable or ambiguous default, or arguments passed directly to a class outside the aggregate case below. |
 | An aggregate: a class with no constructor of its own and no base, whose fields each have a name and are neither bit-fields nor arrays (`struct Entry { std::string name; bool on; int weight = 3; };`) | A call of the class with its fields' values, in their order or by their names, as a Jac `obj` is made: `Entry(name, True, i32(30))`, `Entry(name=n, on=True, weight=i32(30))`, which C++ makes as `Entry{name, true, 30}` does. Every field is given: one C++'s list leaves out is given the value its initializer has. A field of class type is passed by value (below). A reference field can take an lvalue of class type. The aggregate borrows the object for its lifetime, so the object must outlive it. A temporary cannot supply the reference. An aggregate that borrows a field cannot change owners through `disown()` or `adopt()` because the raw handle would lose the borrow’s lifetime (E1306). It is bound where the program names the class; where a field's type is one the interface does not bind, the class is made by `Entry()` alone |
-| A constructor template a call deduces a parameter of, of a class of a library's own | A member template named `make` (named by its parameters' pattern where the class has several), its how `c`: a program writes its instance with every template argument, `Global[Object].make[Object](isolate, o)`, which the asking module's unit declares as a function that gives `own Global[Object]`, made by `new` from the arguments; in a constructor's opening statement (`self.f = Global[Object].make[Object](...)`) the unit that defines the constructor's shim makes the member from the arguments in place, C++ choosing the instance. When the constructor takes a pack and default construction supplies no arguments, write the ordinary constructor call, for example `Wrap[i32].make()` |
+| A constructor template a call deduces a parameter of, of a class of a library's own | A member template named `make` (named by its parameters' pattern where the class has several), its how `c`: a program writes its instance with every template argument, `Global[Object].make[Object](isolate, o)`, which the asking module's unit declares as a function that gives `own Global[Object]`, made by `new` from the arguments; in a constructor's opening statement (`self.f = Global[Object].make[Object](...)`) the unit that defines the constructor's shim makes the member from the arguments in place, C++ choosing the instance. When Clang selects an empty constructor pack for default construction, call the class directly with `Wrap[i32]()` or use its ordinary `Wrap[i32].make()` member. Calls with explicit template arguments still select their own instances |
+| A constructor C++ takes for a constant alone, its one `const char *` parameter read by its `enable_if` condition (`Checked(const char *s) __attribute__((enable_if(fits(s, 1), "bad format")))`, as absl's format strings are) | A member template named `make` of that constant, a string literal in brackets and no argument: `Checked[100].make["%d\n"]()`. The unit makes the object from the literal itself, so C++ checks the condition as it does in C++ code. A literal the condition refuses has no instance (E1620), and text made at run time gives none |
 | Any other constructor template | Each instance the program's C++ or its port names, a constructor named by its parameters, `make_` and their pieces, even where it is the class's one constructor: `std::string s(p)` is `std_string.make_ptr_i8(p)`; the constructors the class declares are named among themselves, so an instance a reading makes changes none of their names |
 | A move constructor C++ declares for a class that declares none | `make_move`, as a declared one is, whether or not the program's code has made C++ declare it yet: `return p;` of a local `tally::Plain` is `return Plain.make_move(p);` |
 | A copy, a destructor | `v.__copy__()`. An object whose destructor runs code is destroyed where its `own` owner's scope ends ([below](#c-values-whose-destructor-runs-code)); any other by `__del__`, when the Jac object is freed. A class whose destructor is not public has its constructor as `make` too, but only as `disown(Cls.make(...))`: the program has the handle and the class's own code ends the object (E1336). A parameter that takes such an object (a `std::unique_ptr`'s constructor) takes its handle: `std_unique_ptr[Sock, Closer].make_Sock(disown(Sock.make(k)))` |
 | Single inheritance | The Jac classes derive each other: a `Rect` is a `Figure`, and a virtual call runs C++'s final overrider |
 | A public base that is a C record | Its public fields are read and assigned on the class itself. In `struct Mark : Tagged, Counted {}`, `m.weight` and `m.count` reach the fields of `Tagged` and `Counted` where C++ places those bases in `m`. C++ looks up each name on the class, so a hidden field or one two bases give ambiguously is unavailable through it. |
-| A second base, and more | The Jac class derives the first. The methods of another base, and of that base's own first bases, are the class's own (`d.speak()` of a `Dog` whose second base `Named` declares `speak`), called on the object as C++ calls them, except a name the class or its first bases declare, one two of its other bases both give (C++ finds no one member there), a constructor or a destructor, and a virtual method where a Jac class derives the class. A handle of another base, a function's `Named *` of a `Dog`, is of the same object, which C++ holds at another address; `held[Dog](n)` is the handle of the whole object, as `static_cast<Dog *>(n)` is, and `held[D](b)` of a base's handle where `D` is a Jac class deriving the C++ class is that Jac object ([a derived class's handle from a base's](pointers-and-native-memory.md#a-derived-classs-handle-from-a-bases)) |
+| A second base, and more | The Jac class derives the first. The public fields and the methods of another base, and of that base's own first bases, are the class's own (`d.speak()` of a `Dog` whose second base `Named` declares `speak`), read, set and called on the object as C++ does, except a name the class or its first bases declare, one two of its other bases both give (C++ finds no one member there), a constructor or a destructor, and a virtual method where a Jac class derives the class. A handle of another base, a function's `Named *` of a `Dog`, is of the same object, which C++ holds at another address; `held[Dog](n)` is the handle of the whole object, as `static_cast<Dog *>(n)` is, and `held[D](b)` of a base's handle where `D` is a Jac class deriving the C++ class is that Jac object ([a derived class's handle from a base's](pointers-and-native-memory.md#a-derived-classs-handle-from-a-bases)). A class that holds its first base, or a class that one derives, twice (`struct Rota : Shift, Month`, each of the two a `Day`) derives no Jac class, and its first base is one of its others: C++ has no one `Day` of it to convert |
 | A virtual base | No base the Jac class derives: its public methods, and those of its own first bases, are the class's own, as a second base's are (`url.good()` of a `std::ostringstream`, whose `std::basic_ostream` has the virtual base `std::basic_ios`), each called on the object through C++, which finds the base wherever the object holds it. A class whose Jac base already has the virtual base's methods has them through that base. A virtual base no public path of inheritance reaches is none, as a private base is none. Nothing converts a handle to a virtual base or from one: C++ places that part at no fixed address, and port refuses such a conversion |
 | An overload set | One function a member, named by its parameters' interface types: `scaled(double)` is `scaled_f64`, `scaled(int, int)` `scaled_i32_i32`, a second constructor `make_i32`; a parameter that points to a function of C++ types is named `fnx` then its result's and each of its parameters' names, as those types are named everywhere else: `apply(int (*)(const Info &), int)` is `apply_fnx_i32_Info_i32`; a name the namespace or the class declares once keeps it. A name declared more than once is named so whether or not the interface binds every one: `std::lock_guard`'s constructor from a mutex is `make_std_mutex`, though the one that also takes an `adopt_lock_t` is not bound. A member's bare name where it is overloaded (`s.compare(t)`) is E5133, whose reason lists the overloads by their names. A C function (one of an `extern "C"` block) that C++ functions overload keeps its own name, the one name C and every reading of its header give it, and only the C++ ones are named by their parameters: with `long tally_scaled(long, tally_mode_t)` and an inline `long tally_scaled(long, int)` beside it in `extern "C++"`, as `uv.h` has for `uv_tty_set_mode`, they are `tally_scaled` and `tally_scaled_word_i32` |
 | A method that hides a base's method of its Jac name, with other parameters | Named by its parameters, as an overload is, so that the base's stays reachable: `Rect`'s copy assignment, which hides `Figure`'s, is `r.op_assign_Rect(other)` beside the inherited `op_assign`; one of no parameters is named `_none`. It is named so whichever header of the module declares the base: a move assignment that hides the base's is `op_assign_move_Info` as the copy assignment is `op_assign_Info`. One that hides it with the same parameters and another result (and is not virtual) is named so too, and by its result as well where that name is already a hidden base's: with `double value()`, `long long value()` and `int value()` down three classes, as V8's `Number`, `Integer` and `Int32` have `Value()`, they are `n.value()`, `w.value_none()` and `s.value_none_i32()`, each the function C++ calls through that class |
@@ -710,7 +714,7 @@ Nothing needs to be `extern "C"`.
 | An overload taking `T&&` beside one taking `const T&` | The rvalue one is the member's name and `_move`, the other keeps the name: `v.push_back(x)` copies `x`, `v.push_back_move(x)` moves it, as `a = std::move(b)` is `op_assign_move` |
 | A member qualified `&&` or `const &&` | Add `_rvalue` or `_const_rvalue` to the member name. For example, `p.taken()` calls the lvalue overload and `p.taken_rvalue()` calls the rvalue overload on the same object. The latter can move from `p`. This also applies to operators and member templates such as `b.as_rvalue[int]()`. A port uses the overload Clang selected at the call site. |
 | A non-member operator template | A function of the module named `op_`, the operator's word and the types of its parameters as the template writes them, its instance named at the call ([below](#function-templates)): `box + 2` is `op_add_tally_Box_T0[i32](box, 2)`. A non-member operator that is no template is a function named so too, always by its parameters' types, since argument lookup finds it beside every other operator of its word: `c - 2` of `operator-(const Counter &, int)` is `op_sub_Counter_i32(c, 2)`. A wire names either by its operator's name (`op_sub`) |
-| A parameter whose default is a constant | Optional to a Jac caller, the default C++'s: `s.find_i8_uword(c)` is `s.find(c)` from position 0, and `s.substr(u64(1))` leaves `substr`'s `n = npos` to the member. A pointer's `nullptr`, or a value-initialized pointer (`pointer()`, `std::unique_ptr`'s `reset(pointer p = pointer())`), is a null pointer, `ptr[i32]()`, and `None` for a pointer to a class, so `u.reset()` empties a `std_unique_ptr[C]`: a header library's `int stepped(int by = 1, const int *extra = nullptr)` is `c.stepped()`, `c.stepped(i32(4))` or `c.stepped(i32(4), addressof(extra))`. A class's object made with no arguments (`int close(Mark mark = Mark()) const`, `const Mark &mark = Mark()`, as Node's `HandleWrap::Close(v8::Local<v8::Value> = v8::Local<v8::Value>())`) may be left out too: the parameter is `&Mark | None = None`, and where it is `None` C++ makes the object, `g.close()`. Only a trailing run of such parameters; a default that is no constant (`int then = seed()`) leaves its parameter, and those before it, required: a Jac caller gives it, and `neojac port` writes the default's expression where a C++ call left it out |
+| A parameter whose default is a constant | Optional to a Jac caller, the default C++'s: `s.find_i8_uword(c)` is `s.find(c)` from position 0, and `s.substr(u64(1))` leaves `substr`'s `n = npos` to the member. A pointer's `nullptr`, or a value-initialized pointer (`pointer()`, `std::unique_ptr`'s `reset(pointer p = pointer())`), is a null pointer, `ptr[i32]()`, and `None` for a pointer to a class, so `u.reset()` empties a `std_unique_ptr[C]`: a header library's `int stepped(int by = 1, const int *extra = nullptr)` is `c.stepped()`, `c.stepped(i32(4))` or `c.stepped(i32(4), addressof(extra))`. A class's object made with no arguments (`int close(Mark mark = Mark()) const`, `const Mark &mark = Mark()`, as Node's `HandleWrap::Close(v8::Local<v8::Value> = v8::Local<v8::Value>())`) may be left out too: the parameter is `&Mark | None = None`, and where it is `None` C++ makes the object, `g.close()`. Only a trailing run of such parameters; a default that is no constant (`int then = seed()`) leaves its parameter, and those before it, required: a Jac caller gives it, and `exojac port` writes the default's expression where a C++ call left it out |
 | A result by value | Owned by Jac; a result by reference is borrowed |
 | A member's `const char *` result (`s.c_str()`, `s.data()`) | `ptr[i8]`, the pointer into the object; where C++ declares it so (`std`'s strings), a loan of it: the object is kept while the pointer is used ([below](#a-pointer-into-an-object)). `str(p)` copies its text (`str(s.c_str())`), and `print(p)` prints it ([Pointers](pointers-and-native-memory.md#what-a-pointer-does)). A free function's `const char *` result is `str \| None`, a copy, as a C function's is |
 | A result that is a reference to a number or a pointer (`int &operator[](size_t)`, `int &at(size_t)`) | The read, and beside it the address of the place, `ptr[T]`, the member's or the function's name and `_at`: `v.op_index_at(i)[0] = x` for `v[i] = x`, `v.at_at(i)[0] += x` for `v.at(i) += x`, `slot_at(i)[0] = x` for a function's `slot(i) = x`. None where a member or a function of that name exists, and none for `const char *&` |
@@ -748,7 +752,7 @@ an object.
 When a C++ overload returns a reference to a const number or character, port uses
 the address of that element in the original object. For example, `&text[i]` on a
 `const std::string&` calls the const subscript overload. Its address helper is
-`op_index__neojac_const_at`. The pointer type `ptr[i8]` does not encode the C++
+`op_index__exojac_const_at`. The pointer type `ptr[i8]` does not encode the C++
 pointee's `const`. Read only through this pointer, and through `text.data()` when
 C++ returns `const char *` (including the C++14 overload). Both addresses are
 valid only while the string is alive and its storage remains valid.
@@ -859,7 +863,7 @@ as a call of a Jac generic method may ([Generics](../language/generics.md)): `o.
   function template's (`kept[Mark](m)`), and an instance over a standard class that holds the
   module's (`kept[std_vector[Mark]](marks)`, as V8's `Just` of a `std::vector` of Node's
   `BaseObjectPtr`). **A module's unit is read once for all the module names, for each target**:
-  [`neojac port`](port-cxx.md) gathers every instance a source's calls name before it writes
+  [`exojac port`](port-cxx.md) gathers every instance a source's calls name before it writes
   anything, and a check every instance a module's Jac names, and each is asked of the unit in
   that one reading, with the names the module's own code writes. Each instance is answered on its
   own: one that does not compile, though Clang reports its error in the library's header, is
@@ -876,7 +880,7 @@ as a call of a Jac generic method may ([Generics](../language/generics.md)): `o.
   owned, as any result by value is. The standard library's classes' member templates
   (`emplace`, `emplace_back`) are still made by the reading that declares the class: `libcxx`'s,
   or that of the library over whose classes the instance is.
-- **When no reading produces an instance**, [`neojac port`](port-cxx.md) reports E4001.
+- **When no reading produces an instance**, [`exojac port`](port-cxx.md) reports E4001.
   The [draft](../toolchain/port.md) marks the unresolved call and records the reason.
   The unit may be unable to spell an argument, or no member template of that name may
   take that many arguments. The instance itself may fail to compile or have a parameter
@@ -1045,7 +1049,7 @@ constructors, methods and operators bound as any class's are. The program's buil
 instance the program names, whether or not the module's C++ reaches it.
 
 Before exposing an operation that destroys an instance or passes it by value,
-neojac asks Clang to check the destructor, including cleanup of members and bases.
+exojac asks Clang to check the destructor, including cleanup of members and bases.
 For example, a header can declare `Stock` without defining it and still provide
 `Item<Stock>` with a `Stock *` field. If `~Item()` calls `ptr->release()`, that
 operation needs the definition of `Stock`. The interface skips overloads that
@@ -1061,7 +1065,7 @@ definitions.
 Two translation units that include the same installed header share a Jac enum for each
 externally visible C++ enum it declares. For example, a method that takes `Base::Linkage`
 accepts a value of that enum from another file. If preprocessor settings give a member
-different values in the two units, neojac reports E5133. An enum in an anonymous namespace
+different values in the two units, exojac reports E5133. An enum in an anonymous namespace
 has internal linkage, so each translation unit gets its own type and values.
 
 An instance has the members of the class body C++ picks for its arguments: the template's, or a
@@ -1230,7 +1234,7 @@ refused by name.
   qualified name (`tally_Counter`). A name made of a class's (an overload's by its parameters, an
   instance's by its arguments) is made of the name the class's home declares even there, so one
   function or instance has one name in every module that reads it. A module learns its homes' names when it binds what it houses,
-  and is read once more where they differ from what it first wrote. [`neojac port`](port-cxx.md) writes such an instance as a
+  and is read once more where they differ from what it first wrote. [`exojac port`](port-cxx.md) writes such an instance as a
   program's Jac does (`low: own Tray[Grade] = trayed(Grade.Low);`, `sl.mark().get()`), and asks
   for its members what it asks for any class's: where an instance's template is a library's and
   an argument is a type of another module, the instance is read where the program's is, through a
@@ -1360,7 +1364,7 @@ figure/4/9 4
 
 **A class template made with the deriving class**, C++'s CRTP, is a base too:
 `obj Heavy(Counted[Heavy])` is `Counted<H>`, where `H` is Heavy's C++ part, a C++ class that
-a module of the instance's own declares: neojac makes that module, with its C++, from the
+a module of the instance's own declares: exojac makes that module, with its C++, from the
 template's headers, and it is built with Heavy's module. Its members are Heavy's methods of number and `bool` types, each
 calling the Jac method, so what the template calls on `T` reaches Jac, and its overrides of
 `Counted`'s virtual methods call Heavy's. As a base, only an instance whose arguments name
@@ -1668,9 +1672,16 @@ native signature. Jac functions still take scalar parameters by value.
   own element of a vector of objects. The pool still schedules the tasks. The submitting
   thread leaves the set of active Jac threads while waiting for the workers. A callback that would keep a
   borrow after the call is refused.
+- **A synchronous callback can receive the parent of its active receiver.**
+  A native member can forward the parent pointer directly or inside a local
+  single-pointer object to a noncapturing lambda. The compiler checks the
+  constructor and forwarding body, then checks the lambda's accesses. For
+  example, in `self.handle.send(self, callback)`, the callback may update a
+  separate integer field of the parent. Keeping the pointer or borrowing
+  `handle` again through it is a conflict (E1302).
 - **Other C++ callbacks in a program run on the thread that called into C++.** A library
   that calls the function from a thread of its own ends the program there, printing the
-  function and the rule the call breaks, for example `neojac: the Jac function bump_by was
+  function and the rule the call breaks, for example `exojac: the Jac function bump_by was
   called from C++ on a thread other than the one that started the program, while the program
   runs Jac on that one thread alone`, or, where the program has started threads of its own, `on
   a thread whose state the Jac runtime never set up`.
@@ -1774,7 +1785,7 @@ with entry {
 `bump_with` calls the hook with the counter the `Hooks` keeps.
 A library's registration has that shape: node-addon-api's `NODE_API_MODULE(name, InitAll)` is a
 call of its `RegisterModule(env, exports, InitAll)`, given the module's own function, and
-[`neojac port`](../toolchain/port.md) writes the addon's Node-API entry points over that call, with
+[`exojac port`](../toolchain/port.md) writes the addon's Node-API entry points over that call, with
 the ported `InitAll` given by its name.
 
 - **Where C++ calls the function with an rvalue of a copyable class** (`fin(Counter(start), 4)`,
@@ -1796,17 +1807,15 @@ the ported `InitAll` given by its name.
   `env.CloseHandle[Handle](h, Timer.closed)`. The brackets hold the template arguments the function
   given does not make, in the template's order, and the function's own is still the one C++
   deduces from it. A call with no brackets is the instance over `void *`.
-- **A header's function given to a template makes the instance of its own C++ type**: with
-  `template <typename LibFunction, typename... Args> int Dispatch(LibFunction fn, Args... args)`,
-  as Node's `ReqWrap<T>::Dispatch` is, and a C library's `int cpool_fill(cpool_slot_t *slot, const
-  char *name, unsigned long n, unsigned int flags, cpool_done cb)`, the call is
-  `req.Dispatch[ptr[i8], u64, u32](cpool_fill, name, 4, 1, Filler.done)`. `LibFunction` is
-  `cpool_fill`'s type as C++ declares it, and C++ is given `cpool_fill` itself. The brackets hold
-  the pack's types that no function makes, in the pack's order; a function in the pack
-  (`Filler.done`) makes its own. A lambda that captures nothing, given in a function's place,
-  makes its own too, by the types it writes: `req.Dispatch[ptr[i8], u64, u32](cpool_fill, name, 4,
-  1, lambda (slot: ptr[cpool_slot_s], status: i32) { seen(slot, status); })` is the instance over
-  `void (*)(cpool_slot_s *, int)`. Each parameter of such a lambda is written with its type.
+- **A C function used as a template argument keeps its exact C++ type**. For a member
+  template such as `template <typename F, typename... A> int Dispatch(F fn, A... args)`,
+  a mixed pack of data and callback arguments lists the function pointer types in the
+  brackets too. For example, the C++ type `int (*)(unsigned long, void (*)(int))` is
+  `Callable[[c_ulong, Callable[[i32], None] | None], i32] | None` on macOS and Windows.
+  On 64-bit Linux the first parameter is `u64`. C++ distinguishes `unsigned long` from
+  `unsigned long long` even where they have the same size. The call passes the C
+  function itself. A captureless lambda in a callback position declares each parameter
+  with its type.
 - **The file's own object crosses such a `T *` as itself**: given `held_at(note)`, the address C
   holds a `Note` at while `hold(note)` is in force, `h.on_done_T0_ptr_T1(note_kept, held_at(note))`
   takes a hook that takes the `Note` (`def note_kept(note: Note)`), and C++ gives it the object.
@@ -1880,7 +1889,7 @@ though nothing in Jac names it, and ends when the last is destroyed, once.
   [E1306](../reference/diagnostics/e13-1.md#e1306), as given to `hold`. A closure over managed
   values, which it holds, and a def are given. A bound method is given as any callable is, and
   the object it is bound to, with its fields, stays while the library keeps a copy:
-  `keeper.keep(Kept(s=s.copy()).call)`; `neojac port` writes a C++ lambda that owns what it
+  `keeper.keep(Kept(s=s.copy()).call)`; `exojac port` writes a C++ lambda that owns what it
   captures as such an object ([Porting C++](port-cxx.md)); a lambda held in a local is the
   object, an owned local that ends where its block ends, and the local given on by its name is
   the copy C++ makes of the closure, made field by field, and its bound method, while the local
@@ -1936,7 +1945,7 @@ though nothing in Jac names it, and ends when the last is destroyed, once.
   `std::call_once` gives its callable, or copied into a temporary bound to a reference), and
   wherever the reading cannot tell, it is `Callable[[A, ...], R]`, which the library may keep,
   so a closure that borrows is E1306 there. The C++ side is the same in all three: the
-  shim makes the `std::function` from the Jac callable for the call. `neojac port` writes a C++
+  shim makes the `std::function` from the Jac callable for the call. `exojac port` writes a C++
   call that gives a lambda to a member template, or to a function template, as this call, at the
   lambda's Jac type: `std_find_if[std_vector_iterator[i32], Callable[[i32], bool]](v.begin(),
   v.end(), lambda (x: i32) -> bool { return x > base; })`. A class template of a library whose
@@ -2093,6 +2102,13 @@ on it.
   field. Copying the handle keeps the same loan. You can update `entry.index`
   while using `view`. Finish using all copies of the handle before replacing
   `entry.option` or moving `entry` into an owning collection.
+- **A pointer that owns nothing lends the object it names, never the place that holds it.**
+  With `Env *env_` in a class, `self.start(self.env_)` and `open(self.env_, self.name_)` are
+  accepted, as they are when a local first copies the pointer: neither the receiver nor a
+  sibling field is lent. The same pointer given to two parameters of one call, one of them
+  `&mut`, is a conflict (E1302), and so is a part of the object beside the whole. An object the
+  field owns (`own`) or that is embedded by value lends its field, because changing the holder
+  can end it.
 - **The address of a C++ reference member points to its referent.** For a translated
   `const Source &fixed` member, `port` writes `(&fixed)->value()` as `self.fixed.value()`.
   The field already borrows the object. The call keeps the const overload and the loan
@@ -2136,6 +2152,10 @@ A mutating C++ method needs a mutable receiver. For example, while a pointer fro
 `s.c_str()` is still in use, `s.clear()` would invalidate it and the checker rejects
 the call. Read accessors can share a receiver, so a range can use both `begin()` and
 `end()` on the same vector.
+
+A `std::string_view` points at characters it does not hold, so the pointer its `data()` gives
+borrows nothing of the view and may outlive it. As in C++, nothing checks that the string it
+views outlives either: a view of a local string must not leave the function.
 
 When a local C++ aggregate holds a mutable reference to a native object, the
 aggregate borrows that object for its lifetime. For example, after
@@ -2189,6 +2209,17 @@ holds a pointer to a read-only level. You can replace the pointer or clear it by
 assigning `None`. Reading the field selects the const overload of `get` and copying
 the handle to a local still prevents calls to methods that change the level.
 
+A local such as `view: const[Level] = addressof(item);` reads the existing
+object. Its owner can still update the object and the view sees those updates.
+The owner must stay alive until the view's last use. Even after a new assignment
+to `view`, only read-only operations are available through it. Use `&Level` when
+the shared borrow should also prevent mutations through the owner.
+
+A global such as `glob selected: const[Level] | None = None;` has the same
+read-only target. The pointer itself can be replaced or cleared. A translated
+function-local static pointer to a const object keeps this qualifier in its
+global storage, including when a factory supplies it on the first call.
+
 A type assertion such as `p as Level` keeps this access restriction. Jac rejects
 boxing the read-only handle as `any` or placing it in an unqualified collection.
 Both would let another reader obtain a writable handle. If callers need to
@@ -2228,13 +2259,19 @@ A non-static C++ method can return a pointer or reference into its receiver. The
 `[[clang::lifetimebound]]`. The same rule applies to standard string and container accessors
 that Clang tracks, including `c_str`, `data`, `begin`, `operator[]` and `front`.
 
-For class pointers and references, neojac also checks method definitions visible in a
+For class pointers and references, exojac also checks method definitions visible in a
 project source or header. A return path through the receiver, an embedded field or a
 tracked accessor on that field makes the result a loan. For example, if `rows` is a
 `std::vector<Entry>` field, the result of `Entry &first() { return rows[0]; }` borrows
 the receiver. This holds through local reference aliases and when just one branch returns
 the field. A declaration that port keeps in C++ retains the inferred lifetime bound when
 the method body moves to Jac.
+
+A pointer to an embedded class member keeps the owner alive. When a visible,
+read-only C++ method returns a direct member address on every path, other calls on
+the owner can update its state while that pointer remains in use. For example,
+`return n ? &left : &right;` selects one of two stable addresses. Returning a
+pointer stored in a field on either path loses that guarantee.
 
 When a C++ header declares a method implemented in Jac, callers also track the loans
 in its Jac body. Suppose `Window.data` returns `self.values.data()`, a pointer into
@@ -2306,7 +2343,8 @@ and while a copy of it (`q = p`), a pointer computed from it (`p + 8`) or the sa
 as another type (`ptr[u8](p)`, C++'s `reinterpret_cast`) is: as C++ keeps a local
 to the end of its scope, where a managed local would otherwise go at its last use. Given by value
 to a parameter whose type is a pointer, a Jac function's or C's, it lends the object for the call
-alone; what the function then does with the pointer is not followed
+alone. A Jac function that returns that pointer, or one computed from it, and stores it nowhere
+gives the loan with its result; what else a function does with the pointer is not followed
 ([Pointers](../language/ownership-borrows.md#pointers)).
 
 ```jac
@@ -2333,9 +2371,10 @@ use is `'l' is destroyed while still borrowed`. A public field of class type rea
 loan carries it on, since the field is a place inside the object: with
 `e = v.op_index(u64(0))` of a `std_vector[std_pair[std_string, i32]]` and `f = e.first`, giving
 `v` away (`give(v)`, to a parameter `own`) before `f`'s last use is E1304 too. When the compiler has no declared or
-inferred bound, the caller must keep the receiver alive. A managed local can release its object
-at the last use. An `own` local keeps its object until its scope ends. Even a checked loan has
-limits at the native boundary.
+inferred bound, nothing is checked, and the object lives as it does in C++: a local whose method
+gave a pointer or a reference, or that was lent to a function that gave one, keeps its object until
+its scope ends, managed or `own`. Any other managed local can release its object at its last use.
+Even a checked loan has limits at the native boundary.
 
 - **a member that changes the object** (`s.append_ptr_i8(...)`, a vector's `push_back` past its
   capacity) called while the pointer is used may leave it dangling;
@@ -2349,7 +2388,7 @@ Keep the object where the pointer goes (a field beside it), or copy what it poin
 ### The C++ standard library's classes
 
 The classes of the C++ standard library a program uses have one home, the module `libcxx`, which
-neojac makes for each program from the libc++ it ships: `import from libcxx { std_string,
+exojac makes for each program from the libc++ it ships: `import from libcxx { std_string,
 std_vector }`. A C module's interface names them rather than declaring its own, so the string one
 module's function gives is the string another's takes.
 
@@ -2378,7 +2417,7 @@ module's function gives is the string another's takes.
   standard. For example, `import from libcxx.cxx20 { std_set }` selects C++20 for that module.
   The names are Clang's standard identifiers, such as `cxx17`, `cxx20` and `gnucxx20`.
   A module can select one standard. For a listed Jac file, set it in the table. When modules use
-  different standards, neojac asks Clang for each group of standard library instances in its own
+  different standards, exojac asks Clang for each group of standard library instances in its own
   standard and compiles the corresponding shims with the same flags. The instances share one
   `libcxx` interface. For example, a C++17 module can use `std_shared_ptr[i32].unique` while
   a C++20 module uses `std_set[i32].contains`, even if both modules use `std_set[i32]`.
@@ -2400,7 +2439,7 @@ module's function gives is the string another's takes.
   (`std::printf`) is C's, imported from `c`, and so is one libc++ gives as `const` overloads that
   differ from it only in a pointee's constness (`std::strrchr`, `strchr`, `strstr`, `strpbrk`,
   `memchr` and their wide forms): a call C++ resolves to one of them is a call of the C function,
-  as [`neojac port`](port-cxx.md) writes it.
+  as [`exojac port`](port-cxx.md) writes it.
 - **A function template of `std` is called by its instance**, as a header library's is
   ([Function templates](#function-templates)). Where the set has more than one template, each is
   named by all its parameters, one whose type is a type parameter of the template by its place,
@@ -2433,7 +2472,13 @@ module's function gives is the string another's takes.
   `&started_here` back.
 
 ```jac
-import from libcxx { std_call_once, std_once_flag, std_sort, std_vector, std_vector_iterator }
+import from libcxx {
+    std_call_once,
+    std_once_flag,
+    std_sort,
+    std_vector,
+    std_vector_iterator,
+}
 
 glob started: list[int] = [0];
 
@@ -2469,12 +2514,12 @@ with entry {
   kNone = -1;` of `Wrap` is `Wrap.kNone`, a `float`, its value the one C++ computes, and so an
   integer's and a `bool`'s (`Wrap.kSlots`, `Wrap.kLoud`).
 - **A mutable static number or `bool` stays in C++ storage.** For `static int hits;` on
-  `Counter`, `Counter.__neojac_static_hits()` returns a `ptr[i32]` to the same location
+  `Counter`, `Counter.__exojac_static_hits()` returns a `ptr[i32]` to the same location
   C++ reads and writes. For a `thread_local` member the address belongs to the calling thread.
   This binding excludes volatile members.
 - **A static member of a C++ class type keeps its original storage.** For a declaration
   such as `static const Level High;`, `port` reads `Level::High` through
-  `Level.__neojac_static_High()`. The handle keeps the same address and selects const
+  `Level.__exojac_static_High()`. The handle keeps the same address and selects const
   methods. Initializing a local value from the member copies the object. An expression
   such as `options().current` still evaluates `options()` once.
 - **A handle to a const object remains read only through local aliases.** A native method
@@ -2613,7 +2658,12 @@ with entry {
     back: std_vector_reverse_iterator[u32] = ups.rbegin();
     told: own std_string = std_to_string_i32(i32(420));
     other: own std_string = std_string.make_ptr_i8("421");
-    print(duo.first + duo.second, duos.op_index(u64(0)).second, back.op_deref(), told.size());
+    print(
+        duo.first + duo.second,
+        duos.op_index(u64(0)).second,
+        back.op_deref(),
+        told.size(),
+    );
     print(
         told.find_i8_uword(i8(50)),
         told.compare_std_string(other) < 0,
@@ -2680,7 +2730,12 @@ with entry {
     words: own std_vector[ptr[i8]] = std_vector[ptr[i8]]();
     words.emplace_back[ptr[i8]](ptr[i8]("first"));
     words.push_back(ptr[i8]("second"));
-    print(str(said.at(u64(0)).c_str()), str(said.at(u64(1)).c_str()), said.size(), kept.size());
+    print(
+        str(said.at(u64(0)).c_str()),
+        str(said.at(u64(1)).c_str()),
+        said.size(),
+        kept.size(),
+    );
     print(str(words.at(u64(1))), words.size());
     rd: own std_random_device = std_random_device.make_();
     drawn = [rd.op_call() for _ in range(4)];
@@ -2770,7 +2825,7 @@ is `std::pair<iterator, bool>`, is `s.insert_move(...)` in a program that never 
   `const` overload of `begin()` even when both overloads give the same Jac type.
   When port translates both definitions, it gives each body a separate `impl` target.
   For example, a class declaring `read(int)` followed by `read(int) const` can have
-  `impl Table.read` and `impl Table.__neojac_twin_read`. Callers still write `table.read(i)`
+  `impl Table.read` and `impl Table.__exojac_twin_read`. Callers still write `table.read(i)`
   and the receiver selects the overload.
 - **An overload set is named as any member's**: `std::unordered_map`'s `begin()` and `end()` have
   a bucket's overload beside them, so the container's are `begin_()` and `end_()`.
@@ -2864,7 +2919,7 @@ The replaceable C++ allocation functions are available from `libcxx`. `op_new(n)
 count and return a `ptr`. Their matching deallocators are `op_delete(p)` and
 `op_delete_array(p)`. A C++ `std::bad_alloc` raises `MemoryError` in Jac.
 
-For [C++ arrays of numbers and pointers](port-cxx.md), `neojac port` uses
+For [C++ arrays of numbers and pointers](port-cxx.md), `exojac port` uses
 `op_new_array_items(count, width, clear)`. This checks the element count and byte width
 against the target's object size limit before multiplying. An overflow raises `MemoryError`.
 An empty C++ initializer (`new int[n]()` or `new int[n]{}`) sets `clear` to `True` so the
@@ -2899,7 +2954,7 @@ For an array constructed in existing storage with the standard placement operato
 `new (at) int[n]()` evaluates `n` before `at` and calls
 `op_place_array_i32(count, destination, True)`. The C++ helper starts the lifetimes of
 the elements at that address. A `True` argument zeroes them. With a retained class,
-`::new (at) Box[n]` calls `Box.__neojac_place_new_array(count, destination)`. If a
+`::new (at) Box[n]` calls `Box.__exojac_place_new_array(count, destination)`. If a
 constructor throws, C++ destroys the completed elements in reverse order. The caller
 must provide enough aligned storage, end any live objects and release the storage
 through its original allocator.
@@ -3020,7 +3075,7 @@ impl Stock.scaled(k: i32) -> i32 {
   the rest are C++'s compiler's to make, for each target. Which members those are is read from
   the `impl`s of the Jac modules of the table, and nothing lists them; a member the header
   defines already is no member an `impl` defines (E2016). Where
-  [`neojac port`](port-cxx.md) ports a source that defines members of such a class, it tells the
+  [`exojac port`](port-cxx.md) ports a source that defines members of such a class, it tells the
   reading which members the source defines before the Jac is written, so the interface it reads
   declares each as the module it writes will see it, and the `impl` it writes takes its head from
   that declaration.
@@ -3034,7 +3089,7 @@ impl Stock.scaled(k: i32) -> i32 {
   ones, marked [`:priv` and `:prot`](../language/access.md): `has:priv held: i32`,
   `def:priv bonus(n: i32) -> i32`, so `impl Stock.refill(n: i32) { self.held = self.held +
   self.bonus(n); }` is C++'s `void Stock::refill(int n) { held = held + bonus(n); }`. The module's
-  shim, which holds the members' definitions and which only neojac's Clang compiles, is compiled
+  shim, which holds the members' definitions and which only exojac's Clang compiles, is compiled
   with access checks off (`-fno-access-control`). Jac checks those marks as it checks any, which
   within a program is not at all ([Inside one program](../language/access.md#inside-one-program)).
   A header library's private and protected members stay unbound: a program is no member of a
@@ -3080,7 +3135,11 @@ impl Stock.scaled(k: i32) -> i32 {
   after the constructor's colon, each argument computed by a Jac entry given the constructor's
   parameters and the object as far as it is made (`self.b = Tick.make_i32_i32(k, self.a.v + 2)`
   reads `a`, made before `b`), so C++ makes the base and each member once, in place and in its own
-  order, as it makes them for a constructor of C++'s; it then calls the rest of the `impl`. The
+  order, as it makes them for a constructor of C++'s; it then calls the rest of the `impl`. A
+  `comptime if` that asks only of `target()` stands for the statements of the arm the target
+  takes (`comptime if target().os == "windows" { self.used =
+  std_atomic[c_ulonglong].make_uword(0); } else { self.used = std_atomic[c_ulong].make_uword(0); }`
+  makes `std::atomic<size_t> used` on each). The
   first statement that is neither, or that names a base or a member out of the class's order or
   a second time, begins the rest, where `self.f = value` assigns and a base's construction is an
   [E2391](../reference/diagnostics/e23.md#e2391). C++ has made the base by then. A `const` member and a reference member
@@ -3155,19 +3214,19 @@ impl Stock.scaled(k: i32) -> i32 {
   *g) const;`, a `std::unique_ptr`'s deleter, is `impl Disposer.op_call(g: own Gadget | None) {
   ...; del g; }`. C++'s pointer is given to the `impl` as an owner, and `del` (or the owner's
   end) runs the class's destructor and frees it as C++'s `delete` does. The member's declaration
-  carries the `own`, so a Jac caller of it hands an owner over. [`neojac port`](port-cxx.md)
+  carries the `own`, so a Jac caller of it hands an owner over. [`exojac port`](port-cxx.md)
   writes it where the body deletes the parameter in a statement of the body itself, as its last
   use of it, with no `return`, `goto` or `throw` in the body, and refuses a `delete` of a
   parameter that does not end it on every path.
 - **The standard library's smart pointers take and give their object as their contract says.**
-  The standard library has no table of its own, so its contract is stated once, where neojac
+  The standard library has no table of its own, so its contract is stated once, where exojac
   makes its interface: a `std::unique_ptr`'s and a `std::shared_ptr`'s constructor from a
   pointer and their `reset(pointer)` take the object they are given, and `std::unique_ptr`'s
   `release()` gives it up. The interface writes the pointer parameter `own`
   (`std_unique_ptr[Agent, Deleter].make_Agent(__p: own Agent | None)`), so a Jac caller hands its
   owner over and C++ ends the object, by the class's deleter; and `release()` is
   `-> own T | None`, an owner of what C++ let go. A `new` of a class that stays C++'s is such an
-  owner in what [`neojac port`](port-cxx.md) writes (`agent: own Legacy = Legacy.make();`).
+  owner in what [`exojac port`](port-cxx.md) writes (`agent: own Legacy = Legacy.make();`).
 - **A header and a source of one stem, in one directory of the module, are one module**,
   `duo.tag` for `tag.h` and `tag.cpp`, before the source is ported and after. Ported, the module
   is the header's classes, enums and class templates, which stay C++'s while a source that is
@@ -3179,7 +3238,7 @@ impl Stock.scaled(k: i32) -> i32 {
   [E2036](../reference/diagnostics/e20-1.md#e2036). A header no other source includes is the
   source's own, and its classes are the source's.
 - **The kept header, `<stem>.kept.h` beside `<stem>.jac`, is a header of that module too**, as
-  its stem header is: [`neojac port`](port-cxx.md) writes it when a source defines a class it
+  its stem header is: [`exojac port`](port-cxx.md) writes it when a source defines a class it
   does not write as a Jac class (more than one base, a base that is a class template's instance,
   a member template), and keeps the class C++'s there. Only the module's shim includes it; no
   other source does, so its classes stay private to the module as they were to the source. It
@@ -3221,9 +3280,11 @@ impl Stock.scaled(k: i32) -> i32 {
   sixfold(int n); }` in `one.cpp`), is defined the same way, by the wire into that source's
   module (`duo.six --> duo.one { sixfold }`): the C module's shim writes the source's
   declaration, in its namespaces, after the headers the source includes, and defines the
-  function for C++ as the call of that `def`. `neojac port` writes the wire when it ports a
+  function for C++ as the call of that `def`. The source may be of another C++ module than the
+  `def`'s, as a test that declares a function of the library it tests is (`lib.env -->
+  three.three { read_twice }`). `exojac port` writes the wire when it ports a
   source that defines a function a header of another stem, or a source that stays C++,
-  declares; `neojac fmt --fix` does not add one. The
+  declares; `exojac fmt --fix` does not add one. The
   module's shim defines the function
   for C++ from the header's declaration (`int duo::fived(int a0) { ... }`), as the call of the Jac
   function through an entry of the interface's, as for a member: its namespace, its overloads
@@ -3241,7 +3302,10 @@ impl Stock.scaled(k: i32) -> i32 {
   two. Two readings are compared on what both bind: the class itself, its bases, its fields and
   each member function by its symbol. A member one of them binds and the other does not (an
   overload taking a template's instance only one of them reaches, `made(Tray<int> *)` beside
-  `made(int)`) is no difference.
+  `made(int)`) is no difference. The same holds for another C++ module of the project that has
+  sources or Jac of its own: a program's source that includes `../lib/env.h` binds
+  `kit::Gauge` from `lib.env`, and a function `lib.env` defines in Jac is defined for C++ once,
+  by `lib`, though a header of the program declares it again.
 - **A class a unit declares and does not define** (`class Stock;` in a header a source includes
   without `stock.h`) is, by pointer or by reference, the class the module's header that defines it
   holds, one Jac type with it: `Stock * held() const` is `def held -> Stock | None`, the handle
@@ -3270,7 +3334,7 @@ impl Stock.scaled(k: i32) -> i32 {
   as a pointer to any C++ class is there: `int (*cb)(env e, int x);` is
   `cb: Callable[[ptr, i32], i32] | None`. A record no header of the module defines stays C's
   opaque record, `ptr[seal__]`, as Node-API's records are to an addon.
-- **[`neojac port`](port-cxx.md) writes these `impl`s** from a source of the module that defines
+- **[`exojac port`](port-cxx.md) writes these `impl`s** from a source of the module that defines
   members of a class of one of its headers, and lists the Jac module in the table's `jac`.
 - **A member an `impl` and a source of the module that stays C++ both define**, or a function a
   `def` and such a source both define, is [E2384](../reference/diagnostics/e23.md#e2384) where
@@ -3280,7 +3344,7 @@ impl Stock.scaled(k: i32) -> i32 {
 ## Wiring C modules
 
 In a project with an `archwire.jac`, wires connect C modules as they connect Jac modules (see
-[Import wiring](../language/modules-wiring.md), `neojac docs graph import`).
+[Import wiring](../language/modules-wiring.md), `exojac docs graph import`).
 
 A C module of the project's own is wired by its files:
 
@@ -3363,7 +3427,7 @@ def:pub jhelp_calls -> int {
 }
 ```
 
-neojac writes the header `jac/jhelp.h`, which declares exactly the functions the wires give that
+exojac writes the header `jac/jhelp.h`, which declares exactly the functions the wires give that
 C module, before Clang reads any of its files (for a Jac module a C module's table lists, those
 no header of its C module declares, below):
 
@@ -3409,7 +3473,7 @@ double shapes_jac_scaled(double x, int32_t *calls) {
   takes and returns `Pair`, the generated header defines `struct Pair` with fields
   `uint8_t tag;` and `double amount;`. A C file using both names from the header declares both
   on its wire, for example `words --> m.s { Pair, adjust }`. A caller declaring its own
-  `struct Pair` and prototype takes only `adjust` from the Jac module. neojac checks the
+  `struct Pair` and prototype takes only `adjust` from the Jac module. exojac checks the
   prototype Clang read for the target, including field types, offsets, size, alignment and the
   calling convention (E1249). Use named, naturally aligned fields of integers up to 64 bits,
   `f32` or `float`. Generic structs, bitfields and custom packing or alignment are excluded.
@@ -3426,8 +3490,8 @@ double shapes_jac_scaled(double x, int32_t *calls) {
   exception to be raised ([A callback that raises](c-libraries.md#a-callback-that-raises)).
 - **A header beside a Jac module of its stem** (`cpu.h` beside `cpu.jac`) is that module's face to
   C: a C use of a name it declares is a use of the Jac module. This is how a C file that
-  [`neojac port`](../toolchain/port.md#in-a-project) made Jac is still called by the C of its
-  module that stays; port moves the header to `replaced-by-neojac/` with its source once no C
+  [`exojac port`](../toolchain/port.md#in-a-project) made Jac is still called by the C of its
+  module that stays; port moves the header to `replaced-by-exojac/` with its source once no C
   that stays reads it. What the header declares and the Jac module does not define (a
   `static inline` function, a function another source of the C module defines, a record of its
   own) the Jac module names as its own, with no wire.
@@ -3486,7 +3550,7 @@ that takes its address, whenever that C runs.
 
 An extension module of Python whose C calls Jac is built the same way: with
 `counted --> csrc.spam { counted_words }` in `archwire.jac`, `csrc/spam.c` keeps its
-`PyInit__spam` and calls `counted_words`, and `neojac build pyproject.toml` builds the extension
+`PyInit__spam` and calls `counted_words`, and `exojac build pyproject.toml` builds the extension
 with the Jac and the runtime linked in ([Python](python.md#a-python-project-of-the-repository)).
 
 ## A C module's files
@@ -3508,14 +3572,14 @@ graph import {
 `geom.c` uses the type `shape` and the enumerator `SHAPE_SQUARE` that `shapes.h` declares, and
 `shapes.c` the macro `SHAPES_CIRCLE_FACTOR` of `private/circle.h`.
 
-- Clang reads each of the module's sources as it compiles it, for every platform neojac builds C
+- Clang reads each of the module's sources as it compiles it, for every platform exojac builds C
   for, since each compiles code the others do not. An import is a use Clang resolved: of a
   function, a variable, a type (a `struct`, a `union`, an `enum`, a `typedef`), an enumerator or
   a macro. An `#include` is not one: it names a header, and says nothing of which file the code
   comes from.
 - A function or a variable belongs to the file that defines it, whichever header declares it. A
   type, an enumerator and a macro belong to the file that holds them.
-  When you add a C caller after porting a source, run `neojac fmt --fix archwire.jac`.
+  When you add a C caller after porting a source, run `exojac fmt --fix archwire.jac`.
   For each target, the compiler looks up the function or data symbol among the C sources
   and the Jac replacements listed for that target. For example, if `api.h` declares
   `int advance(int);` and `part.jac` defines it, the call in `driver.c` needs
@@ -3569,7 +3633,7 @@ graph import {
 - A C module is the project's own where `jac.toml` holds its table (`[c."geom"]`). One with a
   `cmodule.toml` that `jac.toml` does not hold is a dependency, one module whole, and so are a
   system's and a library's headers.
-- These wires are checked by every command ([What a command judges](../language/modules-wiring.md#what-a-command-judges)), whether the program at hand uses the module or not, and mended by `neojac fmt --fix`.
+- These wires are checked by every command ([What a command judges](../language/modules-wiring.md#what-a-command-judges)), whether the program at hand uses the module or not, and mended by `exojac fmt --fix`.
 
 ## Declaring a C module's functions yourself
 
@@ -3629,23 +3693,23 @@ freestanding C, compiled into it:
 
 ## Building
 
-- Each source compiles with the Clang in neojac to an object the link takes, as a C build compiles
+- Each source compiles with the Clang in exojac to an object the link takes, as a C build compiles
   it, for the program's target.
 - Clang's output is kept in the [store](../toolchain/store.md) under a key of what alone decides it: the Clang version, the command
   line and the content of every file the compilation read. The toolchain's and the project's
   directories enter the key as what they are, not where they are. So an unchanged file compiles
-  once, for every neojac with the same Clang, every install of the toolchain and every copy of the
-  project; a new neojac with the same Clang compiles no C again.
-- C modules build for every target [`neojac cc`](c-and-cpp.md) builds for. In a build for
+  once, for every exojac with the same Clang, every install of the toolchain and every copy of the
+  project; a new exojac with the same Clang compiles no C again.
+- C modules build for every target [`exojac cc`](c-and-cpp.md) builds for. In a build for
   `wasm32-wasi` (a [wasm space](../apps/hosts.md#wasm)) a module's C is compiled into the
   WebAssembly module and its archives are linked into it; what they leave undefined the page
-  that hosts the module gives, by name. Two things of a module are refused there (E5090): C++,
-  since no C++ runtime is built for the target, and `shared`, `prebuilt_shared` or `host`, since a
+  that hosts the module gives, by name. C++ is compiled there without exceptions
+  ([C and C++](c-and-cpp.md)). `shared`, `prebuilt_shared` and `host` are refused (E5090), since a
   WebAssembly module loads no library.
 - **A C module's program builds for another platform** as a Jac program does:
-  `neojac build <directory> -o <out> --target <platform>` compiles the module's sources with the
-  Clang in neojac for that platform and links them with the platform's C runtime and start
-  files, which every neojac carries ([build](../toolchain/build.md#--target-building-for-another-platform)).
+  `exojac build <directory> -o <out> --target <platform>` compiles the module's sources with the
+  Clang in exojac for that platform and links them with the platform's C runtime and start
+  files, which every exojac carries ([build](../toolchain/build.md#--target-building-for-another-platform)).
   `{platform}` in its paths is that platform, so another platform's C libraries are found as a
   Jac program finds them, and the target tables read are that platform's; for Windows `.exe` is
   added to `<out>`. One table so builds a tool for each platform, from any:
@@ -3662,19 +3726,19 @@ freestanding C, compiled into it:
   ```
 
   ```sh
-  neojac build launcher -o out/launcher                           # for this machine
-  neojac build launcher -o out/launcher --target windows-x86_64   # out/launcher.exe, stripped
+  exojac build launcher -o out/launcher                           # for this machine
+  exojac build launcher -o out/launcher --target windows-x86_64   # out/launcher.exe, stripped
   ```
 
   An extension module built from a C module is built for this system alone (E5090).
-- `neojac build --c-archive` writes a program's C modules as one static library for another build
-  system to link; see [Building programs](../toolchain/build.md) (`neojac docs build`).
+- `exojac build --c-archive` writes a program's C modules as one static library for another build
+  system to link; see [Building programs](../toolchain/build.md) (`exojac docs build`).
 
 ## What goes wrong
 
 | Code | Cause |
 |---|---|
-| E5132 | The manifest has a key neojac does not know, a value of the wrong kind, a place other than `{lib}` and `{platform}` in a path, a files table's `include` that is no directory, `frameworks` outside `[target.darwin]` in a build for another operating system, a `platforms` that names no platform, or an `object` with a key that is a program's or a library's, or with no sources |
+| E5132 | The manifest has a key exojac does not know, a value of the wrong kind, a place other than `{lib}` and `{platform}` in a path, a files table's `include` that is no directory, `frameworks` outside `[target.darwin]` in a build for another operating system, a `platforms` that names no platform, or an `object` with a key that is a program's or a library's, or with no sources |
 | E5134 | The interface headers do not compile; Clang's errors are printed first |
 | E5135 | A source does not compile; Clang's errors are printed first |
 | E5133 | The name is something the interface cannot express, and the message says what |
@@ -3695,10 +3759,10 @@ freestanding C, compiled into it:
 | E1637 | A C++ value whose destructor runs code, taken from a managed place into an `own` binding |
 | E1639 | A C++ function pointer received a bound method, a lambda with captures, or a function or explicit C pointer of another signature |
 | E1335 | `held[D](b)` of a handle of a class `D` does not derive |
-| E5090 | In a build for `wasm32-wasi`: a C++ module, or a C module's `shared`, `prebuilt_shared` or `host` library. In a bare program: those, a module that links libraries, archives or crates, and a call of a function that takes C's `...`. On macOS or Windows, an `object` of several sources |
+| E5090 | In a build for `wasm32-wasi`: a C module's `shared`, `prebuilt_shared` or `host` library. In a bare program: those, a module that links libraries, archives or crates, and a call of a function that takes C's `...`. On macOS or Windows, an `object` of several sources |
 | E5276 | In a bare program: a C file that calls what no file of the program defines |
 
-`neojac docs E5133` prints any of these with its message.
+`exojac docs E5133` prints any of these with its message.
 
 ## Differences from Python and from the reference design
 

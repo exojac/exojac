@@ -6,7 +6,7 @@ keywords: builtin conversions, numbers from text, repr, ascii, format, chr, ord,
 
 The builtins that make a value of one type from another, and those that give a value's text.
 They are Python's, with Python's results and messages unless this page says otherwise. The
-other builtins are on [Builtin functions](builtins.md) (`neojac docs builtins`).
+other builtins are on [Builtin functions](builtins.md) (`exojac docs builtins`).
 
 ## Making values
 
@@ -132,7 +132,12 @@ The `repr` of a bytes value is quoted with `'`, or with `"` when it holds a `'` 
 ```jac
 with entry {
     print(repr("it's"), repr(1.0), repr([1, "x"]), ascii("naïve ☃ \U0001f600"));
-    print(format(3.14159, ".2f"), format(255, "#x"), format(1234567, ","), format("a", ">4"));
+    print(
+        format(3.14159, ".2f"),
+        format(255, "#x"),
+        format(1234567, ","),
+        format("a", ">4"),
+    );
     print(chr(8364), ord("a"), bin(5), oct(8), hex(-255), repr(b"a'b\x00"));
 }
 ```

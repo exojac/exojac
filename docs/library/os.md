@@ -4,9 +4,9 @@ keywords: os, os.path, posixpath, ntpath, genericpath, os.environ, os.getenv, os
 ---
 # os and os.path
 
-`import os` in a native program loads neojac's own `os`, written in Jac over the operating
+`import os` in a native program loads exojac's own `os`, written in Jac over the operating
 system's interface: it has the names and the behavior of CPython's `os` (all but five of the 507
-names of its stub on Linux), and raises the same `OSError` subclasses with the same messages. It is not CPython's module (see [The library](index.md), `neojac docs library`).
+names of its stub on Linux), and raises the same `OSError` subclasses with the same messages. It is not CPython's module (see [The library](index.md), `exojac docs library`).
 `os.path` is the path-name module of the target, as in CPython: `posixpath` on Linux, macOS and
 WASI, `ntpath` on Windows (exactly when `os.name == "nt"`). Both `posixpath` and `ntpath` can be
 imported by name on every target; they are string functions plus file-system queries shared
@@ -83,10 +83,15 @@ with entry {
     os.close(r);
     os.close(w);
     print(
-        os.getpid() > 0, os.getppid() > 0, os.strerror(2), os.path.expandvars("$NO_SUCH_VAR_X/x")
+        os.getpid() > 0,
+        os.getppid() > 0,
+        os.strerror(2),
+        os.path.expandvars("$NO_SUCH_VAR_X/x"),
     );
     print(
-        os.uname().sysname in ["Linux", "Darwin"], os.cpu_count() > 0, os.getuid() == os.geteuid()
+        os.uname().sysname in ["Linux", "Darwin"],
+        os.cpu_count() > 0,
+        os.getuid() == os.geteuid(),
     );
     pid = os.fork();
     if pid == 0 {
@@ -118,7 +123,9 @@ import ntpath;
 
 with entry {
     print(posixpath.normpath(""), posixpath.join("a", "/b"), posixpath.split("/a/b/"));
-    print(ntpath.join("C:/a", "D:b"), ntpath.normpath("/../x"), ntpath.splitdrive("C:\\a"));
+    print(
+        ntpath.join("C:/a", "D:b"), ntpath.normpath("/../x"), ntpath.splitdrive("C:\\a")
+    );
     try {
         ntpath.relpath("C:\\a", "D:\\b");
     } except ValueError as e {
@@ -145,7 +152,11 @@ import subprocess;
 with entry {
     os.environ["DEMO_NAME"] = "a";
     os.putenv("DEMO_OTHER", "b");
-    print(os.environ["DEMO_NAME"], os.getenv("DEMO_OTHER"), os.getenv("DEMO_MISSING", "none"));
+    print(
+        os.environ["DEMO_NAME"],
+        os.getenv("DEMO_OTHER"),
+        os.getenv("DEMO_MISSING", "none"),
+    );
     cp = subprocess.run(
         ["sh", "-c", "echo $DEMO_NAME $DEMO_OTHER"], capture_output=True, text=True
     );
@@ -219,7 +230,7 @@ runs gives an `any`.
 ## Not there yet
 
 `popen` and `wait3` are not written yet (E1145 when named);
-`POSIX_SPAWN_CLOSEFROM` is left out on purpose (E5142: it needs glibc 2.34, and a neojac program
+`POSIX_SPAWN_CLOSEFROM` is left out on purpose (E5142: it needs glibc 2.34, and an exojac program
 runs on glibc 2.29 and later). On Windows, the `l` and `p` forms of `exec` and `spawn`
 (`execlp`, `spawnlp`, ...) are not written yet.
 

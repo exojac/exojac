@@ -12,9 +12,9 @@ differently from one computed sequentially.
 
 A `flow for` over a range whose body writes a tensor's items is a kernel, with
 rules of its own: see [Parallel loops over tensors](../accel/parallel-loops.md)
-(`neojac docs flow for over tensors`). This page is the loop over lists and
+(`exojac docs flow for over tensors`). This page is the loop over lists and
 ranges. `flow e` on an expression, which makes a task, is a different construct
-([Async](async.md), `neojac docs flow`).
+([Async](async.md), `exojac docs flow`).
 
 ## Syntax
 
@@ -234,7 +234,7 @@ reduction variables keep their values from before the loop.
 
 The body reads outer state only when it is shared or `imm`, and writes only the
 iteration's own places (see [What crosses into a place](../accel/crossing.md),
-`neojac docs shared value`):
+`exojac docs shared value`):
 
 - its reductions;
 - over a range, `w[i] = e`, `w[i] op= e` and reads of `w[i]`, where `i` is the
@@ -398,7 +398,7 @@ container a field holds (`self.items.append(v)`), calls `random`, `re` or
 `math`, or needs what a loop's threads lack (a call no analysis follows, a
 graph's change, a task, C's holds of objects: `hold`, `held`, `held_at`,
 `release`). The full list is in
-[Where code runs](../accel/requirements.md) (`neojac docs requirements`).
+[Where code runs](../accel/requirements.md) (`exojac docs requirements`).
 
 ```jac
 def shift(out: &mut list[int], src: &list[int]) {

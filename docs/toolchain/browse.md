@@ -1,20 +1,20 @@
 ---
-description: neojac browse, a browser driven from the command line - sessions, the browser neojac fetches and the ones it can be given, snapshots and refs, acting on elements, waiting, tabs, frames and dialogs, canvas and WebAssembly apps, what a page logged, cookies and saved state, and how a session is held.
+description: exojac browse, a browser driven from the command line - sessions, the browser exojac fetches and the ones it can be given, snapshots and refs, acting on elements, waiting, tabs, frames and dialogs, canvas and WebAssembly apps, what a page logged, cookies and saved state, and how a session is held.
 keywords: browse, browser, headless, Chrome, snapshot, ref, click, fill, screenshot, pdf, tab, frame, dialog, browser session, DevTools protocol, CDP, canvas
 ---
 # browse
 
-`neojac browse` drives a real browser, a command at a time: it opens a page, prints what is on it, acts on it with the input a person's would be, and reads what the page logged. It is for an agent or a script that has to look at a running app, and it needs nothing installed beside neojac.
+`exojac browse` drives a real browser, a command at a time: it opens a page, prints what is on it, acts on it with the input a person's would be, and reads what the page logged. It is for an agent or a script that has to look at a running app, and it fetches its own browser. Linux needs the [system libraries for the headless shell](#the-browser).
 
 ```sh
-neojac browse open localhost:8000
-neojac browse snapshot -i
-neojac browse click @e5
-neojac browse fill '#email' ann@example.com
-neojac browse press Enter
-neojac browse wait --text Welcome
-neojac browse screenshot page.png
-neojac browse close
+exojac browse open localhost:8000
+exojac browse snapshot -i
+exojac browse click @e5
+exojac browse fill '#email' ann@example.com
+exojac browse press Enter
+exojac browse wait --text Welcome
+exojac browse screenshot page.png
+exojac browse close
 ```
 
 A page that renders in JavaScript shows nothing to `curl`. `snapshot` shows what the browser made of it.
@@ -31,33 +31,35 @@ A page that renders in JavaScript shows nothing to `curl`. `snapshot` shows what
 | `close` | Ends the session: the browser exits and what it kept is removed. `close --all` ends every session |
 | `session list` | Prints the sessions that are open, one name a line |
 
-- `--session <name>` names the session a command is for; without it the session is `NEOJAC_BROWSE_SESSION`, else `default`. Sessions are separate browsers with separate cookies.
+- `--session <name>` names the session a command is for; without it the session is `EXOJAC_BROWSE_SESSION`, else `default`. Sessions are separate browsers with separate cookies.
 - A session keeps nothing once it is closed. `state save` writes its cookies and local storage to a file a later session loads ([below](#cookies-storage-and-saved-state)).
 - A URL with no scheme is `https://`, and `http://` for `localhost`, `127.…` and `[::1]`.
 - A command other than `open` with no session open is an error. `close` with none does nothing.
-- **An agent has its own sessions.** A coding agent that `neojac code` or `neojac turns` started
-  runs as the owner of the sessions it starts (`NEOJAC_BROWSE_OWNER`, one for each session of
+- **An agent has its own sessions.** A coding agent that `exojac code` or `exojac turns` started
+  runs as the owner of the sessions it starts (`EXOJAC_BROWSE_OWNER`, one for each session of
   work in each project). Its commands with no `--session` are its own session's, its
   `session list` and `close --all` are of the sessions it started, and a session another started
   is refused by name (`the session '<name>' is not this agent's`). Run by a person, with no
-  owner, `neojac browse` lists and closes every session, an agent's among them.
+  owner, `exojac browse` lists and closes every session, an agent's among them.
 
 ## The browser
 
-The browser is Chrome's headless shell, the build Google publishes for testing. neojac fetches it the first time `open` runs and keeps it in its [store](store.md), which holds it for you, whichever project uses it; a release does not hold it. That first `open` needs the network, and says `fetching Chrome <version>'s headless shell`.
+The browser is Chrome's headless shell, the build Google publishes for testing. exojac fetches it the first time `open` runs and keeps it in its [store](store.md), which holds it for you, whichever project uses it; a release does not hold it. That first `open` needs the network, and says `fetching Chrome <version>'s headless shell`.
 
 - **It is pinned.** A release names one version of the browser and the sha256 of every file in it (`lib/browser/<platform>/`), and each file is checked as it is fetched. What `snapshot` prints is therefore the same on every machine.
-- **neojac never looks for an installed browser.** A browser of your own is one you name:
+- On Windows, each session starts the pinned shell from its own temporary directory. Hard links share the verified files while keeping Chrome's diagnostic logs out of the store entry.
+- **exojac never looks for an installed browser.** A browser of your own is one you name:
 
 | Option of `open` | The session's browser |
 |---|---|
 | none | The pinned headless shell |
-| `--chrome <path>` | That program, a Chrome or Chromium, started by neojac |
-| `--cdp <address>` | A browser that is already running, which neojac attaches to and `close` leaves running. The address is its debugging port (`9222`), `host:port`, an `http://` address, or its `ws://` debugger address |
+| `--chrome <path>` | That program, a Chrome or Chromium, started by exojac |
+| `--cdp <address>` | A browser that is already running, which exojac attaches to and `close` leaves running. The address is its debugging port (`9222`), `host:port`, an `http://` address, or its `ws://` debugger address |
 
-- **The sandbox is on.** On Linux and macOS, Chrome does not sandbox a browser root runs, so for root neojac starts it without and says so. Elsewhere `--no-sandbox` starts it without: a container that gives no user namespaces needs it, and Chrome's own message, which neojac prints, says when.
-- **On Linux the headless shell uses the system's libraries** (NSS, GLib, X11's and others), which a desktop has and a bare container may not. When one is missing the browser does not start; neojac prints the loader's message and where the packages it needs are listed (`deb.deps` and `rpm.deps`, which Google ships with the browser).
-- **The pinned headless shell is started with no display.** It is given neither the `WAYLAND_DISPLAY` nor the `DISPLAY` of neojac's environment, so what a page draws never waits on a desktop. A browser named with `--chrome` keeps both: it may be one with a window.
+- **The sandbox is on.** On Linux and macOS, Chrome does not sandbox a browser root runs, so for root exojac starts it without and says so. Elsewhere `--no-sandbox` starts it without: a container that gives no user namespaces needs it, and Chrome's own message, which exojac prints, says when.
+- **On Linux the headless shell uses the system's libraries** (NSS, GLib, X11's and others), which a desktop has and a bare container may not. When one is missing the browser does not start; exojac prints the loader's message and where the packages it needs are listed (`deb.deps` and `rpm.deps`, which Google ships with the browser).
+- **The pinned headless shell is started with no display.** It is given neither the `WAYLAND_DISPLAY` nor the `DISPLAY` of exojac's environment, so what a page draws never waits on a desktop. A browser named with `--chrome` keeps both: it may be one with a window.
+- **WebGPU is asked for: `open <url> --webgpu`.** A JacGame game then opens, plays and can be captured. On a Mac it is drawn by the graphics card, at the speed a player sees. On Linux and Windows it is drawn in software, which needs no graphics card and is many times slower: allow a second or more for each picture. Without the option a page finds no WebGPU adapter.
 - It runs on Linux (x86_64 and arm64), on macOS on Apple silicon, and on Windows (x86_64).
 
 ## Snapshots and refs
@@ -97,10 +99,10 @@ Where a command takes an `<element>`, it is one of:
 | `@e4` | The ref `e4` of the last snapshot |
 | anything else | A CSS selector: the first element it matches, in the page or the frame commands are acting in |
 
-A command that acts on an element waits for it, up to the [timeout](#waiting): until it is in the page, **visible**, **enabled** where that matters, **still** (in the same place twice running), and **not covered** where the command points at it. Then it scrolls it into view and sends the browser real input at its center. A page can still move an element between the pointer's arrival and its press; a click whose press would land on something else is held back before the page sees it, and made again where the element now is. When the wait runs out the error says which of those failed:
+A command that acts on an element waits for it, up to the [timeout](#waiting): until it is in the page, **visible**, **enabled** where that matters, **still** (in the same place twice running), and **not covered** where the command points at it. Then it scrolls it into view and sends the browser real input at its center. A page can still move an element between the pointer's arrival and its press; a click whose press would land on something else is held back before the page sees it, and made again where the element now is. If the target moves after the press and the browser sends the click elsewhere, the command blocks that click and locates the target again. Once the target receives the click, the browser can forward it from a label to its control. When the wait runs out the error says which of those failed.
 
 ```text
-neojac: browse: cannot act on #under: div#cover covers it
+exojac: browse: cannot act on #under: div#cover covers it
 ```
 
 ## Acting
@@ -125,23 +127,23 @@ neojac: browse: cannot act on #under: div#cover covers it
 
 - A key is a character (`a`, `A`, `7`, `?`) or a name: `Enter`, `Tab`, `Escape`, `Backspace`, `Delete`, `Space`, `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `Home`, `End`, `PageUp`, `PageDown`, `Insert`, `F1` to `F12`, `Shift`, `Control`, `Alt`, `Meta`.
 - When a click or a key starts a navigation, the command returns once the new page has loaded.
-- `set viewport <width> <height>` sets the window's size, 1280 by 720 at first. A browser neojac starts draws no scrollbars, so a page is laid out across the whole window, and the same way in a screenshot of the window and in one of the whole page.
-- An argument that begins with `-` and is not a number is read as an option. Write `--` before text that begins so: `neojac browse fill '#q' -- --verbose`.
+- `set viewport <width> <height>` sets the window's size, 1280 by 720 at first. A browser exojac starts draws no scrollbars, so a page is laid out across the whole window, and the same way in a screenshot of the window and in one of the whole page.
+- An argument that begins with `-` and is not a number is read as an option. Write `--` before text that begins so: `exojac browse fill '#q' -- --verbose`.
 
 ### Canvas and WebAssembly apps
 
 An app that draws to a `<canvas>`, as a game compiled to WebAssembly does, has no elements inside the canvas: `snapshot` shows one `canvas`, with a ref, and nothing of what is drawn. Such an app is driven by coordinates and looked at as an image:
 
 ```sh
-neojac browse get box canvas          # {"x":8,"y":120,"width":960,"height":600}
-neojac browse mouse move 300 400      # a point of the window
-neojac browse mouse down
-neojac browse mouse up
-neojac browse focus canvas
-neojac browse keydown ArrowLeft       # held until keyup
-neojac browse keyup ArrowLeft
-neojac browse screenshot frame.png
-neojac browse eval 'Module.score()'   # what the app exposes to JavaScript
+exojac browse get box canvas          # {"x":8,"y":120,"width":960,"height":600}
+exojac browse mouse move 300 400      # a point of the window
+exojac browse mouse down
+exojac browse mouse up
+exojac browse focus canvas
+exojac browse keydown ArrowLeft       # held until keyup
+exojac browse keyup ArrowLeft
+exojac browse screenshot frame.png
+exojac browse eval 'Module.score()'   # what the app exposes to JavaScript
 ```
 
 The headless shell draws WebGL in software, so a screenshot shows it on a machine with no GPU.
@@ -227,14 +229,14 @@ A saved state is what signs a later session in without its form: save it once af
 
 ## Errors
 
-A command that fails prints `neojac: browse: <why>` on stderr and exits with 1. One that succeeds exits with 0 and prints only what it was asked for: an action prints nothing. A mistake in the command line itself (a word that is no command, an argument missing) is answered with the form it is a mistake in.
+A command that fails prints `exojac: browse: <why>` on stderr and exits with 1. One that succeeds exits with 0 and prints only what it was asked for: an action prints nothing. A mistake in the command line itself (a word that is no command, an argument missing) is answered with the form it is a mistake in.
 
 ## How a session is held
 
-- **The host.** `open` starts `neojac browse serve` in the background. It starts the browser, and answers each command over a socket in the session's directory, one at a time. `neojac browse serve` run by hand is the same host in the foreground, which is how a container keeps a session as its main process. On Windows the host runs in a process group of its own and a console of its own with no window, which the browser shares, so closing the console that started it, or Ctrl+C there, does not end it.
+- **The host.** `open` starts `exojac browse serve` in the background. It starts the browser, and answers each command over a socket in the session's directory, one at a time. `exojac browse serve` run by hand is the same host in the foreground, which is how a container keeps a session as its main process. On Windows the host runs in a process group of its own and a console of its own with no window, which the browser shares, so closing the console that started it, or Ctrl+C there, does not end it.
 - **The browser's connection.** The host speaks the DevTools protocol to the browser over a pipe the two share, not a network port: nothing else on the machine can reach it, and the browser exits when the host does. On Windows the pipe is two handles the browser inherits, named on its command line (`--remote-debugging-io-pipes`). A browser given with `--cdp` is reached at the address given.
-- **The session's directory** is `browse/<session>/` in your runtime directory: `$XDG_RUNTIME_DIR/neojac/browse/` on Linux where `XDG_RUNTIME_DIR` names a directory, and otherwise `neojac-<user>/browse/` in the system's temporary directory (`$TMPDIR` on macOS, `%TEMP%` on Windows, `$TMPDIR` or else `/tmp` on Linux): the socket (a Unix-domain socket, which Windows has from Windows 10 1803), the browser's profile, and a log of what the browser and the host wrote. `close` removes them. A host that was killed leaves them, and the next `open` of that session, or `close --all`, clears them.
+- **The session's directory** is `browse/<session>/` in your runtime directory: `$XDG_RUNTIME_DIR/exojac/browse/` on Linux where `XDG_RUNTIME_DIR` names a directory, and otherwise `exojac-<user>/browse/` in the system's temporary directory (`$TMPDIR` on macOS, `%TEMP%` on Windows, `$TMPDIR` or else `/tmp` on Linux): the socket (a Unix-domain socket, which Windows has from Windows 10 1803), the browser's profile, and a log of what the browser and the host wrote. `close` removes them. A host that was killed leaves them, and the next `open` of that session, or `close --all`, clears them.
 
 ## What it leaves out
 
-`neojac browse` has the commands an agent needs to drive and check a page. It has no request interception, no device, location or media emulation, no recording, tracing or profiling, no clipboard, and no download handling.
+`exojac browse` has the commands an agent needs to drive and check a page. It has no request interception, no device, location or media emulation, no recording, tracing or profiling, no clipboard, and no download handling.

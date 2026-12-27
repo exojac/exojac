@@ -9,7 +9,7 @@ and join path text by a flavour's rules with no access to a file system, and con
 (`Path`, `PosixPath`, `WindowsPath`), which also ask the file system about themselves, through
 [os](os.md). A path is parsed, normalized, compared and printed as CPython's is, and its
 methods raise what CPython's raise. It is native (see [The library](index.md),
-`neojac docs library`).
+`exojac docs library`).
 
 ```jac
 import os;

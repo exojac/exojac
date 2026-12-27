@@ -4,7 +4,7 @@ keywords: project library, shared library, library file, run path
 ---
 # Naming and linking a C library
 
-An [import block of C declarations](c-libraries.md) (`neojac docs C library`) binds one library,
+An [import block of C declarations](c-libraries.md) (`exojac docs C library`) binds one library,
 which the words after `import from` name. This page says how that name becomes a file on each
 platform, and how a program links the libraries it binds.
 
@@ -39,7 +39,7 @@ An unquoted single name is `lib<name>.so` on Linux, `/usr/lib/lib<name>.dylib` o
 | `sqlite3` | linked statically from the toolchain | `/usr/lib/libsqlite3.dylib` | `winsqlite3.dll` |
 | `zstd`, `ssl`, `crypto` | linked statically from the toolchain | linked statically from the toolchain | linked statically from the toolchain |
 
-A library linked statically from the toolchain is part of the program: the parts it calls are in the executable, it needs nothing installed where it runs, and an update of the system's copy does not reach it, so a fix to one of these libraries takes a rebuild with a newer neojac. On Linux that is every library of the table but the C library's own.
+A library linked statically from the toolchain is part of the program: the parts it calls are in the executable, it needs nothing installed where it runs, and an update of the system's copy does not reach it, so a fix to one of these libraries takes a rebuild with a newer exojac. On Linux that is every library of the table but the C library's own.
 
 A library the target does not have is an error where it is imported (W5021). On
 `wasm32-wasi` only `c`, `m` and `wasi_*` host modules exist, and
@@ -70,7 +70,7 @@ A quoted name that is no library file's name is refused (E5149). A file of anoth
 the build's target is refused too (E5148), so a module that binds a library whose file differs
 by platform has a variant for each: `gpu.linux.jac` binding `"libcuda.so.1"` and
 `gpu.windows.jac` binding `"nvcuda.dll"`. Module variants are described in
-[Modules](../language/modules.md) (`neojac docs variant`). A file the target's own tables name is
+[Modules](../language/modules.md) (`exojac docs variant`). A file the target's own tables name is
 that library: `"libm.so.6"` is `m` on Linux.
 
 ### A library the project provides
@@ -99,7 +99,7 @@ when the module runs. A build with no archive there stops and names the file. Wh
 itself leaves undefined is, in a [wasm space](../apps/hosts.md#wasm), what the page that hosts
 the module gives it.
 
-`vendor/tally.c`, built into a library with [`neojac cc`](c-and-cpp.md):
+`vendor/tally.c`, built into a library with [`exojac cc`](c-and-cpp.md):
 
 <!-- example: not checked: needs a project with a C library built beside it -->
 ```jac
@@ -119,8 +119,8 @@ The project's `archwire.jac` declares the app `tally`, whose space starts at `ma
 ([Building apps](../apps/building.md)):
 
 ```sh
-neojac cc -shared -fPIC vendor/tally.c -o vendor/libtally.dylib   # libtally.so on Linux
-neojac build tally -o main && ./main                              # prints 42
+exojac cc -shared -fPIC vendor/tally.c -o vendor/libtally.dylib   # libtally.so on Linux
+exojac build tally -o main && ./main                              # prints 42
 ```
 
 A dotted name that names a [C module](c-modules.md) (a directory with a `cmodule.toml`) binds
@@ -133,13 +133,13 @@ that module instead, even when a library file of the name exists too.
   loader resolves every bound library before the program's first statement. For a library that
   may be absent, such as a GPU driver, use [`dl`](dl.md).
 - Every program links its target's C library, which is how the runtime reaches the system. It
-  links the way `neojac cc` links a C program: the C library's startup code calls the program's
+  links the way `exojac cc` links a C program: the C library's startup code calls the program's
   `main` (`wmain` on Windows, whose arguments are UTF-16), with the start files, compiler runtime
-  and C library stubs neojac carries.
+  and C library stubs exojac carries.
 - On Linux the C library is glibc. The program links against versioned stubs of glibc 2.29's
   interface, the newest the runtime calls, and runs on any glibc that has the symbol versions it
   references.
-- Other libraries are linked against stubs neojac writes from the declarations, so a build for
+- Other libraries are linked against stubs exojac writes from the declarations, so a build for
   another platform needs none of that platform's libraries. The system's loader binds the real
   ones when the program runs.
 - On `wasm32-wasi`, C words (`int` and `ptr` in a declaration, and the pointers `str`, `bytes`
@@ -193,4 +193,4 @@ with entry {
 | W5021 | The library does not exist on the target platform |
 | E5131 | A module of the runtime outside its platform layer binds a system library; a program's own modules bind any |
 
-`neojac docs E5149` prints any of these with its message.
+`exojac docs E5149` prints any of these with its message.

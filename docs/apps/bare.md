@@ -1,5 +1,5 @@
 ---
-description: A bare program - a space whose host is bare, or a file built with --bare, compiled with no runtime and no C library - what it may use, its data and its C modules, the words its entry is given, a static Linux executable, a UEFI application with the disk image that boots it, and neojac run in QEMU.
+description: A bare program - a space whose host is bare, or a file built with --bare, compiled with no runtime and no C library - what it may use, its data and its C modules, the words its entry is given, a static Linux executable, a UEFI application with the disk image that boots it, and exojac run in QEMU.
 keywords: bare, bare program, bare space, --bare, bare metal, freestanding, no runtime, no libc, static executable, UEFI, EFI application, uefi-x86_64, uefi-aarch64, boot image, QEMU, OVMF, firmware, system call, efi_main, _start
 ---
 # Bare programs
@@ -29,14 +29,14 @@ graph spaces {
 }
 ```
 
-A file outside a project is built bare with `--bare`, on `neojac build`, `neojac run` and
-`neojac check`. A program built for UEFI is always bare.
+A file outside a project is built bare with `--bare`, on `exojac build`, `exojac run` and
+`exojac check`. A program built for UEFI is always bare.
 
 ```sh
-neojac build main.jac --bare -o main
-neojac build boot
-neojac build boot --target linux-aarch64
-neojac build boot --target uefi-x86_64
+exojac build main.jac --bare -o main
+exojac build boot
+exojac build boot --target linux-aarch64
+exojac build boot --target uefi-x86_64
 ```
 
 A bare space is one program. It has an `entry`, whose code is the program (E2353 without one). It
@@ -98,7 +98,7 @@ calls its functions where they take and give numbers, pointers and vectors, C ca
 functions of Jac the archwire gives it, and what the C needs that nothing in the program defines
 is E5276. [C modules](../interop/c-modules.md#in-a-bare-program) says what such a module may be.
 
-The processor vendors' intrinsics are C functions of this kind, which neojac carries as
+The processor vendors' intrinsics are C functions of this kind, which exojac carries as
 [`machine.x86_64` and `machine.aarch64`](../library/machine.md): in a bare program too, a call
 of one is the instruction it names.
 
@@ -169,14 +169,14 @@ with entry {
 ```
 
 ```sh
-$ neojac build hello.jac --bare -o hello
+$ exojac build hello.jac --bare -o hello
 $ ./hello a b; echo $?
 hi
 3
 ```
 
 The executable is static: an ELF file with no interpreter, no dynamic section and nothing to load,
-linked by neojac's own linker from the program's one object. A global is where the program's
+linked by exojac's own linker from the program's one object. A global is where the program's
 memory is: `text` is three bytes of its image, and `addressof(text)` is where they are.
 [`machine.x86_64.system` and `machine.aarch64.system`](../library/machine.md#system) have a
 `syscall` function for a program that would not write its own.
@@ -236,14 +236,14 @@ on to whatever it would start next.
 A module that differs between the two systems is written as [variants](../language/modules.md):
 `sys.linux.jac` and `sys.uefi.jac` are one module `sys`, and a build takes the one for its target.
 
-## neojac run, in QEMU
+## exojac run, in QEMU
 
-`neojac run` builds a UEFI program and boots its disk image in QEMU, a machine with the image as
+`exojac run` builds a UEFI program and boots its disk image in QEMU, a machine with the image as
 its one disk and its console on the terminal:
 
 ```sh
-neojac run main.jac --target uefi-x86_64
-neojac run boot --target uefi-aarch64
+exojac run main.jac --target uefi-x86_64
+exojac run boot --target uefi-aarch64
 ```
 
 It runs the `qemu-system-x86_64` or `qemu-system-aarch64` on `PATH`, with the UEFI firmware a
@@ -252,9 +252,9 @@ QEMU firmware descriptor names for that machine (`share/qemu/firmware/*.json` of
 that is UEFI for the architecture and needs no system management mode. The machine is `q35` for
 x86-64 and `virt` for AArch64, with 256 MB, hardware virtualization where the machine running it
 is of the same architecture, and nothing kept: the image and the firmware's variables are as they
-were when the machine is off. `neojac run` ends when QEMU does, with its status.
+were when the machine is off. `exojac run` ends when QEMU does, with its status.
 
-With no QEMU on `PATH`, or none with UEFI firmware, `neojac run` says so and names the disk image
+With no QEMU on `PATH`, or none with UEFI firmware, `exojac run` says so and names the disk image
 it built, which any machine or emulator boots.
 
 ## Diagnostics

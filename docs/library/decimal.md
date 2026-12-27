@@ -8,7 +8,7 @@ These four modules are CPython's, written in Jac: `decimal`'s decimal floating p
 contexts, rounding modes and signals; `fractions.Fraction`; `statistics`, from `mean` to
 `NormalDist` and `kde`; and `numbers`, the abstract classes of the numeric tower. Each has the
 whole interface of CPython 3.15's module, and gives CPython's results. They are native (see
-[The library](index.md), `neojac docs library`).
+[The library](index.md), `exojac docs library`).
 
 ```jac
 import decimal;
@@ -16,7 +16,10 @@ import from decimal { Decimal, localcontext, ROUND_HALF_UP }
 
 with entry {
     print(Decimal("1.1") + Decimal("2.2"), Decimal(1) / Decimal(7));
-    print(Decimal(2).sqrt(), Decimal("1.005").quantize(Decimal("0.01"), rounding=ROUND_HALF_UP));
+    print(
+        Decimal(2).sqrt(),
+        Decimal("1.005").quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+    );
     with localcontext() as ctx {
         ctx.prec = 5;
         print(Decimal(1) / Decimal(3), Decimal("123456789").normalize());
@@ -78,11 +81,19 @@ import numbers;
 import from fractions { Fraction }
 
 with entry {
-    print(Fraction(3, 4) + Fraction(1, 6), Fraction("0.125"), Fraction(1.5), Fraction(6, -4));
     print(
-        Fraction(355, 113).limit_denominator(10), Fraction.from_float(0.1).limit_denominator(100)
+        Fraction(3, 4) + Fraction(1, 6),
+        Fraction("0.125"),
+        Fraction(1.5),
+        Fraction(6, -4),
     );
-    print(Fraction(7, 2).as_integer_ratio(), float(Fraction(1, 8)), round(Fraction(5, 2)));
+    print(
+        Fraction(355, 113).limit_denominator(10),
+        Fraction.from_float(0.1).limit_denominator(100),
+    );
+    print(
+        Fraction(7, 2).as_integer_ratio(), float(Fraction(1, 8)), round(Fraction(5, 2))
+    );
     print(
         statistics.mean([1, 2, 3, 4]),
         statistics.median([3, 1, 2]),
@@ -100,7 +111,9 @@ with entry {
     } except statistics.StatisticsError as e {
         print("StatisticsError:", e);
     }
-    print(isinstance(Fraction(1, 2), numbers.Rational), isinstance(1, numbers.Integral));
+    print(
+        isinstance(Fraction(1, 2), numbers.Rational), isinstance(1, numbers.Integral)
+    );
 }
 ```
 

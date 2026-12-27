@@ -5,14 +5,14 @@ keywords: primer
 # The language in one page
 
 This page is the whole language at survey depth: enough to write a correct small Jac program for
-neojac on the first try. Every program on it runs, with its output shown under it, and each
+exojac on the first try. Every program on it runs, with its output shown under it, and each
 section ends with the command that prints the detail.
 
 Jac looks like Python and is not Python: it is statically typed, its blocks are braces, and it has
 a second way to structure a program, as a graph that walkers move over. Readers who know Python or
 the reference design's `jac` should also read [Coming from Python](coming-from-python.md)
-(`neojac docs coming-from-python`) and [Coming from the reference design](coming-from-the-reference-design.md)
-(`neojac docs coming-from-the-reference-design`): much of what they expect is different here.
+(`exojac docs coming-from-python`) and [Coming from the reference design](coming-from-the-reference-design.md)
+(`exojac docs coming-from-the-reference-design`): much of what they expect is different here.
 
 ## A module
 
@@ -43,14 +43,14 @@ with entry {
 hello, world
 ```
 
-`neojac build hello.jac -o hello` makes a native executable, and `./hello ann` runs it. A
-module-level variable is declared with `glob`. More: `neojac docs modules`.
+`exojac build hello.jac -o hello` makes a native executable, and `./hello ann` runs it. A
+module-level variable is declared with `glob`. More: `exojac docs modules`.
 
 Jac reserves words that Python leaves free, among them names a program reaches for: `root`,
 `node`, `edge`, `graph`, `entry`, `exit`, `test`, `obj`, `match`, `default`, `report`, `visit`,
 `spawn`, `skip`, `wait`, `flow`, `by` and the type words (`list`, `str`, `type`, ...).
 None of them can name a variable, a parameter, a field or a function (E0013): choose another word.
-`neojac docs keyword` lists them all, and the backtick escape for a name another API fixes.
+`exojac docs keyword` lists them all, and the backtick escape for a name another API fixes.
 
 ## Variables and types
 
@@ -85,7 +85,7 @@ A local bound to a second type is an error (E1452), and so is a first binding th
 such as `x = None;` (W1051: write `x: Cat | None = None;`). A container type names its element
 types: `list[int]`, `dict[str, list[float]]`, never a bare `list`. `any` holds a value of any type,
 checked as the program runs; it is slower and catches less, so keep it for data whose shape is
-unknown until it is read. More: `neojac docs variables`, `neojac docs types`.
+unknown until it is read. More: `exojac docs variables`, `exojac docs types`.
 
 ## Numbers, strings and collections
 
@@ -128,8 +128,8 @@ bo 27 1 a
 {} 0 {'ann': 32, 'bo': 28}
 ```
 
-More: `neojac docs numbers`, `neojac docs strings`, `neojac docs language/collections`, and each
-method by name, as `neojac docs str.split`.
+More: `exojac docs numbers`, `exojac docs strings`, `exojac docs language/collections`, and each
+method by name, as `exojac docs str.split`.
 
 ## Control flow
 
@@ -174,7 +174,7 @@ falls
 through
 ```
 
-More: `neojac docs control-flow`, `neojac docs match`.
+More: `exojac docs control-flow`, `exojac docs match`.
 
 ## Functions
 
@@ -214,7 +214,7 @@ with entry {
 1 2
 ```
 
-A function declared `-> T` returns a `T` on every path (E1004 otherwise), and one that returns a value declares its type (E1003). More: `neojac docs functions`.
+A function declared `-> T` returns a `T` on every path (E1004 otherwise), and one that returns a value declares its type (E1003). More: `exojac docs functions`.
 
 ## Objects: `obj`, `has` and methods
 
@@ -274,7 +274,7 @@ Account(owner='ann', balance=7.5, history=[5.0, 2.5])
 - An object has exactly its declared fields: assigning any other is an error (E1030).
 - `node`, `edge`, `walker` (below) and `struct` (a value type) are declared the same way.
 
-More: `neojac docs archetypes`, `neojac docs fields`, `neojac docs methods`, `neojac docs inheritance`.
+More: `exojac docs archetypes`, `exojac docs fields`, `exojac docs methods`, `exojac docs inheritance`.
 
 ## Declarations and `impl`
 
@@ -305,7 +305,7 @@ with entry {
 [1]
 ```
 
-More: `neojac docs impl`.
+More: `exojac docs impl`.
 
 ## Enums
 
@@ -329,7 +329,7 @@ with entry {
 Color.GREEN GREEN 2 Color.BLUE Color.RED ['RED', 'GREEN', 'BLUE']
 ```
 
-More: `neojac docs enums`.
+More: `exojac docs enums`.
 
 ## Exceptions
 
@@ -364,8 +364,8 @@ done
 ```
 
 An exception nothing catches prints a traceback and ends the program with status 1.
-`with x as y { ... }` uses a context manager, as Python's `with` does. More: `neojac docs exceptions`,
-`neojac docs context-managers`.
+`with x as y { ... }` uses a context manager, as Python's `with` does. More: `exojac docs exceptions`,
+`exojac docs context-managers`.
 
 ## Object-spatial programming
 
@@ -403,9 +403,15 @@ with entry {
     ann +>:Knows(since=2015):+> bo;
     ann +>:Knows:+> cy;
     bo ++> cy;
-    print([p.name for p in [ann ->:Knows:->]], [p.name for p in [ann ->:Knows:since < 2020:->]]);
+    print(
+        [p.name for p in [ann ->:Knows:->]],
+        [p.name for p in [ann ->:Knows:since < 2020:->]],
+    );
     print(len([ann -->]), len([cy <--]), [e.since for e in [edge ann ->:Knows:->]]);
-    print([p.name for p in [ann ->:Knows:->][?age > 30]], [p.name for p in [root --> [?:Person]]]);
+    print(
+        [p.name for p in [ann ->:Knows:->][?age > 30]],
+        [p.name for p in [root --> [?:Person]]],
+    );
 }
 ```
 
@@ -419,8 +425,8 @@ with entry {
 (`[a ->:Knows:->]` is a `list[Person]`), a type filter (`[a --> [?:Person]]`) or `isinstance`.
 `a <++> b` makes two edges, one each way. `a del --> b` removes the edges from `a` to `b`, and
 `del n;` of a node takes it out of the graph. Connect an edge only between nodes of the types it
-names. More: `neojac docs node`, `neojac docs edge`, `neojac docs connect`,
-`neojac docs edge-references`.
+names. More: `exojac docs node`, `exojac docs edge`, `exojac docs connect`,
+`exojac docs edge-references`.
 
 ### Walkers, `spawn` and `visit`
 
@@ -514,8 +520,8 @@ walker's and the node's, and the walk goes on. `disengage;` ends the walk at onc
 no exit abilities, and `spawn` returns the walker as it is, so a search sets a field and disengages.
 
 `root` is new in every run of a native program; a graph is kept between runs only in an app's
-served space. More: `neojac docs walkers`, `neojac docs visit`, `neojac docs abilities`,
-`neojac docs report`, `neojac docs root`, `neojac docs graph-queries`.
+served space. More: `exojac docs walkers`, `exojac docs visit`, `exojac docs abilities`,
+`exojac docs report`, `exojac docs root`, `exojac docs graph-queries`.
 
 ## Imports and the standard library
 
@@ -538,11 +544,11 @@ with entry {
 {"side": [3, 4]} 4.0 a.txt
 ```
 
-In a native program `import os` does not load CPython's `os`. The standard-library modules neojac
+In a native program `import os` does not load CPython's `os`. The standard-library modules exojac
 has natively (`os`, `json`, `re`, `math` and many more) are written in Jac and compiled into the
 program, with Python's names and behavior. A module it does not have natively (`pickle`,
 `tkinter`, an installed PyPI package) comes from CPython, which the program then embeds, and its
-values are Python objects. More: `neojac docs library`, `neojac docs stdlib`.
+values are Python objects. More: `exojac docs library`, `exojac docs stdlib`.
 
 ## Functions a language model answers: `by` and `sem`
 
@@ -571,12 +577,12 @@ with entry {
 
 With `ANTHROPIC_API_KEY` set, it prints `Contact(name='Ann Lee', email='ann@example.com')`;
 without it the call raises `ByError`. A docstring is for the code's reader, and the model never
-sees it. More: `neojac docs by-and-sem`, `neojac docs llm`, and `neojac skills language-models-and-agents` for an
+sees it. More: `exojac docs by-and-sem`, `exojac docs llm`, and `exojac skills language-models-and-agents` for an
 agent with tools and a chat that streams.
 
 ## Tests
 
-A `test` block at a module's top level holds checks, and a failed `assert` fails it. `neojac test`
+A `test` block at a module's top level holds checks, and a failed `assert` fails it. `exojac test`
 builds and runs the tests; a built program leaves them out. Tests may also live in an annex,
 `<module>.test.jac`, which sees the module's names.
 
@@ -591,7 +597,7 @@ test "doubling" {
 }
 ```
 
-More: `neojac docs test`, `neojac docs toolchain/test`.
+More: `exojac docs test`, `exojac docs toolchain/test`.
 
 ## What to read next
 
@@ -601,47 +607,47 @@ None of these is needed for a small program; each command prints where its part 
   its body against its bound (`[T: Ordered]`) and compiled for each type it is called with. An
   interface is an `obj` of abstract methods (`def area -> float abst;`); a class conforms by naming
   it as a base, and a reference to any conforming class is a `dyn Shape`. More:
-  `neojac docs generics`, `neojac docs interfaces`.
+  `exojac docs generics`, `exojac docs interfaces`.
 - **Structs and sized numbers.** `struct P { has x: float; }` declares a value type: held in place,
   copied on assignment, packed in a list. `i8` to `u64`, `i128`, `f32`, `f16` and `bf16` are types
-  that never mix silently. More: `neojac docs structs`, `neojac docs numbers`.
+  that never mix silently. More: `exojac docs structs`, `exojac docs numbers`.
 - **Compile time.** `comptime` code runs as the program compiles: constants, `comptime if` and
   `comptime for`, `comptime assert`, value parameters (`[comptime N: int]`), and decorators, which
-  are compile-time calls. More: `neojac docs comptime`, `neojac docs decorators`.
+  are compile-time calls. More: `exojac docs comptime`, `exojac docs decorators`.
 - **Memory.** A native program counts references and collects cycles (the default `managed`
   profile); `rc` has no collector, and `nogc` proves at compile time that every value has one owner.
-  Ownership (`own`, `&`, `&mut`) and regions say who holds a value. More: `neojac docs memory`,
-  `neojac docs ownership`.
+  Ownership (`own`, `&`, `&mut`) and regions say who holds a value. More: `exojac docs memory`,
+  `exojac docs ownership`.
 - **A project's architecture.** A project's `archwire.jac` states its modules' imports of each
   other as wires, places each module as a box of its own or in a named layer, and holds a wire into
-  or out of a layer to an edge rule; `neojac arch` draws it. More: `neojac docs archwire`,
-  `neojac docs layer`.
+  or out of a layer to an edge rule; `exojac arch` draws it. More: `exojac docs archwire`,
+  `exojac docs layer`.
 - **Apps and spaces.** A project's `archwire.jac` declares its spaces (native, browser, cpython,
   ...) and the apps that run them; a page's call of a server function becomes a request. More:
-  `neojac docs apps`.
+  `exojac docs apps`.
 - **Other languages.** `import from c { def strlen(s: str) -> u64; }` binds a C library; C, C++ and
-  Rust source compile in as modules; PyPI packages (`neojac install --pypi <name>`) and npm
+  Rust source compile in as modules; PyPI packages (`exojac install --pypi <name>`) and npm
   packages (`import from "lodash" { default as _ }`) run in the program's process. More:
-  `neojac docs interop`.
+  `exojac docs interop`.
 - **Kernels and tensors.** The `accel` module's `tensor` holds numbers on a device, and
   `kernel(f).run(n, ...)` runs `f` over them on the processor or an NVIDIA accelerator. `simd[T, N]`
-  is a vector of numbers side by side. More: `neojac docs accel`.
+  is a vector of numbers side by side. More: `exojac docs accel`.
 
 ## The working loop
 
 ```sh
-neojac check app.jac            # every error, each with a code; builds nothing
-neojac docs E1452               # what a code means, and the fix
-neojac build app.jac -o app     # a native executable
+exojac check app.jac            # every error, each with a code; builds nothing
+exojac docs E1452               # what a code means, and the fix
+exojac build app.jac -o app     # a native executable
 ./app
-neojac test app.jac             # the module's test blocks
-neojac fmt app.jac              # the one layout; --fix also rewrites old spellings
+exojac test app.jac             # the module's test blocks
+exojac fmt app.jac              # the one layout; --fix also rewrites old spellings
 ```
 
 `check` reports every error it finds, each as `file:line:col: error[CODE]: message`; a code that
-starts with `W` is an error too. `neojac docs <code>` prints what the code means, an example and the
-fix. Once `check` is clean, build and run. `neojac docs <word>` prints the section or page for any keyword,
-builtin, module or command, and `neojac docs search <text>` finds the rest.
+starts with `W` is an error too. `exojac docs <code>` prints what the code means, an example and the
+fix. Once `check` is clean, build and run. `exojac docs <word>` prints the section or page for any keyword,
+builtin, module or command, and `exojac docs search <text>` finds the rest.
 
 Every project is held to the `"clean"` lint rules, by design, in `check`, `build`, `run` and
 `test`: no comment, no docstring but the one a module's file opens with, and every body in its
@@ -649,7 +655,7 @@ module's `impl` annex (W3050, W3051, W3055 on a first check). That one docstring
 a project opens with (E2377): it says what the module is for, in a first paragraph of 120
 characters at most, and is what its box shows in the project's picture. What a comment would say goes
 in the commit message or the project's README or docs, and another docstring's content in the
-README or docs. `neojac fmt --fix` rewrites a file to the rules, removing its comments and those
+README or docs. `exojac fmt --fix` rewrites a file to the rules, removing its comments and those
 docstrings; a project whose `jac.toml` says `notes = true`
 under `[fmt]` keeps what they said in each module's notes annex, `notes/<module>.md`.
-`neojac docs toolchain/lint` says how.
+`exojac docs toolchain/lint` says how.

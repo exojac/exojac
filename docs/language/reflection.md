@@ -30,8 +30,16 @@ obj Point3(Point) {
 with entry {
     p = Point(x=1, y=2);
     a: any = Point3(x=1);
-    print(type(p), type(p).__name__, type(a) is Point3, type(a) == Point, a.__class__.__name__);
-    print(isinstance(a, Point), issubclass(Point3, Point), callable(p.norm), callable(p));
+    print(
+        type(p),
+        type(p).__name__,
+        type(a) is Point3,
+        type(a) == Point,
+        a.__class__.__name__,
+    );
+    print(
+        isinstance(a, Point), issubclass(Point3, Point), callable(p.norm), callable(p)
+    );
     name = "y";
     setattr(p, name, 10);
     print(getattr(p, name), hasattr(a, "z"), hasattr(a, "w"), getattr(a, "w", -1));
@@ -90,7 +98,7 @@ What the compiler checks of these:
   on `x`, and `issubclass(k, C)` is answered as the program runs.
 
 Two spellings are reported because the language has a direct form for them
-(see `neojac docs W3007`):
+(see `exojac docs W3007`):
 
 | Written | Write instead | Code |
 |---|---|---|
@@ -186,7 +194,13 @@ with entry {
         print("type arg", kind(t).name);
     }
     print(describe[Author](), "|", same[int, int](), same[int, str](), zero_of[str]());
-    print([m.name for m in members(Color)], bits(u8), bits(f32), signed(u16), signed(float));
+    print(
+        [m.name for m in members(Color)],
+        bits(u8),
+        bits(f32),
+        signed(u16),
+        signed(float),
+    );
     print(family[Author](), "|", family[Post]());
 }
 ```
@@ -211,18 +225,21 @@ Author Guest | Post
 | `params(f)` | A function's parameters: records with `name`, `type`, `has_default` and `doc`. `f` is a function, or a method named by its class (`params(Greeter.greet)`), whose `self` is not among them |
 | `returns(f)` | The type a function is declared to return (an `async` function's, the type its call gives when awaited). `f` is as for `params`. `@restspec` serves a function that returns `Markup` as HTML by it |
 | `kind(T)` | What a type is: a member of the enum `Kind` |
-| `type_args(T)` | The types a type is made of: a list's, set's or array's item type, a dict's key and value types, a tuple's item types, a union's members |
+| `type_args(T)` | The types a type is made of: a list's, set's or array's item type, a dict's key and value types, a tuple's item types, a union's members, the types a generic class is given (`Box[int]`'s `int`) |
 | `members(E)` | An enum's members, in order |
 | `subclasses(T)` | The classes of the program that derive from the class `T`, each as a type: its subclasses, theirs, and so on, without `T` itself, without a class that has type parameters and without one that is C's or Python's. What code written for a declared type is specialized with for the classes a value of it may be, as stdjac's codec is ([Crossings](../apps/crossings.md#what-crosses-and-in-what-form)) |
 | `T.__name__` | A class's name, as a str, where `T` is a type known as the program compiles: a type parameter, or a type from `fields`, `type_args` or `subclasses` |
 | `bits(T)`, `signed(T)` | A number type's width in bits (8 for `u8`, 64 for `int` and `float`, 32 for `f32`), and whether it holds negative values; see [Compile-time values](compile-time-values.md) |
-| `sizeof(T)` | The bytes a value of `T` takes as C lays it out, for the target being built: a number, a `bool`, a `ptr`, a C record, a struct of those or an `array` of them (E1636 for any other type); see [Compile-time values](compile-time-values.md#bits-signed-and-sizeof) |
+| `sizeof(T)` | The bytes a value of `T` takes as C lays it out, for the target being built: a number, a `bool`, a `ptr`, a C record, a struct or an `array`. Of any other type it is the 8 bytes of the slot that refers to a value; E1636 for an opaque C type; see [Compile-time values](compile-time-values.md#bits-signed-and-sizeof) |
 | `alignof(T)` | The target ABI alignment of `T` in bytes. It accepts the same types as `sizeof(T)`. See [Compile-time values](compile-time-values.md#alignof) |
 | `sendable(T)` | Whether a value of `T` may be sent to another thread or space; see [Crossing](../accel/crossing.md) |
 | `only_reads(f)` | Whether the function `f` was declared [`@reads`](decorators.md#the-facts): calls of it may run at the same time as one another. It is answered once every decorator has run, and not while one runs (E0108) |
 | `nullable(T)` | Whether `None` is a value of `T`, as the checker has it where `None` is given for a `T`: a str, bytes, a list, a set, a dict and a class (whose types `\| None` adds nothing to), a union one of whose members is `None` or one of those, and `None`'s own type. Never an int, a float, a bool, an enum's, a struct's or a tuple's |
+| `optional(T)` | Whether `T` was written as an optional, `X \| None`: `True` of `str \| None` and of `int \| None`, and `False` of `str`, of which `nullable` says that it may be `None`, and of `any` |
+| `without_none(T)` | What an optional is an optional of: `str` of `str \| None`, `int \| str` of `int \| str \| None`, and `T` itself of a type that is no optional. `comptime if optional(T)` and then `f[without_none(T)](x)`, after a test for `None`, handles the value inside |
 | `noted(name)` | The functions a decorator marked with `note(f, name, value)` under that name, in the order the program declares them ([Decorators](decorators.md#writing-your-own)): records with `decl` (the function, as `params()` takes it), `value` (what the decorator gave), `name` and `module`. It is answered once every decorator has run, and not while one runs: in a decorator's own code it is E0108. It is how stdjac finds the functions its `@job` marks |
 | `holds(T, U)` | Whether a value of `T` may hold a value of `U`: `T` is `U`, or one of `T`'s fields, items, keys, values or members may hold one, or a class that derives from `T` may. What a walk over a value's parts is written with, so that it is no code for a type that holds nothing it looks for |
+| `conforms(T, I)` | Whether `T` conforms to the interface `I`, as a base or by an `impl`: the answer a bound `T: I` gives. Under `comptime if conforms(T, I)` a body may call `I`'s methods on a `T`, a number, a `str` or an enum too. The second argument is an interface, with its type arguments where it has them (E1053 otherwise) |
 | `target()` | What the build targets: its `os`, `arch` and `device`; see [Compile-time values](compile-time-values.md) |
 | `define(name)` | A value of the build: what the table of the C module that lists the module gives the define `name` for the target, a `str`, an `int` or `True`; see [Compile-time values](compile-time-values.md#define) |
 
@@ -334,7 +351,10 @@ hi cy hi cy
 - **`restore` gives a local its value**, and the compiler follows the local:
   every field without a default must be set by `set_field` on every path
   before the local is used (E1241). A field with a default that is left
-  unset takes its default there, made only on the paths that leave it.
+  unset takes its default there, made only on the paths that leave it. A field
+  that a loop sets takes its default before the loop, and one that a `try` sets
+  takes it before the `try` when a handler can go on to the code after it or names
+  the local, so what the loop or the `try` sets stays set.
 - **A record of `args_type(f)` is an `obj`** like any: `==` compares it field
   by field, and a parameter's default is used by `apply` when the record
   leaves it unset.
@@ -427,7 +447,7 @@ def type_as_value {
 - **In Python `getattr(p, "nope")` fails as the program runs; here, on a
   value of a known class, it fails to compile** (E1030).
 - **Python reflects on types only as the program runs.** `fields(T)` and its
-  neighbours are neojac's: they run as the program compiles, the way
+  neighbours are exojac's: they run as the program compiles, the way
   `dataclasses.fields` would if it were evaluated at build time.
 - **In the reference design `fields(T)` is a list the program builds as it runs, of records
   with a `default` and a `semstr`; here it is a compile-time value**, read

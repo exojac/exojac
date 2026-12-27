@@ -10,7 +10,7 @@ calls in progress, running their `finally` blocks, until an `except` clause that
 takes it. One that nothing catches ends the program.
 
 The builtin exception classes (`ValueError`, `KeyError`, `OverflowError`, ...) and their hierarchy
-are those of Python; see `neojac docs builtin exceptions`.
+are those of Python; see `exojac docs builtin exceptions`.
 
 ## `try`
 
@@ -366,7 +366,7 @@ bad thing ('bad thing',)
 
 Construction, `init` and `super` are in [Archetypes](archetypes.md) and [Methods](methods.md).
 `ExceptionGroup("several", [a, b])` prints as `several (2 sub-exceptions)`; the builtin classes
-are listed in [Builtin exceptions](../library/exceptions.md) (`neojac docs builtin exceptions`).
+are listed in [Builtin exceptions](../library/exceptions.md) (`exojac docs builtin exceptions`).
 
 ## `assert`
 
@@ -378,7 +378,7 @@ assert_stmt ::= "comptime"? "assert" expression ("," expression)? ";"
 `msg` as its argument; `msg` is evaluated only when the assertion fails. The message is a str: a
 tuple or a number there is refused (E1001), so write an f-string, `assert n == 1, f"{path}: {n}";`.
 In a `test` block, a failed `assert` fails the test; see [Tests](tests.md). `comptime assert` is
-checked while the program compiles; see `neojac docs comptime`.
+checked while the program compiles; see `exojac docs comptime`.
 
 ```jac
 with entry {

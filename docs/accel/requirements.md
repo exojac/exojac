@@ -242,7 +242,7 @@ built
 
 The same program is checked against its space's host. This module is the entry
 of a space declared `space s: cpython { entry main; }` in the project's
-`archwire.jac`, checked with `neojac check --space s`:
+`archwire.jac`, checked with `exojac check --space s`:
 
 <!-- example: not checked: needs a project with an archwire.jac that declares a cpython space -->
 ```jac
@@ -282,7 +282,7 @@ nothing uses, and a C record's name in a type, are not refused.
 A parallel `flow for` whose body may run something its threads lack is not an
 error. Its chunks run one after another on the calling thread instead, with the
 same results. The thread rule is with the `flow for` statement
-(`neojac docs "flow for"`); [Parallel loops over tensors](parallel-loops.md) covers
+(`exojac docs "flow for"`); [Parallel loops over tensors](parallel-loops.md) covers
 the loops that are launched as kernels, which are held to a kernel's place and
 are refused (`E1540`).
 
@@ -292,7 +292,7 @@ method (`E1541`); see [What crosses into a place](crossing.md).
 ## Provided, but not built yet
 
 Where a place provides what a construct needs but the place's backend does not
-lower the construct yet, the refusal is `E5090`, "neojac does not support ...
+lower the construct yet, the refusal is `E5090`, "exojac does not support ...
 yet", not `E1540`. A kernel's `**` of floats and its vectors of `bf16` are two:
 
 ```jac
@@ -309,7 +309,7 @@ with entry {
 ```
 
 ```text
-main.jac:5:12: error[E5090]: neojac does not support a kernel applying '**' to floats yet
+main.jac:5:12: error[E5090]: exojac does not support a kernel applying '**' to floats yet
 ```
 
 ## Diagnostics

@@ -7,7 +7,7 @@ keywords: hashlib, hmac, hashlib.new, hashlib.sha256, hashlib.sha1, hashlib.md5,
 `hashlib` computes message digests and `hmac` keyed digests, as CPython's modules do: the same
 constructors, objects, digests, names and errors. Both are native, and every algorithm is
 written in Jac, so a program links no OpenSSL for them (see [The library](index.md),
-`neojac docs library`).
+`exojac docs library`).
 
 ```jac
 import hashlib;
@@ -19,7 +19,9 @@ with entry {
     h.update(b"a");
     h.update(b"bc");
     print(h.name, h.digest_size, h.block_size, h.hexdigest()[:16]);
-    print(hashlib.md5(b"").hexdigest(), hashlib.blake2b(b"x", digest_size=8).hexdigest());
+    print(
+        hashlib.md5(b"").hexdigest(), hashlib.blake2b(b"x", digest_size=8).hexdigest()
+    );
     print(hashlib.shake_128(b"").hexdigest(8));
     print(hashlib.pbkdf2_hmac("sha256", b"password", b"salt", 1).hex()[:16]);
     mac = hmac.new(b"key", b"message", "sha256");

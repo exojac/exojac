@@ -149,7 +149,7 @@ def now -> int;
 def later -> int;
 ```
 
-`core/impl/clock.impl.jac`. Each body is in the module's impl annex (`neojac docs impl`), and the
+`core/impl/clock.impl.jac`. Each body is in the module's impl annex (`exojac docs impl`), and the
 other two modules' annexes are written the same way:
 
 <!-- example: not checked: an impl annex of core/clock.jac above -->
@@ -199,7 +199,7 @@ The `graph spaces` block declares the app `cli`, whose space starts at `main`, a
 built by it:
 
 ```sh
-neojac build cli -o main && ./main
+exojac build cli -o main && ./main
 ```
 
 ```text
@@ -232,9 +232,9 @@ For the modules it governs:
 
 ### What a command judges
 
-Every command that loads a program (`neojac check`, `build`, `run` and `test`, and the editor)
+Every command that loads a program (`exojac check`, `build`, `run` and `test`, and the editor)
 judges the whole `archwire.jac` of its project, as
-[`neojac arch`](../toolchain/arch.md#the-whole-project-is-checked) does, whatever the program at
+[`exojac arch`](../toolchain/arch.md#the-whole-project-is-checked) does, whatever the program at
 hand loads: every module under it is placed (E2201), every import between the project's files, in
 any language, is held to its wire both ways, and every edge rule, layer and docstring is judged.
 So a mistake in a module is reported by every command, whichever program it was run for. A module
@@ -333,12 +333,12 @@ graph import {
   writes and no wire declares is E1575; a `-->` wire that no file of the consumer writes is E1147;
   a name the provider lacks is E1145. How the headers of one library of headers (a C module whose
   table lists no sources) include each other is that library's inside: no wire is asked for it,
-  and `neojac fmt --fix` writes none. What a module of the project takes from the library's
+  and `exojac fmt --fix` writes none. What a module of the project takes from the library's
   headers is a wire as any other.
 - A `++>` wire into such a file, and a `-->` wire into a Jac module, are E1142. A Jac module
   writes no import of a project module, so a wire into it is the import, `++>`.
 - Edge rules and layers apply to a `-->` wire as to any other.
-- `neojac fmt --fix archwire.jac` mends the declared wires to the sources: it writes the wire an
+- `exojac fmt --fix archwire.jac` mends the declared wires to the sources: it writes the wire an
   import lacks and removes the wire, or the name, that no source writes
   ([fmt](../toolchain/fmt.md#--fix)).
 - Every command judges every such file under the archwire, whether a Jac module is wired it or
@@ -379,8 +379,11 @@ module too, though no file is: a Python file that imports it is wired from it,
 `spamlib._tally --> spamlib.core;`, and any name is taken of it.
 
 A file's module name is its path from the archwire, without its extension, so two files of one
-name and two languages in one directory (`util.py`, `util.ts`) are refused (E2224). Where a part
-of the name is no word, quote the path, with `/` between its parts:
+name and two languages in one directory (`util.py`, `util.ts`) are refused (E2224). JavaScript's
+own two formats may stand side by side: beside `server.js` (or `.jsx`, `.ts`, `.tsx`), the file
+`server.mjs` or `server.mts` is the module `server_mjs`, and `server.cjs` or `server.cts` is
+`server_cjs`. With no such file beside it, `server.mjs` is `server`. Where a part of the name is
+no word, quote the path, with `/` between its parts:
 
 <!-- example: not checked: a graph import block is valid only in a file named archwire.jac, beside the modules it wires -->
 ```jac
@@ -485,4 +488,4 @@ A module that writes an import its `archwire.jac` should hold gets the fix in th
 main.jac:2:1: error[E1144]: the import of 'core.clock' is written in 'main', which takes its imports of the modules under its archwire.jac from wires: add `core.clock ++> main { Tick }` to the `graph import` block and delete this import
 ```
 
-Grammar: `neojac docs graph_import`, `neojac docs import_wire`, `neojac docs import_rule`.
+Grammar: `exojac docs graph_import`, `exojac docs import_wire`, `exojac docs import_rule`.

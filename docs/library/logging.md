@@ -9,7 +9,7 @@ formatters in the three styles (`%`, `{`, `$`), adapters, and `basicConfig`, wit
 records and output. `logging.handlers` has the handlers that write files (rotating by size or by
 time, watched), that buffer in memory, and that send records on: to a syslog server, to a web
 server, and through a queue to a thread. Both are native (see [The library](index.md),
-`neojac docs library`).
+`exojac docs library`).
 
 ```jac
 import logging;
@@ -17,7 +17,9 @@ import sys;
 
 with entry {
     logging.basicConfig(
-        level=logging.INFO, format="%(levelname)s %(name)s: %(message)s", stream=sys.stdout
+        level=logging.INFO,
+        format="%(levelname)s %(name)s: %(message)s",
+        stream=sys.stdout,
     );
     logging.basicConfig(level=logging.DEBUG);  # nothing: the root logger is configured
     log = logging.getLogger("app.db");

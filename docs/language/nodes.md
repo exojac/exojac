@@ -10,7 +10,7 @@ top of that a node can hold abilities, which run when a walker arrives at it or
 leaves it.
 
 Nodes are one of the archetype kinds; [Archetypes](archetypes.md) describes what
-all kinds share (`neojac docs archetype`). For the model nodes belong to, see
+all kinds share (`exojac docs archetype`). For the model nodes belong to, see
 [Object-spatial programming](object-spatial.md).
 
 ## Syntax
@@ -216,12 +216,13 @@ at a museum: gallery
 
 ## A node's id
 
-`jid(x)` gives the id of a node or an edge: a `str` of 32 hexadecimal digits,
+`jid(x)` gives the id of a node or an edge: a `str` of 32 lowercase hexadecimal digits,
 unique among everything the program has made and, in an app that keeps its
 graph, the same after a restart. Only nodes and edges have one.
 
 - **The first 16 digits are the process's generation**, shared by every node
-  and edge one run of the program makes.
+  and edge one run of the program makes. The generation must be nonzero.
+  The graph codec rejects a stored id with sixteen leading zeroes.
 - **The last 16 are a count** that increases in the order nodes and edges
   are made, the two counted together.
 - **An id is given once, when the node or edge is made.** A copy made by

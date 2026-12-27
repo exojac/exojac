@@ -8,9 +8,9 @@ keywords: io, io.open, io.open_code, io.text_encoding, io.StringIO, StringIO, io
 buffered reader or writer under a `TextIOWrapper`), the in-memory streams `StringIO` and
 `BytesIO`, and the base classes a stream of a program's own inherits, with CPython's positions,
 buffering, newline handling, exceptions and messages. The builtin `open` is `io.open` (see
-[Builtin functions](builtins.md), `neojac docs open`), and `sys.stdin`, `sys.stdout` and
+[Builtin functions](builtins.md), `exojac docs open`), and `sys.stdin`, `sys.stdout` and
 `sys.stderr` are `TextIOWrapper`s. It is native (see [The library](index.md),
-`neojac docs library`).
+`exojac docs library`).
 
 ```jac
 import io;

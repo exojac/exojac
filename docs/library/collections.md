@@ -7,7 +7,7 @@ keywords: collections, collections.deque, deque, collections.defaultdict, defaul
 `collections` has the container classes of CPython's `collections`: `deque`, `defaultdict`,
 `OrderedDict`, `Counter`, `ChainMap`, `UserDict`, `UserList` and `UserString`, with CPython's
 methods, operators, `repr`, exceptions and messages. It is native (see
-[The library](index.md), `neojac docs library`). `namedtuple` is left out on purpose.
+[The library](index.md), `exojac docs library`). `namedtuple` is left out on purpose.
 
 ```jac
 import from collections { deque, defaultdict, OrderedDict, Counter, ChainMap }

@@ -4,10 +4,10 @@ keywords: standard-library modules, stdlib, module list, array.array, array.type
 ---
 # Standard-library modules
 
-These are the modules a native program imports by Python's names and gets natively: neojac's own
+These are the modules a native program imports by Python's names and gets natively: exojac's own
 modules, written in Jac, compiled into the program. Each has the interface and the behavior of
 CPython 3.15's module of the same name, as far as it goes ([The library](index.md),
-`neojac docs library`, says what they are held to and how an import finds them). Any other module
+`exojac docs library`, says what they are held to and how an import finds them). Any other module
 of Python's standard library is CPython's, reached through the embedded CPython: see
 [Modules that are CPython's](#modules-that-are-cpythons) below.
 
@@ -27,7 +27,11 @@ with entry {
     heapq.heapify(tasks);
     print(heapq.heappop(tasks), heapq.nsmallest(2, [5, 1, 4, 2]));
     print(statistics.mean([1, 2, 3, 4]), statistics.median([4, 1, 3, 2]));
-    print(statistics.mean([1, 2, 3]), statistics.variance([1, 3]), statistics.mean([1.0, 3.0]));
+    print(
+        statistics.mean([1, 2, 3]),
+        statistics.variance([1, 3]),
+        statistics.mean([1.0, 3.0]),
+    );
     print(statistics.median_low([4, 1, 3, 2]), statistics.median_high([4, 1, 3, 2]));
     try {
         ipaddress.ip_network("10.0.0.1/24");
@@ -139,7 +143,11 @@ with entry {
     print(list(net.hosts()), ipaddress.ip_address("::1").is_loopback, net.supernet());
     u = uuid.uuid5(uuid.NAMESPACE_DNS, "example.org");
     print(u, u.version, uuid.UUID(bytes=u.bytes) == u);
-    print(calendar.monthrange(2024, 2)[1], calendar.isleap(2100), calendar.weekday(2026, 11, 13));
+    print(
+        calendar.monthrange(2024, 2)[1],
+        calendar.isleap(2100),
+        calendar.weekday(2026, 11, 13),
+    );
 }
 ```
 
@@ -230,7 +238,7 @@ since Python 3.15, is left out (E5142): use `webbrowser.MacOS`.
 
 ## Threads
 
-All on [threading, queue and concurrent.futures](threading.md) (`neojac docs threading`):
+All on [threading, queue and concurrent.futures](threading.md) (`exojac docs threading`):
 
 | Module | What it is | State |
 |---|---|---|
@@ -250,7 +258,7 @@ use a [guard or concurrent collection](threading.md#shared-values).
 | [`asyncio`](asyncio.md) and its modules (`asyncio.streams`, `asyncio.subprocess`, `asyncio.protocols`, `asyncio.transports`, ...) | The event loop that runs coroutines: `run` and `Runner`, tasks and futures, `gather`, `wait`, timeouts, task groups, `to_thread`, the locks and queues tasks share, streams, transports and protocols, servers, TLS, subprocesses and signal handlers | Nearly complete: no names that read frames (left out), `iscoroutine`, `iscoroutinefunction` or policy classes; `async with` of a `Server` and a protocol's class as its factory do not compile yet; Ctrl-C does not cancel the main task. On Windows the loop is the selector loop: no proactor loop, subprocesses, pipes, signal handlers or Unix sockets |
 
 A coroutine is an `async def` function's call ([Async](../language/async.md),
-`neojac docs async`). The loop runs in one thread and its tasks take turns at each `await`.
+`exojac docs async`). The loop runs in one thread and its tasks take turns at each `await`.
 
 ## Network
 
@@ -269,7 +277,7 @@ makes no sockets: it is given them by its host ([socket](socket.md#platforms)).
 
 ## Compression and archives
 
-All on [Compression and archives](compression.md) (`neojac docs compression`):
+All on [Compression and archives](compression.md) (`exojac docs compression`):
 
 | Module | What it is | State |
 |---|---|---|
@@ -296,7 +304,7 @@ loads it as it starts, so the machine it runs on needs it:
 | SQLite | `sqlite3` | the system's | `libsqlite3.so.0` | `winsqlite3.dll` | not available |
 | TLS | `ssl`, and what is written over it: `http.client`, `http.server`, `urllib.request`, `smtplib`, `poplib`, `imaplib`, `ftplib`, `asyncio` | OpenSSL 3, linked into the program | OpenSSL 3 (`libssl.so.3`, `libcrypto.so.3`) | OpenSSL 3, linked into the program | not available |
 
-Where a system ships no such library, the program links the copy neojac's toolchain ships
+Where a system ships no such library, the program links the copy exojac's toolchain ships
 ("linked into the program"). A module whose library a target lacks does not build there (W5021):
 a wasm32-wasi program links only the WASI C library, so none of these is there;
 `base64` and `binascii` build everywhere, since the program carries its own CRC-32, and so do
@@ -313,11 +321,11 @@ none of the three on Windows.
 ## Modules that are CPython's
 
 A module of Python's standard library that is not in the tables above is CPython's, imported
-through the CPython neojac embeds in the program (`typing`, `enum`, `dataclasses`,
+through the CPython exojac embeds in the program (`typing`, `enum`, `dataclasses`,
 `contextlib`, `pickle`, ...). Its values are Python objects. Some will be written natively; those tied to the Python interpreter (`ast`,
 `importlib`, `inspect`, `pickle`, `ctypes`, `unittest`, `tkinter`, ...) will not. See
 [The library](index.md#which-modules-stay-cpythons) for the list, and
-[Python](../interop/python.md) (`neojac docs interop/python`) for how such a module is used.
+[Python](../interop/python.md) (`exojac docs interop/python`) for how such a module is used.
 
 ```jac
 import pickle;
@@ -338,7 +346,7 @@ A submodule of a native package is native or missing, never CPython's: `import j
 The same reaches CPython's module where a partial native one lacks a name. `import http;` is
 the native module, which has no `HTTPMethod` (E1145); `importlib.import_module("http")` is
 CPython's, with all of it. What it returns are Python values, converted where a Jac type is wanted
-([Python values](../interop/python-values.md), `neojac docs PyObject`).
+([Python values](../interop/python-values.md), `exojac docs PyObject`).
 
 ```jac
 import importlib;

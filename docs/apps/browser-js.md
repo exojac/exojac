@@ -253,6 +253,6 @@ gives `None` in its place.
 
 [The `js` module](../interop/npm.md#javascripts-own-operators-the-js-module) holds JavaScript's
 own operators and conversions (`js_truthy`, `js_item`, `js_set_item`, `js_promise`, ...), for
-code `neojac port` wrote from JavaScript, which keeps JavaScript's meaning
+code `exojac port` wrote from JavaScript, which keeps JavaScript's meaning
 ([Porting JavaScript](../interop/port-javascript.md)). A module written in Jac has no use for
 them beyond `JsNull` and `js_array`.

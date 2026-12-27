@@ -18,7 +18,7 @@ meaning unless this page says otherwise.
 | Constants | `True`, `False`, `None`, `NotImplemented`, `Ellipsis` (also written `...`), `__name__`, `__file__` |
 
 The types `any` and `object`, and narrowing with `isinstance`, are described with
-[Types](../language/types.md) (`neojac docs isinstance`); `issubclass` with
+[Types](../language/types.md) (`exojac docs isinstance`); `issubclass` with
 [Inheritance](../language/inheritance.md); `__name__` and `__file__` with
 [Modules](../language/modules.md).
 
@@ -104,7 +104,7 @@ ends where `sys.stdin`'s lines end: at `"\n"`, and on Windows also at `"\r\n"` o
 
 ### `open(file, mode="r", buffering=-1, encoding=None, errors=None, newline=None, closefd=True, opener=None)`
 
-Opens a file and returns a file object of [`io`](io.md) (`neojac docs io`): `open` is
+Opens a file and returns a file object of [`io`](io.md) (`exojac docs io`): `open` is
 `io.open`, as in CPython. A program that calls it links `io`; one that does not, does not.
 
 - **With a literal mode the result is statically typed** by that mode, as CPython's is: a mode
@@ -198,7 +198,14 @@ ValueError: must have exactly one of create/read/write/append mode
 
 ```jac
 with entry {
-    print(abs(-3), abs(complex(3, 4)), round(2.5), round(3.5), round(2.675, 2), round(1234, -2));
+    print(
+        abs(-3),
+        abs(complex(3, 4)),
+        round(2.5),
+        round(3.5),
+        round(2.675, 2),
+        round(1234, -2),
+    );
     print(divmod(-7, 2), pow(2, 10), pow(2, -1), pow(3, -1, 7), pow(3, 4, 5));
     print(max(1, 5, 3), min(["bb", "a"], key=len), max([], default=0), min(1, 2.5));
     print(sum([1, 2, 3], 10), sum(x * x for x in range(4)), sum([[1], [2]], []));
@@ -400,7 +407,7 @@ written. A NaN is neither less than, equal to nor greater than anything.
 ## Builtins that are Jac's own
 
 These names are builtin too, and have no Python counterpart. Each is defined on the page that
-`neojac docs <name>` prints.
+`exojac docs <name>` prints.
 
 | Names | What they are for |
 |---|---|

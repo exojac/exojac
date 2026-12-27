@@ -8,7 +8,7 @@ grammar: block, block_rest, stmt, stmts, any_word, NAME, PRIVATE_NAME, KEYWORD, 
 A Jac source file is a text file named `<module>.jac`. The compiler reads it as a sequence of
 tokens: names, keywords, literals and operators. Spaces, tabs and line breaks separate tokens and
 mean nothing else. Statements end with `;` and blocks are written in braces, so indentation is
-layout only. `neojac fmt` rewrites a file into the one standard layout.
+layout only. `exojac fmt` rewrites a file into the one standard layout.
 
 ## Source files and encoding
 
@@ -58,7 +58,7 @@ A string is never a comment. A string that documents a declaration is a docstrin
 A project's own modules carry no comments, and no docstrings but the one a module's declaration
 file opens with, unless the project is written by hand and takes those rules out. That one every
 module of a project has (E2377). What a comment would say goes in the commit message or the project's
-README or docs, and `neojac fmt --fix` removes it; where `jac.toml`'s `[fmt]` says
+README or docs, and `exojac fmt --fix` removes it; where `jac.toml`'s `[fmt]` says
 `notes = true`, the fix keeps what it said in the module's notes annex, `notes/<module>.md`
 ([Lint rules](../toolchain/lint.md#the-notes-annex)).
 
@@ -122,13 +122,12 @@ Five points a reader coming from Python or from the reference design will not ex
   `do:name {` ([Control flow](control-flow.md#do-blocks)).
 - **An archwire has keywords of its own.** A file named `archwire.jac` is not a module: it is a
   project's `graph` blocks and nothing else, and in it `layers`, `layer`, `spaces`, `space`, `app`,
-  `run`, `serve`, `package` and `ship` are keywords as well. In every other file they are names,
+  `run`, `serve` and `package` are keywords as well. In every other file they are names,
   so a program still has a function `run` or a variable `app`.
 
   ```ebnf
   ARCHWIRE_KEYWORD ::=
       "layers" | "layer" | "spaces" | "space" | "app" | "run" | "serve" | "package"
-      | "ship"
   ```
 - **Another language's reserved words are names here** when Jac does not reserve them: `pass`,
   `global`, `nonlocal`, `catch`, `function`, `undefined` and the reference design's `props` and
@@ -396,6 +395,7 @@ stmt ::=
     | report_stmt
     | docstring_target
     | ability
+    | decorated_local
     | decorated
     | archetype
     | impl_def
@@ -414,10 +414,10 @@ stmt ::=
 | `with` | [Context managers](context-managers.md) |
 | `yield` | [Generators](generators.md) |
 | `await`, `async for`, `async with`, `flow`, `wait` | [Async](async.md) |
-| `visit`, `report`, `skip`, `disengage`, `-> T { ... }` | Walkers: `neojac docs visit` |
-| `comptime` statements | `neojac docs comptime` |
-| `in region { ... }` | `neojac docs region` |
-| `has` in a function, JSX elements | Components of a UI space, and HTML or typed factories for native JSX: `neojac docs jsx` |
+| `visit`, `report`, `skip`, `disengage`, `-> T { ... }` | Walkers: `exojac docs visit` |
+| `comptime` statements | `exojac docs comptime` |
+| `in region { ... }` | `exojac docs region` |
+| `has` in a function, JSX elements | Components of a UI space, and HTML or typed factories for native JSX: `exojac docs jsx` |
 
 Some statements the grammar takes are refused in a function body today, with E5090: `import`,
 `glob`, and an archetype declaration.
@@ -435,6 +435,6 @@ Some statements the grammar takes are refused in a function body today, with E50
 ## Differences from the reference design
 
 - A keyword is never a name without a backtick. The reference design accepts many keywords as names in some
-  positions; neojac refuses all of them with E0013 and takes any word only in the positions listed
+  positions; exojac refuses all of them with E0013 and takes any word only in the positions listed
   above.
 - A backtick that is not needed is an error (E0014, E0157), not a spelling choice.

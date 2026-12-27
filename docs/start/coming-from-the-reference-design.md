@@ -1,17 +1,17 @@
 ---
-description: Where neojac breaks from the reference design - every old form with its neojac form and the code it gets, what carries over unchanged, what the reference design has that neojac does not, and how to port a reference-design program.
+description: Where exojac breaks from the reference design - every old form with its exojac form and the code it gets, what carries over unchanged, what the reference design has that exojac does not, and how to port a reference-design program.
 keywords: reference design differences, coming from the reference design
 ---
 # Coming from the reference design
 
-neojac defines the Jac language. It is not the reference design's `jac` (jaclang) with another backend: where
-the reference design's design was wrong, neojac breaks from it on purpose, as a clean break with no compatibility
+exojac defines the Jac language. It is not the reference design's `jac` (jaclang) with another backend: where
+the reference design's design was wrong, exojac breaks from it on purpose, as a clean break with no compatibility
 mode, so a program written for the reference design will often not compile here. This page lists every break, with
-the reference design's form, the neojac form, the code neojac reports for the reference design's form, and why. Read
-[The language in one page](primer.md) (`neojac docs primer`) first.
+the reference design's form, the exojac form, the code exojac reports for the reference design's form, and why. Read
+[The language in one page](primer.md) (`exojac docs primer`) first.
 
 Every code below is an error. The reference design's warning codes (`W...`) are kept for the same conditions, and
-neojac refuses what the reference design only warned about. `neojac docs <code>` explains each one.
+exojac refuses what the reference design only warned about. `exojac docs <code>` explains each one.
 
 ## What carries over
 
@@ -30,10 +30,10 @@ Most of a reference-design program reads the same here:
 
 ## Spellings: one for each form
 
-Where the reference design accepted two spellings of one thing, neojac accepts one. `neojac fmt --fix` rewrites the
-rows marked "fix" (see [Lint rules](../toolchain/lint.md), `neojac docs lint`).
+Where the reference design accepted two spellings of one thing, exojac accepts one. `exojac fmt --fix` rewrites the
+rows marked "fix" (see [Lint rules](../toolchain/lint.md), `exojac docs lint`).
 
-| The reference design | neojac | Code | |
+| The reference design | exojac | Code | |
 |---|---|---|---|
 | `def __init__`, `def __post_init__` | `def init`, `def postinit` | W3004 | fix |
 | `def f()`, `obj A()`, `enum E()`, `lambda ()` | no parentheses: `def f -> int`, `obj A {` | W3005 | fix |
@@ -107,9 +107,9 @@ with entry {
 }
 ```
 
-## Forms neojac refuses
+## Forms exojac refuses
 
-| The reference design | neojac | Code | Why |
+| The reference design | exojac | Code | Why |
 |---|---|---|---|
 | `can f -> int { ... }` as a method | `def f -> int { ... }` | E0034 | `can` is only an ability, with a trigger |
 | `edge Road { ... }` | `edge Road: City --> City { ... }` | E2086 | The endpoints type the edge references |
@@ -178,7 +178,7 @@ with entry {
 | `a < b` in `def m[T](a: T, b: T)` | E1110 | A generic body is checked against its bound: write `[T: Ordered]` |
 | `Pair(a=1, b="x")` for `obj Pair[T] { has a: T, b: T; }` | E1053 | A generic class keeps its type arguments |
 
-`neojac check` also checks `test` blocks, which the reference design's `check` leaves out.
+`exojac check` also checks `test` blocks, which the reference design's `check` leaves out.
 
 ## Same code, another meaning
 
@@ -254,21 +254,21 @@ Bus.arrive at b
 base's first. At `b`, `skip` cancelled `Express.arrive` and `Stop.greet`. `report` printed nothing,
 and the second walk added to the first walk's reports.
 
-## What the reference design has that neojac does not
+## What the reference design has that exojac does not
 
-**Commands.** neojac compiles to native executables; nothing runs a `.jac` file in place.
+**Commands.** exojac compiles to native executables; nothing runs a `.jac` file in place.
 
-| The reference design | neojac |
+| The reference design | exojac |
 |---|---|
-| `jac run main.jac` | `neojac build main.jac -o main`, then `./main`. In a project (a `jac.toml`), declare in `archwire.jac` the app whose space starts at `main`, then `neojac run <app>` ([Building apps](../apps/building.md)) |
-| `jac serve main.jac`, `jac start` | declare the app in `archwire.jac`, then `neojac run <app>` ([Apps](../apps/index.md), `neojac docs apps`) |
-| `jac check`, `jac test`, `jac format` | `neojac check`, `neojac test`, `neojac fmt` (`--fix` rewrites old spellings) |
-| `pip install byllm`, `jac-client`, `jac-scale` | nothing to install: `by llm()`, the server and the UI are part of neojac, each with a standard plugin behind it; Python packages are `neojac install --pypi <name>` |
+| `jac run main.jac` | `exojac build main.jac -o main`, then `./main`. In a project (a `jac.toml`), declare in `archwire.jac` the app whose space starts at `main`, then `exojac run <app>` ([Building apps](../apps/building.md)) |
+| `jac serve main.jac`, `jac start` | declare the app in `archwire.jac`, then `exojac run <app>` ([Apps](../apps/index.md), `exojac docs apps`) |
+| `jac check`, `jac test`, `jac format` | `exojac check`, `exojac test`, `exojac fmt` (`--fix` rewrites old spellings) |
+| `pip install byllm`, `jac-client`, `jac-scale` | nothing to install: `by llm()`, the server and the UI are part of exojac, each with a standard plugin behind it; Python packages are `exojac install --pypi <name>` |
 
 **Plugins.** A reference-design plugin is a Python package a program finds installed, which adds what it likes.
-A neojac [plugin](../apps/plugins.md) fills one abstraction the language has (where `root` is
+An exojac [plugin](../apps/plugins.md) fills one abstraction the language has (where `root` is
 kept, who a caller is, which model answers, which UI library a component becomes), a project
-names it in `jac.toml`, and no module imports it (`neojac docs plugins`). What the reference design's plugins add
+names it in `jac.toml`, and no module imports it (`exojac docs plugins`). What the reference design's plugins add
 is the language's, with a standard plugin behind it:
 
 - **`by llm()`** is the language's, not `byllm`'s or `mtllm`'s: `llm` is built in, so a program
@@ -277,7 +277,7 @@ is the language's, with a standard plugin behind it:
   `JAC_LLM_MODEL` where the program runs, the key from `ANTHROPIC_API_KEY`). A function or a method
   may be `by`, its return type is required and must have a JSON schema, and the reply is
   decoded and checked as that type. Any class conforming to the `By` interface, imported from
-  `stdjac`, may answer a `by` function. See `neojac docs by`.
+  `stdjac`, may answer a `by` function. See `exojac docs by`.
 - **byllm's `Model(model_name=...)` values are classes here.** A program that asks several
   models declares a class for each, deriving from `LLM` (`obj Router(LLM) {}`,
   `def pick(...) -> str by Router();`), and `jac.toml` says which plugin and model answer each,
@@ -291,7 +291,7 @@ is the language's, with a standard plugin behind it:
 - **`visit [-->] by llm(...);`** carries over, with two differences. The nodes are a list of one
   node type (E1574 otherwise), and the chooser is any class conforming to `ByChooser` (imported from
   `stdjac`), `llm` among them: `visit [-->] by llm(select=(1, 3), intent="...");`. The walker visits
-  the nodes chosen, in the order chosen, and `else` runs when none is. See `neojac docs visit`.
+  the nodes chosen, in the order chosen, and `else` runs when none is. See `exojac docs visit`.
 - **`cl` code** has no keyword. A project's `archwire.jac` declares spaces (a `browser` space for
   pages, a `native` or `cpython` space for the server) and which modules each holds; a page that
   calls a server function makes a request. A component takes its attributes as typed keyword
@@ -299,24 +299,24 @@ is the language's, with a standard plugin behind it:
   `page` function's parameters, not from file names such as `[id].jac`. Which UI library a
   component becomes (React unless `jac.toml` says otherwise) and what bundles the page are the
   space's `ui` and `bundler` plugins, named in `jac.toml` and in no module. See
-  `neojac docs space`, `neojac docs apps/pages` and `neojac docs apps/ui-bindings`.
+  `exojac docs space`, `exojac docs apps/pages` and `exojac docs apps/ui-bindings`.
 - **jac-scale's decorators** (`@schedule`, `@restspec`, `@job`) are built-in decorators, said
   without an import, which record a note on the function as the program compiles:
   `@schedule(interval=60.0)`, `@restspec(method=HTTPMethod.GET, path="/status")`, and `@job`, whose
   function is started with `flow f(x)` and its result taken with `wait`. See
-  `neojac docs apps/stdjac-server`.
+  `exojac docs apps/stdjac-server`.
 
 ## Porting a program
 
-1. **Fix what stops the fixer by hand.** `neojac fmt --fix` writes nothing to a file that still has
-   a syntax error it cannot rewrite. Run `neojac check main.jac`, and fix the "by hand" rows of
+1. **Fix what stops the fixer by hand.** `exojac fmt --fix` writes nothing to a file that still has
+   a syntax error it cannot rewrite. Run `exojac check main.jac`, and fix the "by hand" rows of
    [the first table](#spellings-one-for-each-form) and the syntax rows of
-   [the second](#forms-neojac-refuses): `(?:...)` and `` (`?T) `` filters, `+:E:+>` and
+   [the second](#forms-exojac-refuses): `(?:...)` and `` (`?T) `` filters, `+:E:+>` and
    `<+:E:+` connects, `can` methods, the reference design's counting `for`, the reference design's lambdas, `by postinit`, `test`
    names, `global` and `nonlocal`.
-2. **Run `neojac fmt --fix` on the program's files.** It rewrites every spelling marked "fix" and
+2. **Run `exojac fmt --fix` on the program's files.** It rewrites every spelling marked "fix" and
    lays the files out.
-3. **Run `neojac check` again and fix what remains, phase by phase.** Errors of a later phase
+3. **Run `exojac check` again and fix what remains, phase by phase.** Errors of a later phase
    (types, after syntax) show only once the earlier phase is clean. The usual work: give every
    parameter and field a type, give containers their element types, declare a local that holds two
    types as a union, give every edge its endpoints, and type the edge references whose items'
@@ -326,8 +326,8 @@ is the language's, with a standard plugin behind it:
    persist between runs (see [Same code, another meaning](#same-code-another-meaning)).
 5. **Replace the reference design's plugins** with the built-in `llm` and an `archwire.jac`, open
    each module of the project with a docstring that says what it owns (E2377), then
-   `neojac build` and `neojac test`. `neojac test` runs a module's plain `with entry` blocks before its tests, and
+   `exojac build` and `exojac test`. `exojac test` runs a module's plain `with entry` blocks before its tests, and
    not its `with entry:__main__`, so a module with tests keeps the program's main code in
    `with entry:__main__` ([Tests](../language/tests.md#a-programs-main-code-and-its-tests)).
 
-`neojac docs <code>` gives the fix for each code `check` reports.
+`exojac docs <code>` gives the fix for each code `check` reports.

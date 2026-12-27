@@ -58,7 +58,9 @@ class_pattern_arg ::= pattern | (NAME | KEYWORD) "=" pattern
 
 1. The subject is evaluated once. A subject that borrows, or an owner, is
    lent to the statement, and a name a case binds carries what it is bound
-   from carries ([Borrows](ownership-borrows.md#a-matchs-subject)).
+   from carries ([Borrows](ownership-borrows.md#a-matchs-subject)). A name
+   bound to a field or a payload of a struct type declared `&T` is that borrow, and not a copy:
+   `case Frame.One(item): return item;` may return it from a function declared `-> &Gauge`.
 2. The cases are tried in order. A case matches when its pattern fits the subject and its guard,
    if it has one, is true. The guard is evaluated after the pattern has bound its names, so it can
    use them.
@@ -365,7 +367,9 @@ def about(a: Animal) -> str {
 }
 
 with entry {
-    print(about(Dog(name="rex", tricks=3)), about(Cat(name="tom")), about(Dog(name="pup")));
+    print(
+        about(Dog(name="rex", tricks=3)), about(Cat(name="tom")), about(Dog(name="pup"))
+    );
 }
 ```
 
@@ -403,6 +407,13 @@ fields is matched by its name alone, as a value pattern (`case Shape.Empty:`).
   `match b { case True: return 3; case False: return 4; }` needs no return
   after it, and one with `case True:` alone does not cover the `bool`, so a
   function that falls off its end is E1004.
+- **What a match covers is worked out through its patterns.** An optional
+  subject is covered by `case None:` and cases that cover the type without
+  `None`, a tuple or a struct by cases that cover each combination of its
+  items or fields, and a sum's fields that are enums, `bool`s, optionals,
+  tuples or structs likewise:
+  `case Kind.Pair(a, True):` and `case Kind.Pair(a, False):` cover `Kind.Pair`
+  together.
 
 ```jac
 enum Shape {
@@ -503,7 +514,7 @@ def test_point(p: Pt, n: int) {
 ## Python matching in a cpython space
 
 Use `match:cpython` for Python's structural pattern matching. This is the form
-`neojac port` writes for Python. For example, this function accepts a mapping
+`exojac port` writes for Python. For example, this function accepts a mapping
 whose payload is a nonempty sequence.
 
 <!-- example: cpython -->

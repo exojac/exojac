@@ -70,13 +70,41 @@ P(x=3.0) P(x=1.0) P(x=7.0)
 `None`. `d.get(k)` of a dict of structs gives one. Test it with
 `is None` or `is not None`; to change the struct, copy it out to a variable
 of type `P`, change that, and assign it back. A parameter of type `&P`
-can read that temporary copy during a call. The copy cannot back a
-borrow that survives the call (E1323). Passing the optional value to
-a parameter of type `&mut P` would change only the copy (E1504).
+can read the struct during a call. A borrow of an optional field of a
+struct, `&kept.at` where `kept` is a local, a parameter or `self`, lends
+the struct the field holds, as long as `kept` is not changed; it raises
+where the field is `None`. A local or a parameter of an optional struct's
+type lends the struct it holds by its own name, `&kept`, on the same terms.
+Any other optional gives a copy, which cannot
+back a borrow that survives the call (E1323). Passing the optional value to
+a parameter of type `&mut P` would change only the copy (E1504), and so
+would assigning a field through it or calling a method that changes it.
+
+A field of `P` that borrows a struct (`has of: &mut Q`) is no copy: read through the
+optional, once it is tested, `view.of` is the struct that was lent, so `change(view.of)` and
+`q: &mut Q = view.of` reach it.
+
+`&(P | None)` borrows the optional itself, whether or not it holds a
+struct: as a parameter, a result, a field, or a type argument that a
+generic borrows. A `P` given to a parameter of that type is lent as an
+optional made for the call; a field or a variable of that type borrows only
+a place that is a `P | None` already (E5090). There is no
+`&mut (P | None)` (E5090): assign the place a new value instead.
+
+An optional of one struct is never another, so giving it to a place of
+another struct is an error (E1001, or E1002 where it is returned).
+
+Every other method of `P` can be called on the optional itself, the ones
+an `impl` gives `P` for an interface among them. The call raises
+`AttributeError` where the optional is `None`.
 
 ```jac
 struct P {
     has x: float = 0.0;
+
+    def half -> float {
+        return self.x / 2.0;
+    }
 }
 
 def find(ps: dict[str, P], k: str) -> P | None {
@@ -91,12 +119,12 @@ with entry {
         p.x += 5.0;
         q = p;
     }
-    print(q, find(d, "z"), d);
+    print(q.half(), q, find(d, "z"), d);
 }
 ```
 
 ```output
-P(x=6.0) None {'a': P(x=1.0)}
+3.0 P(x=6.0) None {'a': P(x=1.0)}
 ```
 
 ## Tuples
@@ -172,8 +200,9 @@ references are held as an object's fields hold them. See
 A struct that holds no reference is plain data (see
 [What crosses into a place](../accel/crossing.md)). One holding a reference is
 not: no [kernel](../accel/kernels.md) holds one (E1540), no
-[tensor](../accel/tensors.md) has one as its element and no `ptr` points to
-one (E1152).
+[tensor](../accel/tensors.md) has one as its element (E1152), and the slot of a
+`ptr` holds one that is moved in and out
+([Values of any type](../interop/pointers-and-native-memory.md#values-of-any-type-put-take-and-end)).
 
 ## Closures, generators and async functions
 
@@ -333,8 +362,10 @@ structs in C memory as C lays them out:
 - `p[i] = q` copies `q` in.
 
 As a C record, a struct is reached through `p[i]`, not through `p.load()`
-and `p.store()` (E1467). A struct holding a reference is no `ptr`'s item
-(E1152).
+and `p.store()` (E1467). A struct holding a reference is not copied through
+`p[i]` (E1152): it is moved with
+[`put` and `take`](../interop/pointers-and-native-memory.md#values-of-any-type-put-take-and-end),
+and its fields are read and written in place.
 
 ```jac
 import from c {
@@ -407,8 +438,8 @@ copied again.
 These are refused with E5090:
 
 - a `&` or `&mut` of a struct held where the place would keep a copy of the
-  value: a list's, a set's, a dict's or a tuple's item, an optional, an `any`,
-  a type argument, and a `&mut` field of a struct type
+  value: a list's, a set's, a dict's or a tuple's item, an optional, an `any`
+  or a type argument
   ([Borrows](ownership-borrows.md#a-struct-that-holds-a-borrow));
 - an iterator of structs where its items would be read as words, natively
   and on wasm32, including an `any` converted to an `Iterator[P]`,
@@ -444,7 +475,7 @@ with entry {
     t = (P(), P());
     t[0].x = 1.0;
     pn = ptr[Named](0);
-    print(pn[0].name);
+    whole = pn[0];
     pc = ptr[P](0);
     print(pc.load(0, align=8));
     print(next(each([P()])));
@@ -455,7 +486,7 @@ with entry {
 | Code | Meaning |
 |---|---|
 | E1504 | A write to a tuple's item, which is a temporary copy. |
-| E1152 | A `ptr` (or a tensor) is given a struct that holds a reference. |
+| E1152 | A struct that holds a reference is read or written whole through a `ptr`, or is a tensor's element. |
 | E1467 | `load()` or `store()` is used on a `ptr` to a struct; index it. |
 | E5090 | An iterator of structs from an `any`, which is not built yet. |
 | E1540 | A kernel holds a struct with a reference in it. |

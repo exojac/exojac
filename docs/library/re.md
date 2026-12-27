@@ -5,8 +5,8 @@ keywords: re, regular expression, regex, re.compile, re.search, re.match, re.ful
 # re
 
 `re` matches regular expressions as CPython's `re` does: the same syntax, flags, functions,
-results, errors and error positions. It is native: `import re` compiles neojac's own engine into
-the program, with no Python in it (see [The library](index.md), `neojac docs library`).
+results, errors and error positions. It is native: `import re` compiles exojac's own engine into
+the program, with no Python in it (see [The library](index.md), `exojac docs library`).
 
 ```jac
 import re;
@@ -20,7 +20,11 @@ with entry {
     print(date.findall("2026-11-12 and 2027-01-02"));
     print(re.sub(r"(\w+)@(\w+)", r"\2 at \1", "ann@home bob@work"));
     print(
-        re.sub(r"\d+", lambda (m: re.Match) -> str { return str(int(m.group()) * 2); }, "a1 b22")
+        re.sub(
+            r"\d+",
+            lambda (m: re.Match) -> str { return str(int(m.group()) * 2); },
+            "a1 b22",
+        ),
     );
     print(re.split(r"[,;]\s*", "a, b;c"), re.fullmatch(r"\w+", "héllo") is not None);
     print([x.group() for x in re.finditer(r"\b\w", "one two three")]);

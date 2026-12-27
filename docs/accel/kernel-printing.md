@@ -66,8 +66,8 @@ with entry {
 
 ```text
 main.jac:4:11: error[E1540]: an f-string needs allocation, which a kernel run for each index does not provide (in noisy)
-main.jac:5:11: error[E5090]: neojac does not support a kernel printing tensor[f32, _] ('y'): it prints numbers of 64 bits or fewer, bools and str literals yet
-main.jac:6:11: error[E5090]: neojac does not support a kernel printing i128 ('w'): it prints numbers of 64 bits or fewer, bools and str literals yet
+main.jac:5:11: error[E5090]: exojac does not support a kernel printing tensor[f32, _] ('y'): it prints numbers of 64 bits or fewer, bools and str literals yet
+main.jac:6:11: error[E5090]: exojac does not support a kernel printing i128 ('w'): it prints numbers of 64 bits or fewer, bools and str literals yet
 ```
 
 ## The print buffer

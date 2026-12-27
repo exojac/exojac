@@ -1,6 +1,6 @@
 ---
-description: Using npm packages and Node's built-in modules from a native Jac program - imports by quoted name, how their names are checked from TypeScript declarations, how values cross, Node's loop, and neojac node, npm and npx.
-keywords: npm, npm package, Node.js, JsObject, JsNull, js_error, js, node:, Node-API, TypeScript declarations, js_add, js_truthy, js_item, js_method, js_iter, JsUnpack, js_array, js_object, js_invoke, js_with_length, js_promise, js_awaited, js_for_in, js_typeof, js_meta, js_global, js_set_global, js_mod, js_shl, js_band, js_new_target, js_rest, js_delete, js_prototype, js_as_method, js_arrow, js_named, js_async_generator, new.target, extends, CommonJS, require
+description: Using npm packages and Node's built-in modules from a native Jac program - imports by quoted name, how their names are checked from TypeScript declarations, how values cross, Node's loop, and exojac node, npm and npx.
+keywords: npm, npm package, Node.js, JsObject, JsNull, js_error, js, node:, Node-API, TypeScript declarations, js_add, js_truthy, js_item, js_method, js_iter, JsUnpack, js_array, js_object, js_invoke, js_with_length, js_promise, js_awaited, js_for_in, js_typeof, js_meta, js_global, js_set_global, js_mod, js_shl, js_band, js_new_target, js_rest, js_delete, js_prototype, js_as_method, js_accessor, js_entries, js_arrow, js_named, js_async_generator, new.target, extends, CommonJS, require
 ---
 # npm and Node
 
@@ -30,12 +30,12 @@ example.org jac JsObject
 8081
 ```
 
-Node is neojac's own: nothing needs installing on the machine. A package from the registry is
-listed in the project's `jac.toml` and installed with `neojac install`, by npm on that Node.
+Node is exojac's own: nothing needs installing on the machine. A package from the registry is
+listed in the project's `jac.toml` and installed with `exojac install`, by npm on that Node.
 
 This page is about JavaScript a native program calls. A space whose host is `node` or `browser`,
 whose own Jac is compiled to JavaScript, is described in [Apps](../apps/index.md)
-(`neojac docs apps`).
+(`exojac docs apps`).
 
 ## Installing packages
 
@@ -43,8 +43,8 @@ A project's npm packages are an npm tree of its `jac.toml`: a `[npm."<directory>
 is the `package.json` of that directory ([Packages](../toolchain/packages.md)):
 
 ```sh
-neojac install --npm nanoid lodash --tree eco/app    # the first packages name the directory of the tree they make
-neojac install --npm @types/lodash               # declarations, for a package that ships none
+exojac install --npm nanoid lodash --tree eco/app    # the first packages name the directory of the tree they make
+exojac install --npm @types/lodash               # declarations, for a package that ships none
 ```
 
 ```toml
@@ -55,7 +55,7 @@ lodash = "^4.17.21"
 ```
 
 They are installed in `eco/app/node_modules`, and `jac.lock` records what npm resolved. On a fresh
-clone, `neojac install` installs them again. `main.jac`, in that project:
+clone, `exojac install` installs them again. `main.jac`, in that project:
 
 <!-- example: not checked: needs nanoid and lodash installed in node_modules -->
 ```jac
@@ -80,14 +80,17 @@ with entry {
 
 - `import from "pkg" { a, b }` imports the module as an ES `import` of that specifier does on Node:
   Node's own resolution and export conditions, from the directory of the project's npm tree: its
-  only tree, or the one the module's space names in `jac.toml`.
+  only tree, or the one the module's space names in `jac.toml`. The check also takes the
+  `customConditions` the tree's `tsconfig.json` names, which are those its tools run it with
+  (`node --conditions source`), so a workspace whose packages export their source by one
+  (`"source": "./src/index.ts"`) checks before anything is built.
   It is settled as the program starts, before its entry code runs.
 - Each name is the module's export of that name. A CommonJS module's `module.exports` is its
   `default`: `import from "lodash" { default as _ }` is the form to write, and `_.chunk` its
   function. Node does not infer a named export for every property. In this case
   `import from "lodash" { chunk }` raises `ImportError: cannot import name 'chunk' from 'lodash'`
   as the program starts. Checking catches that only where the package has declarations
-  (`@types/lodash` makes it E1145); without them the import passes `neojac check`.
+  (`@types/lodash` makes it E1145); without them the import passes `exojac check`.
 - `import "pkg";` imports a module for its effect.
 - `node:` names Node's built-in modules (`node:path`, `node:fs/promises`, `node:events`, ...).
 - The program reads its packages from the tree's `node_modules` in the project as it runs,
@@ -131,29 +134,37 @@ graph import {
   `export default function reset`. A wire naming `reset` is E1145. Write
   `default def:pub reset` to export both `default` and `reset`. A Jac module can
   always use the declaration's name within its access rules. What a JavaScript file
-  imports is the module's forwarder, which gives exactly the module's names: its public
+  imports gives exactly the module's names: its public
   functions, and its globals of a function type, by their faces as JavaScript calls them (below),
   its classes, other globals and types as they are, and nothing of its own (`:priv` names, the
-  module's machinery). In a laid tree ([A project's own suites](../toolchain/test.md#a-projects-own-suites))
-  the forwarder of a ported module has the source's own name and extension (`util.ts`,
-  `main.tsx`, `counter.mts`), a TypeScript module typed by the module's face where the source was
-  TypeScript, and the face is laid with the emission in the laid tree's `.jac/`, not among the
-  tree's files. A forwarder may declare a fixed value (`export const LIMIT = $m.LIMIT`)
-  or re-export a binding (`export { Route } from "./.jac/login"`). A binding stays live
+  module's machinery). A module [`exojac port`](../toolchain/port.md) made is emitted at its
+  source's place, as a module of the source's own kind that declares and exports the source's
+  names. In a laid tree ([A project's own suites](../toolchain/test.md#a-projects-own-suites))
+  it has the source's own name and extension (`util.ts`, `main.tsx`, `counter.mts`), and where
+  the source was TypeScript its code carries its types. A binding stays live
   as its module updates the value. The Jac source itself stands at its place too, a link
   to the project's file, and the source maps name it there, so a test runner reports a ported
   test's failure at `tests/login.spec.jac:24:5`. The laid tree's top
   links the project's entries beside the tree, so a path that leaves the tree (`../../.env`)
-  reaches the project's own file. In a node space the forwarder starts the requested
-  module and its dependencies. Loading a library module leaves unrelated modules alone.
+  reaches the project's own file. Loading a ported module runs it and
+  what it imports, in the order the source did, whoever imports it. Loading another Jac module of
+  a node space starts that module and its dependencies. Loading a library module leaves unrelated
+  modules alone.
   A JavaScript file can therefore sit between two Jac modules in a chain of imports.
   Several callers share one initialization of each dependency. An ES module waits for
   asynchronous startup before exposing the values to its importers. In a browser space
-  the bundler resolves the import to the forwarder ([Vite](../apps/ui-bindings.md#vite)),
+  the bundler resolves the import to the emitted module ([Vite](../apps/ui-bindings.md#vite)),
   and the module starts as the bundle imports it.
+- **A file of an npm workspace imports a Jac module of another of its trees** the same way, by the
+  file's path: `scripts/check.ts` at the workspace's root and `packages/bench/run.ts` each write
+  `import { sum } from "../packages/core/src/sum.js";` or `"../core/src/sum.js"` for the module
+  `packages.core.src.sum`, though each tree is a space of its own. The trees are laid together
+  ([A project's own suites](../toolchain/test.md#a-projects-own-suites)), so the file is there. A
+  JavaScript file of a space outside the module's workspace that imports it by path is E5090.
 - **Check what each code generator reads.** A generator that scans source for
   `export const Route = createFileRoute(…)` can miss a route that an ordinary
-  import finds through a forwarder. If you still generate the route tree, keep the
+  import finds: a ported module declares `Route` as a constant, of the value the
+  source gave it, in the code exojac emits. If you still generate the route tree, keep the
   route declarations and the generated tree in TypeScript. You can port the
   components and services they import independently. If you port the declarations
   and the tree together, remove the route generator from the build and maintain
@@ -165,15 +176,15 @@ graph import {
   module's face to TypeScript, as a C header beside a module is its face to C: TypeScript reads
   the module's types there, and a type a TypeScript file imports of the module is held to it. It
   is no module of the project (not a module `kinds.d`), and an app or a laid tree carries it
-  beside the module's JavaScript. [`neojac port`](../toolchain/port.md) writes it of a module it
+  beside the module's JavaScript. [`exojac port`](../toolchain/port.md) writes it of a module it
   made from TypeScript, as TypeScript's own declaration output for the source. A `.d.ts` file of
   the project's own holds no code, and is never ported.
 - **A package can name a TypeScript source in its export map.** Suppose the package
   `kit` maps `"."` to `{ "source": "./src/index.ts" }` and its `tsconfig.json` lists
-  `"source"` in `customConditions`. Run `neojac port --check src/index.ts`, then
-  `neojac port src/index.ts`. A consumer that still writes `import { bump } from "kit"`
+  `"source"` in `customConditions`. Run `exojac port --check src/index.ts`, then
+  `exojac port src/index.ts`. A consumer that still writes `import { bump } from "kit"`
   resolves to `src/index.jac` through `src/index.d.ts`. Its npm scripts load the
-  `src/index.ts` forwarder. The same package condition applies when a later run
+  module laid at `src/index.ts`. The same package condition applies when a later run
   ports the consumer.
 - **A star re-export keeps unambiguous names.** When both `export * from "./a.js"`
   and `export * from "./b.js"` provide `count` from the same declaration, the module
@@ -197,14 +208,22 @@ graph import {
   TypeScript usually inlines reads of a `const enum` and drops the import when it
   has no other use. `preserveConstEnums` keeps the object. With `isolatedModules`
   the reads go through the object, so the importing module also starts its provider.
-- **A face is held to its module.** `neojac check` has TypeScript read it, and each name it
-  declares must be one the module gives (E2313), each name the module gives one it declares
-  (E2314), and each of the same kind, a value or a type (E2315). A module with no face of its
-  own still has one for TypeScript, its forwarder's names, each `any`.
+- **A face is held to its module.** `exojac check` has TypeScript read it, and each value it
+  declares must be one the module gives (E2313), each value the module gives one it declares
+  (E2314), and each of the same kind, a value or a type (E2315). A type it declares is a name of
+  the module, typed `any` in Jac, which the module does not write again: a wire or an import may
+  name it. A module with no face of its
+  own still has one for TypeScript, the names it gives, each `any`.
+- **A bundler keeps only what it uses of Jac's runtime.** The modules under `@jac/` do nothing
+  when they load that another module could see: each value is a declaration, or a call marked
+  `/*#__PURE__*/`. Rollup and esbuild drop the parts no module of a bundle reaches. A build
+  that lowers classes to functions first (Babel for browsers without `class`) writes each
+  class's static field as an assignment, which a bundler keeps, and the runtime's classes
+  with it: about 18 kB of a bundle, compressed.
 - **A CommonJS file** (`.cjs`, or a `.js` where Node reads the place as CommonJS) that `require`s
-  a CommonJS forwarder gets the module's default when it has one, otherwise its named
+  a Jac module emitted as CommonJS gets the module's default when it has one, otherwise its named
   exports. Calling `require` on an ES module follows Node's ES module rules. Its
-  namespace has no extra `module.exports` property. A CommonJS forwarder cannot wait for
+  namespace has no extra `module.exports` property. A CommonJS module cannot wait for
   asynchronous startup ([E2392](../reference/diagnostics/e23.md#e2392)). To keep
   `require` synchronous, put the awaited work in an exported async function.
 - **An ES import of CommonJS** gets the same object as `require` through both
@@ -295,10 +314,9 @@ graph import {
   properties already assigned on `exports` in their original order. Later writes
   to that same object remain visible to callers holding it.
 - **A Node entry can stay in JavaScript or TypeScript.** When you migrate a dependency,
-  `neojac run` still runs the entry named in the space as Node's main module. A caller
-  that imports `./reader.mjs` keeps that path. The forwarder there takes JavaScript
-  arguments, including defaults and rest parameters. The compiler gives its internal
-  Jac implementation a separate filename.
+  `exojac run` still runs the entry named in the space as Node's main module. A caller
+  that imports `./reader.mjs` keeps that path. The module there takes JavaScript
+  arguments, including defaults and rest parameters.
 - **A TypeScript caller may import by source extension.** When you port
   `counter.ts`, a retained entry can still say `import { bump } from "./counter.ts"`.
   In an ordinary Node build, the compiler updates that import in the output copy to
@@ -308,15 +326,15 @@ graph import {
   valid for the emitted files or use a [laid tree](../toolchain/test.md#a-projects-own-suites)
   to keep the source paths. The project files stay unchanged.
 - **`js_meta()` returns the module’s own `import.meta` object.** Aliases see the
-  same object and changes to its properties. With a forwarder, `url`, `filename`
-  and `dirname` give the forwarder’s location. This lets a worker start the same
+  same object and changes to its properties. Its `url`, `filename`
+  and `dirname` give the emitted module’s location: in a ported module's case its source's place. This lets a worker start the same
   module in its own thread with `new Worker(js_meta().filename)`. In Node,
-  `js_meta().main` is true when Node starts that forwarder as its entry.
+  `js_meta().main` is true when Node starts that module as its entry.
   Port uses these properties for CommonJS `__filename` and `__dirname`.
   In a CommonJS module in a Node space, `require.main === module` compares
   the current `main` of the wrapper's `require` with the wrapper's `module`.
   A change to `require.main` through a saved loader affects that comparison.
-- **Node resolves imports from the forwarder’s directory.** In a laid tree,
+- **Node resolves imports from the source's directory.** In a laid tree,
   `import()` and `import.meta.resolve()` still find a sibling by relative path.
   Node looks for packages in the same order as in the original tree. Both operations
   use Node’s import conditions, even if a package gives `require` another entry.
@@ -335,7 +353,7 @@ graph import {
 
 ## How names are checked
 
-neojac reads a package's TypeScript declarations: its own `.d.ts` files, or those of
+exojac reads a package's TypeScript declarations: its own `.d.ts` files, or those of
 `@types/<pkg>` when it ships none. It resolves the package as an ES import does, under the
 `import` condition, so a package with separate ES and CommonJS builds is checked against its ES
 build's declarations.
@@ -349,7 +367,7 @@ build's declarations.
   as the program runs, an `AttributeError` when the object has no such property.
 - Types are not checked. The declarations' parameter and return types are not applied to a call,
   whether the function is a named import (`nanoid` of `import from "nanoid" { nanoid }`) or a
-  member of a default import (`_.kebabCase`): `nanoid("ten")` passes `neojac check`, and so does
+  member of a default import (`_.kebabCase`): `nanoid("ten")` passes `exojac check`, and so does
   `n: int = _.kebabCase("A B")`. A call's result is a JavaScript value, converted where a Jac type
   is wanted ([below](#javascripts-values-in-jac)); that one is a `TypeError` as the program runs
   (`expected int, found str`). Annotate what a call returns with the type it is.
@@ -359,8 +377,8 @@ build's declarations.
   E1030. JavaScript's `Number` is `globalThis.Number`, as every global is `globalThis`'s:
   `globalThis.Number.isNaN(x)`, `globalThis.Number.MAX_SAFE_INTEGER`.
 
-neojac reads declarations with TypeScript 6.0.3, which it fetches the first time it needs it: that
-first check needs the network.
+exojac reads declarations with the TypeScript 7.1 it is built with, so a check needs no Node and no
+network for it.
 
 ## JavaScript's values in Jac
 
@@ -510,8 +528,8 @@ def summed(*, a: int = 1, b: int = 2, **more: any) -> int {
 
 with entry {
     calls = runInThisContext(
-        "(f, g) => [f.length, g.length, f(1, { page: 'p' }), f(2, { page: 'q', n: 5, more: 0 }), "
-        "g(), g({ b: 5, c: 1 })].join(' / ')",
+        "(f, g) => [f.length, g.length, f(1, { page: 'p' }), f(2, { page: 'q', n: 5, "
+        "more: 0 }), g(), g({ b: 5, c: 1 })].join(' / ')",
     );
     print(calls(opened, summed));
 }
@@ -611,12 +629,14 @@ obj Thing {
 
 with entry {
     kind = runInThisContext(
-        "(x) => x === null ? 'null' : Array.isArray(x) ? 'array' : x instanceof Map ? 'map' : "
-        "Buffer.isBuffer(x) ? 'buffer' : typeof x",
+        "(x) => x === null ? 'null' : Array.isArray(x) ? 'array' : x instanceof Map ? "
+        "'map' : Buffer.isBuffer(x) ? 'buffer' : typeof x",
     );
     keyed: dict[any, any] = {1: "a"};
     print(kind(None), kind(JsNull), kind(True), kind(5), kind(1.5), kind("s"));
-    print(kind([1]), kind((1, 2)), kind({"a": 1}), kind(keyed), kind(b"ab"), kind(Thing()));
+    print(
+        kind([1]), kind((1, 2)), kind({"a": 1}), kind(keyed), kind(b"ab"), kind(Thing())
+    );
     back = runInThisContext("(x) => x");
     t = Thing(x=7);
     print(back(t) is t, back(None) is None, back(JsNull) is JsNull);
@@ -658,7 +678,7 @@ They do not add properties to the class or appear in `Object.getOwnPropertyNames
 ## JavaScript's own operators: the `js` module
 
 Jac's operators mean what Jac says of Jac's types. Where a program needs what JavaScript does
-with values of any type (code `neojac port` made of untyped JavaScript, or of TypeScript where a
+with values of any type (code `exojac port` made of untyped JavaScript, or of TypeScript where a
 value TypeScript took on trust reaches it), the runtime's `js`
 module gives JavaScript's own operations, each a function. Natively each runs in the program's
 Node. On a JavaScript host most are one of JavaScript's operators or forms, and a call of one is
@@ -668,9 +688,16 @@ written as that operator where it stands, with nothing imported for it: `js_add(
 `js_shr`, `js_ushr`, `js_band`, `js_bor`, `js_bxor`, `js_same`, `js_loose_eq`, `js_in`, `js_item`,
 `js_set_item`, `js_delete`, `js_arguments`, `js_import`, `js_meta` and `js_new_target`, `js_method`,
 `js_global` and `js_set_global` where the method's or the global's name is written as a string,
-and `new(C, ...)`.
+and `new(C, ...)`, which needs no import.
 The others are functions of the JavaScript host's runtime. `JsNull` is written there as
 JavaScript's `null` itself.
+
+A call of a method that TypeScript's declarations give a global, such as
+`js_global("Object").defineProperty(...)`, `JSON.stringify(x)` or
+`js_method(js_global("Number"), "isInteger", n)`, is written as that call of JavaScript's. A
+bundle then keeps nothing of the methods Jac gives a `list`, a `dict` or a `str` for it. A method
+the declarations do not give is looked up when the call runs, and raises `AttributeError` where
+the global has none.
 
 With a literal name such as `js_set_global("status", value)`, a JavaScript host can
 emit the assignment `status = value` directly. Local Jac names stay separate. A
@@ -696,12 +723,13 @@ of the host's global object. For a missing property, `globalThis.status` gives
 | `js_array_append(a, value)` | Defines a new own element at the end of the JavaScript array. An inherited setter for that index never runs. |
 | `js_array_extend(a, source)` | Reads the source iterator once in order and defines each value at the end of the array. Spreading a sparse array reads each missing slot as a value. |
 | `js_typeof(x)` | `typeof x` |
-| `js_item(o, k)`, `js_set_item(o, k, v)` | Read `o[k]` or assign `o[k] = v` in strict code. A rejected write throws `TypeError`. |
+| `js_item(o, k)`, `js_set_item(o, k, v)` | Read `o[k]` or assign `o[k] = v` in strict code. A rejected write throws `TypeError`. Of one of Jac's dicts they read and change the dict's own items. |
 | `js_try_set_item(o, k, v)` | Assign `o[k] = v` in non-strict code. The result is `v` even for a read-only property or a proxy that returns false. A setter or proxy that throws still raises its exception. |
 | `js_delete(o, k)` | `delete o[k]` in strict code: `True`, a `TypeError` where the property cannot be removed |
 | `js_try_delete(o, k)` | `delete o[k]` in non-strict code. Returns `False` for a non-configurable property |
 | `js_key(k)` | Converts `k` to a JavaScript property key once. A symbol stays a symbol. |
 | `js_spread(target, source)` | Copies the source's own enumerable properties onto the target in the order of an object spread. Each property becomes a writable data property, even if the target had a setter for that key. Returns the target. |
+| `js_entries(o)` | The source's own enumerable properties, symbols among them, as a list of `(key, value)`. `js_object(*js_entries(o), ("a", 1))` is `{ ...o, a: 1 }`. `None` and `JsNull` have none. |
 | `js_proto(target, prototype)` | Applies an object literal's `__proto__` initializer. An object or `JsNull` sets the prototype. Other values leave it alone. Returns the target. |
 | `js_destructure(o)` | Returns the original value for an object pattern. Raises `TypeError` for `JsNull` or `None` before any computed key or default runs, even for `{}`. |
 | `js_rest(o, keys)` | The `...rest` of the pattern `{ a, b, ...rest } = o` whose other names `keys` lists: a new object of `o`'s own enumerable properties but those |
@@ -715,12 +743,13 @@ of the host's global object. For a missing property, `globalThis.status` gives
 | `with JsUnpack(o) as items { ... }` | Opens the iterator once. Use `items.take()` for each value, `items.take(False)` for a hole and `items.rest()` for the remaining values. A missing value is `None`. Evaluate each default before taking the next item. Leaving the block closes an unfinished iterator. If a default throws, its exception survives a failure during close. |
 | `js_arguments()` | A JavaScript method’s original `arguments` object. It includes extra arguments and keeps omitted arguments distinct from explicit `undefined` values. |
 | `js_node_builtin(spec)` | Loads a Node built-in by name, with or without the `node:` prefix as supported by Node. Returns `None` for a name Node does not recognize as a built-in. |
-| `js_import(specifier, options)` | A dynamic import in the calling JavaScript module. It returns a promise for the module namespace. Pass `None` for no options. In an npm tree, relative paths start at the forwarder. |
-| `js_meta()` | The calling module's `import.meta`: its `url`, `filename`, `dirname` and `main`, the forwarder's place where JavaScript runs the module through one, and every other member the module's own (`js_meta().env`), as a bundler rewrites it ([above](#a-projects-own-javascript)) |
+| `js_import(specifier, options)` | A dynamic import in the calling JavaScript module. It returns a promise for the module namespace. Pass `None` for no options. In an npm tree, relative paths start at the module's own place. |
+| `js_meta()` | The calling module's `import.meta`: its `url`, `filename`, `dirname` and `main`, and every other member (`js_meta().env`), as a bundler rewrites it ([above](#a-projects-own-javascript)) |
 | `js_new_target()` | `new.target` of the call that reached the function it is written in: the function JavaScript called with `new`, else `None` ([below](#a-class-with-a-javascript-base)) |
 | `js_global(name)` | Read a JavaScript global. A missing binding throws `ReferenceError`. A binding whose value is `undefined` gives `None`. |
 | `js_set_global(name, value)` | Assign the JavaScript global in strict mode and return the value supplied to JavaScript. A missing binding throws `ReferenceError` after the value expression runs. Use `js_set_item(globalThis, name, value)` to create a property. |
 | `js_as_method(f, key)` | An object literal's method of `key` made of `f`, which takes the object, JavaScript's `this`, as its first parameter: `{ m(x) { ... } }` is `("m", js_as_method(m, "m"))` among `Object.fromEntries`' entries. Its `name` is the key's, JavaScript cannot construct it (`new o.m()` is a `TypeError`), and of a generator function it is a generator method |
+| `js_accessor(read, write = None)` | An object literal's getter and setter, written as an entry's value of `js_object`: `{ get n() { ... }, set n(v) { ... } }` is `js_object(("n", js_accessor(get_n, set_n)))`. Each function takes the object, JavaScript's `this`, as its first parameter. `None` in place of one leaves it out. JavaScript names them `get n` and `set n`. Anywhere else than in an entry it is E5095 |
 | `js_arrow(f, name)` | Marks a fresh Jac function as an arrow before handing it to JavaScript. JavaScript sees the supplied name and the function’s arity. It cannot construct the function with `new`. Aliases keep the same identity. The ported body captures its lexical `this` |
 | `js_named(f, key, prefix = "")` | `f`, whose JavaScript `name` is the one JavaScript gives a function of the name or key `key`: a string the string, a symbol its description in brackets (`[Symbol.iterator]`), or nothing where it has none; with `prefix` `"get"` or `"set"`, an accessor's, `"get k"`. A Jac function has a JavaScript `name` where it crosses to JavaScript, and that is the name its face is given; a function JavaScript made is named in place |
 | `js_prototype(f)` | `f.prototype`: of a Jac function, that of the face JavaScript calls with `new` (JavaScript's `f.prototype.m = ...` is `js_prototype(f).m = ...`); on a JS host only, a `RuntimeError` natively |
@@ -799,11 +828,78 @@ without waiting for asynchronous disposers. If cleanup then fails, Node receives
 the final error on its callback queue after all disposers have run. Calling
 `close()` again does not restart cleanup.
 
+## A space whose values are JavaScript's own
+
+A module of a JavaScript space holds Jac's values, and what crosses to JavaScript is converted, as
+[Jac's values in JavaScript](#jacs-values-in-javascript) says. A space can hold JavaScript's own
+values instead. Its table in `jac.toml` says so:
+
+```toml
+[spaces.tools]
+values = "host"
+```
+
+It suits a space whose code works on JavaScript's values from end to end, such as a package that
+JavaScript programs import. [`exojac port`](../toolchain/port.md) writes the key for a space it
+translates. `values = "jac"` is the default.
+
+A function of such a space is a plain JavaScript function. JavaScript calls it with no conversion
+of its arguments or its result, and Jac code of the space calls JavaScript the same way. Each
+operation of [`js`](#javascripts-own-operators-the-js-module) gives the same result as in any other
+space, and is written as the operator itself: `js_add(a, b)` is `a + b`. A module that uses nothing
+else of the runtime loads no other part of it.
+
+The rest of Jac means what it means elsewhere, but for what a plain JavaScript function cannot
+keep:
+
+| In such a space | What happens |
+|---|---|
+| An argument given by its name to a function known only at run time: `f: any = scaled; f(times=2.0)` | E1246: the function keeps no names for its parameters. A call of a function exojac knows, `scaled(times=2.0)`, binds the names while compiling |
+| A function that takes `*rest` and also `**named` or a keyword-only parameter | E1296 |
+| A call through a value of type `any` with too few arguments, or too many | Each one left out is None, or its parameter's default, and what is left over is dropped, as JavaScript does. A call of a function exojac knows is still held to its parameters (E1050, E1051) |
+| `send`, `throw` or `close` on a coroutine | E1030: an `async def` is an async function of JavaScript's, and its coroutine a promise |
+| The first `send(v)` of a generator, with a `v` that is not None | `v` is dropped, as JavaScript drops it, where another space raises `TypeError` |
+| A member of a None that a declared type allows: `n.next` of an `n: Item \| None` | JavaScript's `TypeError`, where another space raises `AttributeError` |
+| `x.shown()`, where `x` is `any` and `shown` is a `static has` of its class | JavaScript's `TypeError`, as it finds no static member through an instance. Call it through the class, or through a value of the class's type |
+| `x.missing()`, where `x` is `any` and has no such method | JavaScript's `TypeError`, where another space raises `AttributeError` |
+| `repr` of a method taken from an object | `<function ...>`, with no word of the object |
+
+A [component](../apps/components.md) works in such a space as in any other, with each UI library.
+
+Another space can hold Jac's values in the same program. Between the two, a dict, a list or a tuple
+that is given as an `any` (an argument, a result, a field or an item of a `list[any]`) stays one
+value, and the space whose values are JavaScript's holds its face: an object with the dict's items,
+or a `Map` where a key of the dict is no str, and an array of the list's items. A value has one
+face, so `===` finds it equal to itself, and each side sees what the other changes:
+
+<!-- example: not checked: two modules, each of a space of its own -->
+```jac
+# in the space with values = "host"
+def put(d: any) { js_set_item(d, "seen", True); }
+
+# in the other
+d: dict[str, any] = {"name": "ada"};
+put(d);
+print(d);    # {'name': 'ada', 'seen': True}
+```
+
+Given back, the value is the dict or the list itself. The face of a tuple cannot be changed. The
+face of a dict or a list cannot be frozen, takes no accessor property, and is a `Proxy`, which
+`structuredClone` and `postMessage` refuse: call those where the values are Jac's, which hands them
+a copy. The items of a list are read through its face at a cost; a `list[float]`, or a
+list of any other scalar or class, is its own face and costs nothing. Where an `any` holds an
+object, a field declared a list of dicts (`has rows: list[dict[str, int]]`) is read as that list,
+and JavaScript's operations find no items in the dicts it gives: read it through a value of the
+class's type. A function of the space that
+is called through a value of type `any` is any JavaScript function to its caller, and is given a
+copy, as [above](#jacs-values-in-javascript).
+
 ## Constructing a JavaScript class
 
 In a Node or browser space, a `class` without a base is a JavaScript class. Its `init`
 runs when JavaScript calls `new`, including when the caller is a file that stays JavaScript.
-Calling the class from Jac constructs it the same way. An `obj` without a base keeps
+Calling the class from Jac constructs it the same way, and an argument given by its name goes
+to `init`'s parameter of that name. An `obj` without a base keeps
 Jac's field constructor and value equality.
 
 A concrete public method on the constructor can share its name with a
@@ -1071,12 +1167,15 @@ with entry {
         }
     }
     try {
-        runInThisContext("(() => { const e = new Error('x'); e.code = 'ENOENT'; throw e; })()");
+        runInThisContext(
+            "(() => { const e = new Error('x'); e.code = 'ENOENT'; throw e; })()"
+        );
     } except RuntimeError as e {
         print(js_error(e).code);
     }
     catcher = runInThisContext(
-        "(f) => { try { f(); } catch (e) { return e.constructor.name + ': ' + e.message; } }"
+        "(f) => { try { f(); } catch (e) { return e.constructor.name + ': ' + "
+        "e.message; } }",
     );
     print(catcher(lambda (*rest: any) -> any { raise ValueError("bad value"); }));
     try {
@@ -1146,63 +1245,65 @@ end of entry
 timer fired
 ```
 
-## neojac node, npm and npx
+## exojac node, npm and npx
 
-`neojac node` runs Node 26 with its own command line, and `neojac npm` and `neojac npx` run the npm
+`exojac node` runs Node 26 with its own command line, and `exojac npm` and `exojac npx` run the npm
 it ships:
 
 ```sh
-neojac node -e 'console.log(process.version)'
-neojac node app.ts                 # TypeScript's types stripped, as Node does
-neojac npm ls
-neojac npx tsc --version
+exojac node -e 'console.log(process.version)'
+exojac node app.ts                 # TypeScript's types stripped, as Node does
+exojac npm ls
+exojac npx tsc --version
 ```
 
-- Node is built from source by neojac, and neojac carries it once, as one shared library
+- Node is built from source by exojac, and exojac carries it once, as one shared library
   (`libneojac-node.so`, `libneojac-node.dylib` on macOS, `libnode.dll` on Windows): its own C++
-  and libuv compiled by neojac, V8, ICU with every locale's data, and the OpenSSL, zlib,
+  and libuv compiled by exojac, V8, ICU with every locale's data, and the OpenSSL, zlib,
   Zstandard, SQLite and libffi the toolchain also gives CPython, which the library keeps to
-  itself. The release's build links it, so nothing is linked on your machine. neojac runs it as
+  itself. The release's build links it, so nothing is linked on your machine. exojac runs it as
   a part of itself, in its own process, and a Jac program that imports from npm links the same
   library and has a copy beside it
-  ([The store](../toolchain/store.md#what-neojac-writes-out-of-itself)). Its
+  ([The store](../toolchain/store.md#what-exojac-writes-out-of-itself)). Its
   built-in modules are all there, `node:worker_threads`,
   `node:zlib`'s Brotli and `node:sqlite`'s sessions among them, and so is `Temporal` (dates,
   durations, time zones' rules and other calendars).
-- `node` is a name in the store that links back to neojac (`names/<id>/node/node`, alone in its directory), which started
+- `node` is a name in the store that links back to exojac (`names/<id>/node/node`), which started
   by that name is that Node; it is the path `process.execPath` names, by which npm and
-  `child_process` start Node again. `neojac node`, `npm` and `npx` put its directory
-  first on `PATH`, so a script npm runs finds `node` there.
-- npm is the one Node ships, which neojac carries (`lib/node/npm/`) and writes out in its store the
-  first time it is run. In a Jac project, `neojac npm`
-  and `neojac npx` run in an npm tree of `jac.toml`, in its directory, and `jac.toml` and `jac.lock`
+  `child_process` start Node again. `npm` and `npx` are links beside it, as Node's own
+  install has them, and started by those names exojac is `exojac npm` and `exojac npx`.
+  `exojac node`, `npm` and `npx` put that directory first on `PATH`, so a script npm runs finds
+  `node`, `npm` and `npx` there: `"test": "npm run build && node test.js"` runs as it stands.
+- npm is the one Node ships, which exojac carries (`lib/node/npm/`) and writes out in its store the
+  first time it is run. In a Jac project, `exojac npm`
+  and `exojac npx` run in an npm tree of `jac.toml`, in its directory, and `jac.toml` and `jac.lock`
   take what they wrote there ([Packages](../toolchain/packages.md#running-npm)). Where there is no
   `jac.toml`, they are npm as it is anywhere.
 - Node exports Node-API, Node's C++ API, V8's and libuv's (what their headers mark for export), as
   Node's own Windows build does. So the native addons packages ship load as they do on Node:
   Node-API addons, and V8 addons built against the same C++ library, libc++ ([on
   Windows](#platforms-and-size), those that find Node by a name it has there). Their headers are
-  neojac's `lib/node/include/node/`, which a C module's table names `{lib}/node/include/node` and
-  which neojac's own compilers read in its store, beside the pages `neojac docs --path` names,
+  exojac's `lib/node/include/node/`, which a C module's table names `{lib}/node/include/node` and
+  which exojac's own compilers read in its store, beside the pages `exojac docs --path` names,
   whether or not they have been written out there; build one with
-  [`neojac cc`](c-and-cpp.md) (`-shared -fPIC` on Linux,
+  [`exojac cc`](c-and-cpp.md) (`-shared -fPIC` on Linux,
   `-bundle -undefined dynamic_lookup` on macOS, and on Windows `-shared -lnode` with `-L` naming
   `lib/node/windows-x86_64/lib/`, beside those headers, where Node's import library is). An addon
   of Node's C++ API and V8's (`node.h`,
-  `v8.h`) builds with `neojac c++` as node-gyp builds one: in C++20, with the module's name
+  `v8.h`) builds with `exojac c++` as node-gyp builds one: in C++20, with the module's name
   defined.
-- A project's own addon is a C module's: `neojac absorb --record` writes its table from its
-  node-gyp build, and neojac builds it from then on ([Recording a
-  build](../toolchain/packages.md#recording-a-build)). `neojac port` takes its C++ to Jac, native
+- A project's own addon is a C module's: `exojac absorb --record` writes its table from its
+  node-gyp build, and exojac builds it from then on ([Recording a
+  build](../toolchain/packages.md#recording-a-build)). `exojac port` takes its C++ to Jac, native
   code that the C module holds and no npm tree's space takes, and the addon is then built from
   that Jac with the C that stays, exporting Node-API's entry points
   ([port](../toolchain/port.md#in-a-project)). Built from the Jac, it builds for any target:
-  `neojac build package.json --target linux-aarch64` makes the tree's addons for that platform
+  `exojac build package.json --target linux-aarch64` makes the tree's addons for that platform
   from macOS, where an addon still built from C and C++ is built only on the system it is for
   (E5090).
-- An addon neojac builds defines Node-API's entry, `napi_register_module_v1` (`NAPI_MODULE_INIT`
+- An addon exojac builds defines Node-API's entry, `napi_register_module_v1` (`NAPI_MODULE_INIT`
   defines it). One that registers itself from a static constructor instead, as V8's
-  `NODE_MODULE`, NAN and older Node-API headers make one, is refused by name (E5090): neojac does
+  `NODE_MODULE`, NAN and older Node-API headers make one, is refused by name (E5090): exojac does
   not build that form yet.
 - A C library a package vendors (`deps/sqlite3`, a C module of its own) is linked into the addon
   by the addon's row, `links = ["deps/sqlite3"]`, which the record writes, and never left to
@@ -1216,36 +1317,36 @@ neojac npx tsc --version
   it exports: a SQLite loadable extension in the tree gives `sqlite3_extension_init`.
 
 ```sh
-neojac c++ -std=c++20 -DNODE_GYP_MODULE_NAME=hello -bundle -undefined dynamic_lookup \
-    -I "$(dirname "$(neojac docs --path)")/lib/node/include/node" hello.cc -o hello.node
-neojac node -e 'console.log(require("./hello.node").hello(14))'
+exojac c++ -std=c++20 -DNODE_GYP_MODULE_NAME=hello -bundle -undefined dynamic_lookup \
+    -I "$(dirname "$(exojac docs --path)")/lib/node/include/node" hello.cc -o hello.node
+exojac node -e 'console.log(require("./hello.node").hello(14))'
 ```
 
 ## Platforms and size
 
-neojac carries Node for Linux (x86_64 and arm64), macOS on Apple silicon and Windows on x86_64. A
-program can import JavaScript only when it is built for the platform neojac runs on, with that
+exojac carries Node for Linux (x86_64 and arm64), macOS on Apple silicon and Windows on x86_64. A
+program can import JavaScript only when it is built for the platform exojac runs on, with that
 platform's Node; a build for another platform refuses each such import (E5090).
 
 On Windows an addon finds Node's API by the module that exports it, where on Linux and macOS
-its names bind to whichever loaded library defines them. neojac's Node is there by both names
+its names bind to whichever loaded library defines them. exojac's Node is there by both names
 addons look for:
 
 - `libnode.dll`, the name a shared Node has on Windows, which an addon built by GNU tools imports.
-  neojac loads Node as a library of that name, and `lib/node/windows-x86_64/lib/libnode.dll.a` is
-  its import library, which an addon built with `neojac cc` links (`-lnode`).
+  exojac loads Node as a library of that name, and `lib/node/windows-x86_64/lib/libnode.dll.a` is
+  its import library, which an addon built with `exojac cc` links (`-lnode`).
 - The program that loaded the addon, which on Node is `node.exe`: where the addons that node-gyp
-  and Rust's napi build with Microsoft's tools look. `neojac` exports every name Node exports,
+  and Rust's napi build with Microsoft's tools look. `exojac` exports every name Node exports,
   each forwarded to `libnode.dll`, and so does a program that imports from npm, which has
   `libnode.dll` beside it.
 
 So a package's prebuilt Node-API addon loads there as on Node: rollup's, which vite bundles with,
 is one. What does not load or build there yet:
 
-- An addon of V8's C++ API that Microsoft's compiler built. neojac's Node is built by Clang with
+- An addon of V8's C++ API that Microsoft's compiler built. exojac's Node is built by Clang with
   mingw-w64 and exports its C++ names as that ABI spells them, which are not the names such an
   addon imports.
-- A project's own addon, the C module's above: `neojac build` does not link it with Node's import
+- A project's own addon, the C module's above: `exojac build` does not link it with Node's import
   library yet.
 
 A program that imports JavaScript has Node's library beside it, which is large: over 100 MB. The

@@ -619,8 +619,8 @@ obj Circle {
 ```
 
 A project may also select the lint rule `combine-has` (W3002), which reports
-a `has` directly after another with the same modifiers; `neojac fmt --fix`
-joins them. See `neojac docs combine-has`.
+a `has` directly after another with the same modifiers; `exojac fmt --fix`
+joins them. See `exojac docs combine-has`.
 
 ## Differences from Python and from the reference design
 

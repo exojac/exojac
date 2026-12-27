@@ -8,7 +8,7 @@ An **event handler** is a function given to an element's `on...` attribute (`onC
 `onSubmit`). The library calls it with the event when the event happens. A form's fields are
 **controlled**: each shows a piece of state, and its handler assigns that state from the event.
 State, handlers and the rest of a component are on [Components and JSX](components.md)
-(`neojac docs component`).
+(`exojac docs component`).
 
 ## A form
 

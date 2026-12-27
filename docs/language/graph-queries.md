@@ -95,7 +95,7 @@ the field with itself and is refused (W3040, see
 ## Queries with walkers
 
 The examples below work on one small tree of expressions. Its shape follows
-how the neojac compiler holds its own syntax trees: every kind of node extends
+how the exojac compiler holds its own syntax trees: every kind of node extends
 one base node type, children hang off a parent by one edge type, and each pass
 over the tree is a walker with an ability per kind of node.
 

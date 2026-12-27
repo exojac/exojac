@@ -1,35 +1,35 @@
 ---
 name: porting-from-the-reference-design
-description: Use when moving a program written for the reference design (jaclang, its `jac run`) to neojac, or when Jac code from the reference design's documentation or examples does not compile with neojac: the order of work, what neojac fmt --fix rewrites, the breaks that need hand edits with their codes, the meanings that changed silently, and what has no counterpart.
+description: Use when moving a program written for the reference design (jaclang, its `jac run`) to exojac, or when Jac code from the reference design's documentation or examples does not compile with exojac: the order of work, what exojac fmt --fix rewrites, the breaks that need hand edits with their codes, the meanings that changed silently, and what has no counterpart.
 ---
-# Porting a reference-design program to neojac
+# Porting a reference-design program to exojac
 
 ## When to use this
 
-Use it for code written for the reference design's `jac` (the Python-hosted jaclang): a project, a file, or a snippet from the reference design's documentation. neojac defines the language and fixes the reference design's warts as clean breaks, so most reference-design code needs edits. It assumes `writing-jac`. For a Python module, use `porting-from-python`; for a reference-design app with a server and pages, port the language here, then continue in `building-an-app` and `pages-and-components`.
+Use it for code written for the reference design's `jac` (the Python-hosted jaclang): a project, a file, or a snippet from the reference design's documentation. exojac defines the language and fixes the reference design's warts as clean breaks, so most reference-design code needs edits. It assumes `writing-jac`. For a Python module, use `porting-from-python`; for a reference-design app with a server and pages, port the language here, then continue in `building-an-app` and `pages-and-components`.
 
 ## Before you start
 
 ```sh
-neojac docs start/primer                # the language as neojac defines it
-neojac docs start/coming-from-the-reference-design       # every break from neojac: the old form, the new one, its code
-neojac docs search "Differences from jac"   # every page's section on what jac does differently
-neojac docs toolchain/lint              # the old spellings, and the probable mistakes now refused
+exojac docs start/primer                # the language as exojac defines it
+exojac docs start/coming-from-the-reference-design       # every break from exojac: the old form, the new one, its code
+exojac docs search "Differences from jac"   # every page's section on what jac does differently
+exojac docs toolchain/lint              # the old spellings, and the probable mistakes now refused
 ```
 
-Every language page ends with how it differs from the reference design; read that section for each construct the program leans on (`neojac docs walkers`, `neojac docs abilities`, `neojac docs connect`).
+Every language page ends with how it differs from the reference design; read that section for each construct the program leans on (`exojac docs walkers`, `exojac docs abilities`, `exojac docs connect`).
 
 ## Steps
 
 1. **Make it a project.** Put a `jac.toml` (it may be empty) at the program's top directory, so imports resolve and settings apply, and an `archwire.jac` beside it that places each module and declares the app (step 8; `starting-a-project`). Place the modules as `starting-a-project`, "Wire the modules", says, and open each with a docstring (`writing-jac`, step 2). **Never write `human_mode = true` in it, nor `kind = "fixtures"`, to keep the program's comments or to get out of the rules** (`writing-jac`, step 1).
 2. **Rewrite two of the reference design's spellings by hand:** `import:py os;` and `import:jac util;` (E0003, an import that names no module) are `import os;` and `import util;`, and the access tag `:protect` (E0182, a word that is no access tag) is `:prot`: `def:prot`, `walker:prot`.
-3. **Check it once to see the size of the job:** `neojac check main.jac`. The first report is syntax only; later phases appear as each is cleaned.
+3. **Check it once to see the size of the job:** `exojac check main.jac`. The first report is syntax only; later phases appear as each is cleaned.
 4. **Fix by hand the W3010 of an impl that renames a parameter or leaves its parameters out:** copy the declaration's signature into the impl. Step 5 rewrites an impl that differs from its declaration only in a type, a default or the return type.
-5. **Let the formatter rewrite the old spellings:** `neojac fmt --fix .` (or the files you are porting). It rewrites `def f()`, `def __init__`, `@staticmethod`, `@property`, stray `;`, `case (a, b):`, `sem x is`, missing enum commas, `hasattr`/`getattr` null tests and the rest, then formats. In a project it also applies the rules every project keeps: it moves each body into `impl/<module>.impl.jac` and deletes every comment and docstring but the one a module's file opens with. Before it does, put what they say that is worth keeping in the commit message or the project's README or docs.
-6. **Check again and fix the rest by hand,** first error first, using the table below and `neojac docs <code>`. Repeat until `check` is quiet.
+5. **Let the formatter rewrite the old spellings:** `exojac fmt --fix .` (or the files you are porting). It rewrites `def f()`, `def __init__`, `@staticmethod`, `@property`, stray `;`, `case (a, b):`, `sem x is`, missing enum commas, `hasattr`/`getattr` null tests and the rest, then formats. In a project it also applies the rules every project keeps: it moves each body into `impl/<module>.impl.jac` and deletes every comment and docstring but the one a module's file opens with. Before it does, put what they say that is worth keeping in the commit message or the project's README or docs.
+6. **Check again and fix the rest by hand,** first error first, using the table below and `exojac docs <code>`. Repeat until `check` is quiet.
 7. **Review the silent changes** (below): code that compiles in both and means something else.
-8. **Build, run and compare** with the reference design's output on the same input. A project is built by its apps: its `archwire.jac` declares the app `cli`, whose space starts at `main` (`starting-a-project`), then `neojac build cli -o main && ./main`.
-9. **Run the program's tests:** `neojac test` (`testing-and-formatting`). A test's name is a string: `test adds_up {` is `test "adds up" {`.
+8. **Build, run and compare** with the reference design's output on the same input. To run a project's program, use an app. Its `archwire.jac` declares the app `cli`, whose space starts at `main` (`starting-a-project`), then `exojac build cli -o main && ./main`.
+9. **Run the program's tests:** `exojac test` (`testing-and-formatting`). A test's name is a string: `test adds_up {` is `test "adds up" {`.
 
 A file in the reference design's spellings. Its first report:
 
@@ -73,7 +73,7 @@ with entry {
 }
 ```
 
-After one `neojac fmt --fix`, which also rewrote `__init__` and `@staticmethod` (a later phase would have reported them):
+After one `exojac fmt --fix`, which also rewrote `__init__` and `@staticmethod` (a later phase would have reported them):
 
 ```jac
 import from math { sqrt }
@@ -126,7 +126,7 @@ with entry {
 | Code | The reference design accepted | Write |
 |---|---|---|
 | W2001, W1100, W1051 | As warnings | They are errors: fix each |
-| W0060 | As a warning | Still a warning, which fails nothing: delete the stray string, or let `neojac fmt --fix` |
+| W0060 | As a warning | Still a warning, which fails nothing: delete the stray string, or let `exojac fmt --fix` |
 | E1490 | `@lru_cache def f`, any run-time decorator | `glob f = lru_cache(maxsize=32)(f_of);` |
 | E1452 | A local rebound to another type | Declare the union where it is first bound, or use a second name |
 | W1051 | `x = None` then a value; `defaultdict(list)`; `list()` | Annotate; `defaultdict(list[int])`; `list[int]()` |
@@ -142,7 +142,7 @@ with entry {
 | E1003 | A function that returns a value with no `->` | Declare the return type |
 | E1278 | `save(3);` of an `async def` | `await save(3);` |
 | W3035, W3024, W3025, W3040 | `x is 1`, a repeated `elif`, identical branches, `[?:T, f == f]` | `==`; remove the dead code; rename the variable |
-| E5090 | A `class` deriving from an `obj`, an enum alias or computed value, `can` outside an archetype, `spawn W()` alone, `[node a -->]` | Both `class` or both `obj` (a `class` is Python's plain class: `neojac docs archetypes`); literal values; abilities on a walker or node; `root spawn W()`; `[a -->]` |
+| E5090 | A `class` deriving from an `obj`, an enum alias or computed value, `can` outside an archetype, `spawn W()` alone, `[node a -->]` | Both `class` or both `obj` (a `class` is Python's plain class: `exojac docs archetypes`); literal values; abilities on a walker or node; `root spawn W()`; `[a -->]` |
 | E1277 | A typed walker's reports filled from a node's untyped ability | Report from the walker |
 | W2001 | `wrapping_add(a, b)` and the other `wrapping_*` builtins | The operators `a +% b`, `-%`, `*%` |
 
@@ -163,14 +163,14 @@ These compile in both and mean something else. Search the code for each:
 
 ## What a correct result looks like
 
-`neojac check main.jac` and `neojac fmt --check .` are quiet, `neojac test` passes, and the built program prints what the reference design's run printed, except where a silent change above explains the difference.
+`exojac check main.jac` and `exojac fmt --check .` are quiet, `exojac test` passes, and the built program prints what the reference design's run printed, except where a silent change above explains the difference.
 
 ## Mistakes to expect
 
 - Running `fmt --fix` before reading the first report: fine, but read the second report in full; the hand edits are there.
-- Editing to restore the reference design's meaning (a shim, a flag): port the program to neojac's meaning instead.
-- Porting the reference design's server decorators (`@schedule`, `@job`, `@restspec`) as they were: they are built-in decorators here, said without an import, with other arguments (`@schedule(interval=60.0)`), and a job is started with `flow` (`neojac docs apps/stdjac-server`).
-- Porting byllm's options as they were: a `by llm()` method stays a method, and its tools are `tools=[self.read_file]`, described by `sem Reviewer.read_file = "...";`. `parallelize` and `mark_serialize` are gone: declare each tool that only reads `@reads` (from `jaclang.comptime`), and the rest run alone, in order. `compaction_enabled` is `latest_turns(history, most)`, and a call's cost is `ByUsage.cost`, by the `rates` `jac.toml` gives the plugin (`neojac docs llm`).
+- Editing to restore the reference design's meaning (a shim, a flag): port the program to exojac's meaning instead.
+- Porting the reference design's server decorators (`@schedule`, `@job`, `@restspec`) as they were: they are built-in decorators here, said without an import, with other arguments (`@schedule(interval=60.0)`), and a job is started with `flow` (`exojac docs apps/stdjac-server`).
+- Porting byllm's options as they were: a `by llm()` method stays a method, and its tools are `tools=[self.read_file]`, described by `sem Reviewer.read_file = "...";`. `parallelize` and `mark_serialize` are gone: declare each tool that only reads `@reads` (from `jaclang.comptime`), and the rest run alone, in order. `compaction_enabled` is `latest_turns(history, most)`, and a call's cost is `ByUsage.cost`, by the `rates` `jac.toml` gives the plugin (`exojac docs llm`).
 - Porting `visit [-->] by llm(...)` over mixed nodes: the nodes are a list of one node type (E1574), so filter them (`[-->][?:City]`); `llm` is built in, and takes `select` and `intent`.
 - Porting a streamed model answer as polling: a `by` function declared `-> Iterator[ByEvent]` gives the answer as it is written, and a server function that returns an iterator sends it on as a stream.
 
@@ -178,12 +178,12 @@ These compile in both and mean something else. Search the code for each:
 
 | Question | Command |
 |---|---|
-| The language as neojac defines it | `neojac docs start/primer` |
-| Every break from the reference design, with its code | `neojac docs start/coming-from-the-reference-design` |
-| Old spellings and probable mistakes | `neojac docs toolchain/lint` |
-| One code | `neojac docs <code>` |
-| Walkers, abilities, reports in neojac | `neojac docs walkers`, `neojac docs abilities`, `neojac docs report` |
-| `by`, `sem`, `llm`, `visit ... by` | `neojac docs by`, `neojac docs visit by` |
-| Decorators | `neojac docs language/decorators` |
-| Interfaces and `dyn` | `neojac docs language/interfaces` |
-| Generics and bounds | `neojac docs language/generics` |
+| The language as exojac defines it | `exojac docs start/primer` |
+| Every break from the reference design, with its code | `exojac docs start/coming-from-the-reference-design` |
+| Old spellings and probable mistakes | `exojac docs toolchain/lint` |
+| One code | `exojac docs <code>` |
+| Walkers, abilities, reports in exojac | `exojac docs walkers`, `exojac docs abilities`, `exojac docs report` |
+| `by`, `sem`, `llm`, `visit ... by` | `exojac docs by`, `exojac docs visit by` |
+| Decorators | `exojac docs language/decorators` |
+| Interfaces and `dyn` | `exojac docs language/interfaces` |
+| Generics and bounds | `exojac docs language/generics` |

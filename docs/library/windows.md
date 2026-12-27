@@ -6,8 +6,8 @@ keywords: windows modules, msvcrt, msvcrt.getch, msvcrt.getwch, msvcrt.kbhit, ms
 
 `msvcrt` and `winreg` are CPython's Windows-only modules: the Universal C Runtime's console input
 and output, descriptor locks and modes, and the registry, for a program built for Windows
-(`--target windows-x86_64`); `_winapi` holds the pseudo-console's calls. They are native (see [The library](index.md), `neojac docs library`), and reach Windows only through
-neojac's platform layer: each call is the C runtime's, advapi32's or kernel32's, and a failure raises the
+(`--target windows-x86_64`); `_winapi` holds the pseudo-console's calls. They are native (see [The library](index.md), `exojac docs library`), and reach Windows only through
+exojac's platform layer: each call is the C runtime's, advapi32's or kernel32's, and a failure raises the
 `OSError` of its error, with `winerror` set for the registry's and `_winapi`'s.
 
 <!-- example: not checked: it runs on Windows only -->
@@ -18,13 +18,13 @@ import winreg;
 glob HKEY_CURRENT_USER: int = -2147483647;
 
 with entry {
-    key = winreg.CreateKey(HKEY_CURRENT_USER, "Software\\NeojacDocs");
+    key = winreg.CreateKey(HKEY_CURRENT_USER, "Software\\ExojacDocs");
     winreg.SetValueEx(key, "count", 0, winreg.REG_DWORD, 3);
     winreg.SetValueEx(key, "name", 0, winreg.REG_SZ, "demo");
     print(winreg.QueryValueEx(key, "count"), winreg.QueryValueEx(key, "name"));
     print([winreg.EnumValue(key, i)[0] for i in range(winreg.QueryInfoKey(key)[1])]);
     winreg.CloseKey(key);
-    winreg.DeleteKey(HKEY_CURRENT_USER, "Software\\NeojacDocs");
+    winreg.DeleteKey(HKEY_CURRENT_USER, "Software\\ExojacDocs");
     print("press a key");
     print(msvcrt.getwch());
 }
@@ -35,7 +35,7 @@ with entry {
 `getch`, `getwch`, `getche`, `getwche`, `kbhit`, `putch`, `putwch`, `ungetch`, `ungetwch`
 (console input and output without a newline), `locking` with the `LK_*` modes, `setmode`,
 `open_osfhandle`, `get_osfhandle`, `heapmin`, `SetErrorMode`, `GetErrorMode` and the `SEM_*`
-flags. `CRT_ASSEMBLY_VERSION` is left out (E5142): a neojac program links the Universal C
+flags. `CRT_ASSEMBLY_VERSION` is left out (E5142): an exojac program links the Universal C
 Runtime alone, and no Visual C++ runtime version.
 
 ## winreg

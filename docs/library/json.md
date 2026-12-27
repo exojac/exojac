@@ -5,8 +5,8 @@ keywords: json, json.decoder, json.encoder, json.scanner, json.dumps, json.dump,
 # json
 
 `json` reads and writes JSON as CPython's `json` does: the same functions, options, output text,
-exceptions and messages. It is native: `import json` compiles neojac's own module into the
-program, with no Python in it (see [The library](index.md), `neojac docs library`).
+exceptions and messages. It is native: `import json` compiles exojac's own module into the
+program, with no Python in it (see [The library](index.md), `exojac docs library`).
 
 ```jac
 import json;
@@ -88,7 +88,11 @@ def as_point(d: dict[str, any]) -> any {
 
 with entry {
     print(json.dumps([Point(x=1, y=2)], cls=PointEncoder));
-    print(json.dumps(Point(x=3, y=4), default=lambda (o: any) -> any { return [o.x, o.y]; }));
+    print(
+        json.dumps(
+            Point(x=3, y=4), default=lambda (o: any) -> any { return [o.x, o.y]; }
+        ),
+    );
     print(json.loads('{"x": 5, "y": 6}', object_hook=as_point));
     try {
         json.loads('{"a": 1,}');

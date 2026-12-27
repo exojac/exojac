@@ -1,6 +1,6 @@
 ---
 name: language-models-and-agents
-description: Use when a program calls a language model (an LLM) - a function a model answers with a typed value, an AI agent whose tools are the program's own functions, a chat that streams its answer to a page or a terminal and keeps its history - with by llm(), tools, sem and Iterator[ByEvent], the model and ANTHROPIC_API_KEY, in place of calling a model's HTTP API by hand.
+description: Use when a program calls a language model (an LLM) - a function a model answers with a typed value, an AI agent whose tools are the program's own functions, a chat that streams its answer to a page or a terminal and keeps its history - with by llm(), tools, sem and Iterator[ByEvent], the model and ANTHROPIC_API_KEY, in place of calling a model's HTTP API by hand - or when it hands a whole task to a coding agent (Claude Code, Codex, opencode) over ACP, with the acp plugin and allow.
 ---
 # Language models and agents
 
@@ -13,18 +13,20 @@ A function declared `by llm()` is answered by the model from its `sem`s, argumen
 the declared type or as a stream of events. The built-in `llm` makes the requests, reads the
 streamed reply and runs the tool loop: write none of it by hand, and install no model SDK.
 
+A coding agent can answer such a function too, doing the whole task with tools of its own (step 6).
+
 Load `writing-jac` first. The server a chat runs on: `building-an-app`; its pane:
 `pages-and-components`.
 
 ## Before you start
 
 ```sh
-neojac docs by-and-sem      # by, sem, tools, streaming
-neojac docs llm             # every argument of llm(), ByError, the plugins, conversations
-neojac docs crossings       # how a page reads a stream: "Calling a stream"
+exojac docs by-and-sem      # by, sem, tools, streaming
+exojac docs llm             # every argument of llm(), ByError, the plugins, conversations
+exojac docs crossings       # how a page reads a stream: "Calling a stream"
 ```
 
-`neojac check` and `neojac build` need no API key; a call does (step 4).
+`exojac check` and `exojac build` need no API key; a call to a model does (step 4).
 
 ## Steps
 
@@ -118,7 +120,7 @@ with entry {
 
 4. **Give it the key, choose the model, and run it.** The standard plugin is `anthropic`.
    - The key is `ANTHROPIC_API_KEY`, read from the environment of the program that makes the
-     call, at each request: the shell's for `neojac run`, the server's for an app (a page's call
+     call, at each request: the shell's for `exojac run`, the server's for an app (a page's call
      runs there). It is never written in `jac.toml` and never built into an artifact. A key kept
      under another name is passed as `ANTHROPIC_API_KEY="$OTHER_NAME"`. Without it a call raises
      `ByError` (`ANTHROPIC_API_KEY isn't set`), a streamed call where its first event is read.
@@ -137,14 +139,14 @@ with entry {
      ```
 
      Another provider with an OpenAI-compatible API (Gemini, Together, Groq, Ollama) is the
-     same plugin with its `address` and a model it serves (`neojac docs llm`, "The model
+     same plugin with its `address` and a model it serves (`exojac docs llm`, "The model
      plugins").
    - A second model is a class deriving from `LLM` (`obj Fast(LLM) {}`, `by Fast()`), bound in
-     `jac.toml` under `[llm.models.Fast]`: `neojac docs llm`, "More than one model".
+     `jac.toml` under `[llm.models.Fast]`: `exojac docs llm`, "More than one model".
 
 ```sh
-neojac check agent.jac                                  # prints nothing
-ANTHROPIC_API_KEY="$OTHER_NAME" neojac run agent.jac    # then type a line
+exojac check agent.jac                                  # prints nothing
+ANTHROPIC_API_KEY="$OTHER_NAME" exojac run agent.jac    # then type a line
 ```
 
 5. **Serve it to a page.** Move the imports, the tools and `assistant` into the server space's
@@ -188,15 +190,110 @@ to the answer it shows. A `tool` piece is where the agent drives the page: on `a
 the list again; for a tool whose work is the page's (`show(view: str)`), give `Piece` a field for
 the tool's arguments.
 
+6. **Give a whole task to a coding agent.** Where the work needs files read and changed, commands
+   run or the web searched, a coding agent (Claude Code, Codex, opencode) answers the function in
+   place of a model.
+
+   | Use a model | Use a coding agent |
+   |---|---|
+   | To read, sort, write or answer from what it is given | To work in a directory: fix, search, run, research |
+   | It uses only the tools you give it | It has its own tools, and yours beside them |
+   | Seconds, for many users of a server | Longer and dearer, for a user's own machine or a container |
+   | The program keeps the turns: `conversation=` | The agent keeps them: one `key` is one session |
+
+   Declare a class deriving from `Agent`, answer its questions in `allow`, and give it an
+   `AgentSpec`: the agent's command and the directory it works in. The rest is as for a model: the
+   typed result, `Iterator[ByEvent]`, `tools=`, a `File` argument, `on_usage` (`agent_task.jac`):
+
+```jac
+"""A coding agent that reads this directory and notes what it finds."""
+
+import from stdjac {
+    Agent,
+    AgentSpec,
+    Approval,
+    ByError,
+    ByEvent,
+    ByEventKind,
+    NotSignedIn,
+}
+
+obj Coder(Agent) {
+    override def allow(ask: Approval) -> bool {
+        return ask.kind in ["read", "search", "edit"];
+    }
+}
+
+glob notes: list[str] = [];
+
+def note(text: str) -> str {
+    notes.append(text);
+    return "noted";
+}
+
+sem note = "Write down one thing the user should know. Use it for each finding.";
+sem note.text = "The finding, in one sentence.";
+
+def work(task: str, spec: AgentSpec) -> Iterator[ByEvent] by Coder(
+    spec=spec, model="sonnet", tools=[note]
+);
+
+sem work = "Do the task in the current directory. Say what you did in two sentences.";
+
+with entry {
+    try {
+        spec = AgentSpec(command=["claude-agent-acp"], dir=".");
+        for event in work("Look for mistakes in notes.txt and note each one.", spec) {
+            if event.kind == ByEventKind.TEXT {
+                print(event.text, end="");
+            } elif event.kind == ByEventKind.TOOL_CALL {
+                print(f"[{event.tool}]");
+            }
+        }
+        print();
+        print(notes);
+    } except NotSignedIn as e {
+        print("sign the agent in first:", e);
+    } except ByError as e {
+        print("not done:", e);
+    }
+}
+```
+
+   - `command` is the agent's program that speaks the Agent Client Protocol, installed where the
+     program runs. A project whose agent is always the same names it in `jac.toml` instead,
+     `[agent.acp] command = [...]`. `dir` is where it works, from the directory the program is
+     started in; left out, a new temporary directory.
+   - `spec` is a parameter given whole to the answerer, so the agent is not sent it.
+   - The agent uses its own sign-in, so no API key is needed when its user is signed in.
+   - **One `key` is one conversation,** on any thread and from any object: `by Coder(key=chat)`,
+     where `chat` is a `str` parameter. Without a `key` each call is a session of its own.
+     `session_id()` is what to store, and `Coder(key=chat, session=stored)` continues it.
+   - **`allow` is asked only for the agent's own tools,** and only when the agent asks. It answers
+     no unless you override it. It is not a sandbox: for tasks from people you do not trust, run
+     the program in a container.
+   - **`check(result)` holds a typed answer to your own rules:** raise `ValueError`, and the agent
+     is told why and asked again, `max_output_retries` times. Then the call raises `ByMisfit`, whose
+     `why` says what was wrong.
+   - `saw(event)`, overridden, is given each event of a typed call, to show what the agent does.
+     `on_usage` reports each task's cost, with no `rates` to set.
+   - `Handle(key).stop()`, with `Handle` from `stdjac`, ends a running call from any thread, a
+     model's too, and `Handle(key).tell("...")` adds to an agent's task. All of it:
+     `exojac docs agent`.
+
 ## What a correct result looks like
 
-- `neojac check agent.jac` prints nothing, with or without a key.
+- `exojac check agent.jac` prints nothing, with or without a key.
 - With the key, the line `add milk and eggs` prints `[add_task {'title': ...}]` for each task as
   the tool runs, and the answer as it is written. The next line, `what is left?`, calls
   `list_tasks`; an answer that refers to the line before shows the conversation is kept. Without
   the key each line prints `no answer: ANTHROPIC_API_KEY isn't set`.
 - Served, `curl -N` of `say` with a signed-in caller's token (`building-an-app` step 4) prints
   `data: {"kind": "tool", "text": "add_task"}`, the text pieces as they come, and `event: end`.
+
+- `agent_task.jac`, run beside a `notes.txt`, prints
+  `[note]` for each finding, the agent's own tools by their names, the answer, and the list of
+  notes, which the program holds.
 
 ## Mistakes to expect
 
@@ -206,21 +303,27 @@ the tool's arguments.
 | E1229, E0109 | A result type with no JSON schema: `any`, a `tuple`, a function type | An `obj` of fields that have one |
 | E1229, E0109: `a File is shown to a model, which makes none` | A `File` in a `by` function's result type, or in a tool's parameter | Give the model the `File` as an argument, or have a tool return it; a tool takes text |
 | `ByError`: `file-1 is audio/mpeg, which the model does not read` | The model's plugin does not take that type, or that many bytes | Another model, or the plugin's `kinds` setting where the model does read it |
-| E1643 | A `@reads` tool, or what it calls, changes what the call did not make (a global, an argument, a field or item read back out of an object, even a new one) or changes or walks the graph (`++>`, `del`, `spawn`) | Build in locals and make the object last; reading edges is fine (`neojac docs decorators`). Or drop `@reads`: the tool then runs alone |
+| E1643 | A `@reads` tool, or what it calls, changes what the call did not make (a global, an argument, a field or item read back out of an object, even a new one) or changes or walks the graph (`++>`, `del`, `spawn`) | Build in locals and make the object last; reading edges is fine (`exojac docs decorators`). Or drop `@reads`: the tool then runs alone |
 | E1482 on `By` | An answerer kept in a variable is typed by its interface | `dyn By` (`dyn ByStreams` for a streamed one) |
 | E1229 on a tool | The function is not a tool: generic, `async`, a generator, a static method | A plain function or a method, with typed parameters |
 | E2234 on `llm` | `llm` is imported | Drop the import: `llm` is built in |
 | E2198 on a `sem` | It describes a type declared in another module | Write it in that module |
 | E1308 on an endpoint | It streams `ByEvent`s, which do not cross | Stream a type of your own (step 5) |
 | `ByError`: `ANTHROPIC_API_KEY isn't set` | No key where the call runs | Step 4 |
+| `ByError`: `no agent was named`, or `the agent did not start` | No `command` was given, its program is not where the call runs, or `dir` does not exist (the message says which) | Give the program's path in the `AgentSpec`, or make the directory |
+| `ByError`: `the tools changed in a session` | Another `tools` list under a `key` whose session has begun | `reset()` first, or another `key` |
+| The agent forgets the turn before | The calls have no `key` | Give each call of the conversation the same `key` |
+| The agent says it was refused | `allow` answered no, as it does unless overridden | Override `allow` for the kinds it needs |
+| `allow` is never called | The agent did not ask: a read in `dir`, a harmless command, a tool of the program's, or an agent set to ask nothing | Nothing to fix; do not rely on `allow` to contain it |
 | The model never calls a tool | It is not among the tools the `by` call gives, or its `sem` does not say when to use it | Give it there, and say when in its `sem` |
 | `ByError`: `<name>: the model's reply doesn't fit its result` | The reply did not decode as the type, after the retries | Say more in the fields' `sem`s; `max_output_retries=2` |
 
 ## Where to look things up
 
-- `neojac docs llm`: `llm()`'s other arguments, the plugins' settings (`rates`, `timeout`),
-  `ByUsage`, `Message`, `latest_turns`. `neojac docs by-answerers`: an answerer or plugin of
+- `exojac docs llm`: `llm()`'s other arguments, the plugins' settings (`rates`, `timeout`),
+  `ByUsage`, `Message`, `latest_turns`. `exojac docs agent`: all of `Agent`.
+  `exojac docs by-answerers`: an answerer or plugin of
   one's own, and tests that must not call the model (keep the answerer in a `dyn By` global,
-  and a test assigns a stand-in). `neojac docs visit`: `visit ... by llm()`.
-- `neojac docs apps/server`: streams, calls answered at once, `commit()` in a long stream.
-- `neojac docs E1229` (any code): its message and fix.
+  and a test assigns a stand-in). `exojac docs visit`: `visit ... by llm()`.
+- `exojac docs apps/server`: streams, calls answered at once, `commit()` in a long stream.
+- `exojac docs E1229` (any code): its message and fix.

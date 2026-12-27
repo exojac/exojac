@@ -1,0 +1,393 @@
+---
+description: Making, testing and sharing a 3D game with jacgame - one program played natively with Vulkan and in a page with WebGPU, its project, level, assets, components, rules, stage, input, display and saves, and the tests that play it.
+keywords: game, engine, jacgame, player, assets, material, prefab, typeface, Level, Rules, Trial, stage, pad, tick, exojac create --game
+---
+# Making games
+
+JacGame is exojac's game engine. It comes with exojac: a game imports `jacgame`, and nothing is
+installed. A game is one program. A desktop runs it as native code and draws with Vulkan, and a
+page runs it as WebAssembly and draws with WebGPU: the same rules, scene, shaders, physics and
+sound. [JacGame Studio](../toolchain/code.md#jacgame-studio) shows a running game, edits its scene and replays
+it.
+
+```sh
+exojac create isles --game    # a small island to change into your game
+cd isles
+exojac dev isles              # play it in a WebGPU browser
+exojac dev window             # play the same program in a desktop window
+```
+
+To look at it outside the desktop app, as a script or an agent does, open its address with
+[`exojac browse open <url> --webgpu`](../toolchain/browse.md#the-browser), which needs no graphics card.
+
+In the desktop app, choose **New project**, and **A 3D game** in **Start from**.
+
+It is a small game that shows most of the engine: a hero that runs, leaps and strikes, on an island with terraces, an arch and a cave, with things to gather, creatures, an ability that opens the way to the last shard, and a bench that saves. It is small enough to read whole:
+
+| File | Holds |
+|---|---|
+| `world.scene` | What is where: the land, the sea, the hero, each shard and creature, the woods |
+| `assets/` | What it looks like: [sculpted](sculpting.md) models, the hero's [moves](characters.md#animation), effects, a font |
+| `parts.jac` | What an entity can be in this game, beside [the engine's own components](#what-an-entity-can-be) |
+| `rules.jac` | The game |
+| `main.jac` | The level, and the game that runs it |
+| `page.jac` | Plays it in a page |
+| `trial.jac`, `trial.test.jac` | Tests that play it |
+
+| Next | Page |
+|---|---|
+| Models, characters and land from text | [Sculpting models](sculpting.md) |
+| A large world: ground, water, forests, areas, light | [An open world](worlds.md) |
+| Heroes, cameras, abilities, fights, bosses, animation | [Characters](characters.md) |
+| Working on a running game | [JacGame Studio](../toolchain/code.md#jacgame-studio) |
+| 2D | [2D games](canvas.md) |
+
+## A level: `jacgame.level`
+
+A `Level` is a scene file and the assets it is drawn with. It draws them and makes Studio's edits.
+
+<!-- example: not checked: these lines are in the starter's `main.jac`, whose names they use -->
+```jac
+glob world: Level = Level(
+    "world.scene", kinds=[schema[Shard](), schema[Gift](), schema[Bench]()]
+);
+```
+
+| Field | Is |
+|---|---|
+| `file` | The [scene file](scene.md), from the project's root |
+| `models` | Each mesh the program builds, by the name an entity's `Model` gives. A model file needs no line here |
+| `kinds` | The schemas of the project's own components. [The engine's own](#what-an-entity-can-be) are always there |
+| `checks` | Functions of the scene that say why an edit is refused, or nothing |
+| `fog` | A `Fog` from `jacgame.deferred` |
+| `assets` | The [assets folder](#assets), `assets` unless said |
+| `gravity` | How fast loose things fall, 24 metres a second each second unless said. A [`Runner`](characters.md#a-hero) has its own |
+
+While `exojac dev` runs the game, in a window or in Studio, it follows its scene and its assets: a
+saved `.scene`, `.clay`, `.moves`, picture or sound shows within a few seconds, with no restart. A land
+is sculpted again under what stands on it. A file the game cannot read leaves what was there, and
+Studio says what is wrong with it until it is mended. So does a file that changes while Studio has
+edits that are not saved. A game starts without what its scene names and the assets do not have
+yet, says so, and shows it once it is there; a test of the game refuses such a scene. Saved code is built, and the last version goes on running until it is.
+
+The level stores each mesh once, however many entities draw it. What is added while the game runs
+takes room kept for it: enough for the areas its scene names and that have not come yet, judged by
+those that have. A level that outgrows it makes more in place, which holds a picture for a moment.
+So the number of entities has no limit to set.
+
+To let others play it, [publish](../toolchain/publish.md) it as a **Browser app**, or with
+`exojac publish <app> --browser --game`. Its program and its files are all sent to the player, so it
+needs no server.
+
+### Assets
+
+What a scene draws and plays is in the project's `assets` folder. An asset's name is its path there
+without its ending: `props/crate` is `assets/props/crate.glb`. Each kind has names of its own, so a
+model and its material may share one.
+
+| Kind | Files |
+|---|---|
+| Models | `.clay`, which is [text](sculpting.md); `.glb`, `.gltf`. Studio turns `.fbx`, `.obj` and `.blend` into `.glb` ([importing](../toolchain/code.md#assets-and-importing)) |
+| Images | `.png`, `.jpg`, `.tga`, `.ktx2`, and `.r16` or `.raw` for heights |
+| Skies | `.sky`, which is [a sky painted from text](worlds.md#the-sky); `.hdr`, `.exr` |
+| Sounds | `.tune`, which is [music written as text](sound.md); `.wav`, `.ogg`, `.mp3`, `.flac` |
+| Fonts | `.ttf`, `.otf` |
+| Materials, effects, scenes, moves | `.material`, `.effect`, `.scene`, `.moves`, which are text |
+| How a model or a sound is fitted | `.fitting`, `.mix`, which are text beside it |
+
+A KTX2 image is sent to the graphics card in the compressed form that card reads.
+
+A page finds only the files its space ships, so its `jac.toml` names the folder, as the starter's
+does:
+
+```toml
+[spaces.web]
+files = ["world.scene", "assets"]
+exclude = ["*.blend", "*.blend[0-9]", "*.fbx", "*.obj", "*.mtl"]
+```
+
+`exclude` leaves out what the models were made from, which a game does not read, so players aren't
+sent it.
+
+While Studio shows the game, a changed asset is read again within a second. A name that no file has is refused, with
+the name.
+
+A **material** is a file of the fields that are not at their usual values:
+
+```toml
+format = 1
+base = "props/rust"
+normal = "props/rust_bumps"
+roughness = 0.6
+metal = 0.5
+```
+
+| Field | Is |
+|---|---|
+| `color`, `alpha` | Linear red, green and blue, and how solid it is. The `base` image multiplies them |
+| `roughness`, `metal`, `occlusion` | From 0 to 1. The `finish` image multiplies them by its green, blue and red |
+| `light` | The light it gives off, which the `glow` image multiplies |
+| `normal`, `relief` | An image of bumps, and how deep they are |
+| `cutoff` | Where alpha is below this there is a hole |
+| `blended` | What is behind shows through, by its alpha |
+| `twosided` | It is seen from behind too |
+
+An **effect** is a file of a stream of particles, `assets/fire.effect`. Its fields are those of
+[`Particles`](#what-an-entity-can-be). Three of them are curves over a particle's life, each up to 11
+values evenly spaced from its start to its end: `sizes` and `alphas` multiply `size` and `alpha`, and
+`shades` multiplies `color`.
+
+```toml
+format = 1
+rate = 110.0
+life = 0.9
+speed = 1.4
+size = 0.18
+sizes = [0.5, 1.0, 0.2]
+color = [1.0, 0.45, 0.1]
+glow = 6.0
+```
+
+**A model or a sound made elsewhere is fitted without changing its file.** What the game wants of
+`hero.glb` is in `hero.fitting`, and of `bell.ogg` in `bell.mix`. The original can then be saved again
+from its own tool, and the fit stays.
+
+| File | Field | Is |
+|---|---|---|
+| `.fitting` | `scale` | How many times the size it was made at |
+| | `turn`, `shift` | Yaw, pitch and roll in degrees, and how far its middle moves after that |
+| | `materials` | A material for each of its parts, in their order. An empty name keeps the part's own |
+| | `solid` | What is bumped into: `mesh`, `hull`, `box`, `ball` or `none` |
+| `.mix` | `gain`, `pitch` | How many times as loud, and as fast |
+| | `start`, `stop` | The seconds it begins and ends at, and where a loop goes back. `stop` at 0 is its own end |
+| | `fade` | Seconds it fades in and out, and over which a loop's ends meet |
+
+[Studio](../toolchain/code.md#one-asset-by-itself) shows each kind of asset by itself and edits all of these.
+
+### What an entity can be
+
+These components are in every scene. The fields of each are in Studio, with what they mean.
+
+| Component | Makes its entity |
+|---|---|
+| `Model` | A model drawn there, with its own materials, or `material` over all of it, or a `color` over what it has. With `sway`, [the wind](worlds.md#what-grows) bends it |
+| `Light` | A light. With `cone` above 0 it is a spotlight down its own Y axis |
+| `Decal` | A material painted down its Y axis, onto everything in a box of its size |
+| `Particles` | A stream of particles up its Y axis, of its own values or of an `effect` of the assets |
+| `Speaker` | A sound that goes on there, and fades beyond its `radius`. The sixteen loudest are heard |
+| `Sky` | [The sky around the scene](worlds.md#the-sky), a `.sky` file or a panorama, which lights it too. Its yaw turns it, and `strength` is how bright it is. `sun` above 0 lights the game from where the image's sun is, in place of the rules' `sun()` |
+| `Body` | [Solid](worlds.md#the-ground): stood on, bumped into or pushed about |
+| `Stand` | [On the ground](worlds.md#the-ground) under where it was placed |
+| `Water` | [A sea, a lake](worlds.md#water) |
+| `Scatter` | [A model many times over some ground](worlds.md#what-grows): grass, stones, trees |
+| `Terrain` | [Ground from a height image](worlds.md#ground-from-a-height-image) |
+| `Instance` | [Another scene, placed here](worlds.md#a-large-world) |
+| `Animator` | [A character that plays its clips](characters.md#animation) |
+| `Sequence` | [A path it follows](characters.md#paths) |
+| `Lens` | [A camera](characters.md#films), which sees `fov` degrees from top to bottom |
+| `Shots` | [A film](characters.md#films) cut from cameras |
+
+## A game: `jacgame.game`
+
+A `Game` opens the window or the page's canvas, runs the rules at a fixed rate, records the input,
+draws, plays sound and answers Studio. What is left to write is a `Rules`.
+
+<!-- example: not checked: the starter's `rules.jac` declares this with its imports -->
+```jac
+obj Wander(Rules) {
+    override def begin(stage: Stage);
+    override def tick(stage: Stage, pad: Pad);
+    override def eye -> Perspective;
+    override def goal -> str;
+    override def hud(panel: Panel);
+}
+```
+
+| A rule | Is called |
+|---|---|
+| `begin(stage)` | At the start, on a restart, on a rewind and after each edit of the scene. It sets everything play changes |
+| `tick(stage, pad)` | Once for each step, 60 times a second unless the `Game` has another `hz` |
+| `arrive(stage, actors)`, `leave(stage, ids)` | When an [area](worlds.md#a-large-world) has loaded, and when it has gone |
+| `eye()` | After each step, for the camera. The picture is drawn between the last two |
+| `sun()` | For each picture: the light, a `jacgame.camera.Sun`. A bright afternoon unless you say, from behind a camera that looks along +z, so that what faces the player is lit |
+| `goal()` | For what the player is to do now, which Studio shows |
+| `hud(panel)` | For each picture. A `jacgame.hud.Panel` lies over it, `width` by `height` points of the window: `text(said, x, y, size, color, align)` writes on it in lines `size` points tall, `measure(said, size)` is the width and height that takes, `box(x, y, width, height, color)` fills a part and `canvas` takes any other shape |
+
+**A rewind plays the recording again from `begin`,** so `begin` and `tick` must depend on nothing
+but the level and the input: no clock, no unseeded random number, nothing read from the page.
+
+`stage` is the level as the game has it.
+
+| Of `stage` | Is |
+|---|---|
+| `actors` | Each entity by its ID: `at`, `turn` and `size` in the world, `mesh`, and `parts`, its components |
+| `having(name)` | The entities with that component |
+| `place(id, at, turn, size)` | Puts one there. `turn` is yaw, pitch and roll in degrees |
+| `hide(id)`, `show(id)` | Takes one out of the picture, or puts it back: a model, a light, a sound, sparks. What is hidden is not solid |
+| `paint(id, coat)` | Covers its colours with a `jacgame.objects.Coat`, or with `None` uncovers them |
+| `light(id, lamp)` | Shines a `jacgame.objects.Lamp`, in place of the entity's own if it has one. `None` puts it out |
+| `stamp(id, stamp)` | Marks what lies in a `jacgame.objects.Stamp`. `None` lifts it |
+| `emit(id, emitter, at, turn)` | Streams particles from a `jacgame.particles.Emitter`, in place of the entity's own if it has them. `None` ends it |
+| `puff(emitter, at, turn)` | Fires an emitter's `burst` once. Nothing in a replay |
+| `create(id, mesh, at, turn, size)`, `destroy(id)` | Draws one more thing that no entity stands for, and takes it away |
+| `perform(id)` | The [performer](characters.md#animation) of an entity with an `Animator` |
+| `play(id, at)`, `stop(id)` | Starts an entity's [`Sequence`](characters.md#paths) or [`Shots`](characters.md#films) from that second, or leaves what it moves where it is |
+| `playing(id)` | Whether that goes on |
+| `view(id)` | The `Perspective` of a camera that stands where the entity does and looks along its z, with the `fov` of its `Lens`. Of an entity with `Shots`, that of the shot it has reached |
+| `effect(name)` | The `Emitter` of an effect of the assets, for `emit` and `puff` |
+| `ground(id)` | The [`Terrain`](worlds.md#ground-from-a-height-image) of the entity |
+| `runner(id, radius, height)` | Makes it a [character](characters.md#a-hero) that runs and jumps |
+| `near(at, reach, part)` | The entities within `reach` of a point, those with that component if one is named. Hidden ones are not |
+| `below(at, depth)` | Where the ground is under a point, or `None` |
+| `wet(at)` | How far under [water](worlds.md#water) a point is, 0 above it |
+| `within(id)` | What is in the space of an entity with a `Body` |
+| `body(id)`, `who(body)` | The number of an entity's body, and the entity of a body |
+| `world()` | The [physics](simulation.md#simulating-rigid-bodies) of everything solid, for rays, pushes and joints |
+| `saved`, `keep(values)` | [What the last visit kept](characters.md#a-place-to-rest-and-saving), and keeping it |
+| `solid(besides)` | The triangles of everything that stands in the scene, but the ids in `besides`. [Finding a way](characters.md#finding-a-way) is made of them |
+| `sound(name, at, volume, radius, pitch, room)` | Plays a sound of the assets once, at a place or, without `at`, at the listener. Silent in a replay |
+| `music(name, volume, fade)` | [The score](sound.md#a-score): goes on until another is asked for, and fades into it |
+| `tone(pitch, to, seconds, wave, volume, after)` | Plays a note, sliding to `to`. Silent in a replay |
+
+`pad` is one step's input. `move_x` and `move_y` go from -1 to 1, from a stick or from the keys bound
+to `left`, `right`, `ahead` and `back`. `look_x` and `look_y` are how far the mouse was dragged, or moved with `grab=True` of the `Game`, which holds the pointer from the first click until **Escape**.
+`held`, `pressed` and `released` take the name of any other key.
+
+<!-- example: not checked: these lines are in the starter's `main.jac`, whose names they use -->
+```jac
+with entry:__main__ {
+    Game(
+        Wander(),
+        world,
+        {"KeyW": "ahead", "KeyS": "back", "KeyA": "left", "KeyD": "right", "Space": "jump"},
+        "Little Isle",
+    ).run();
+}
+```
+
+The keys are the codes a browser gives them (`KeyW`, `ShiftLeft`, `ArrowUp`), on a desktop too. A game controller works with no
+code: its left stick moves, its right stick looks, and `buttons={0: "jump", 9: "pause"}` of the
+`Game` names what its buttons do.
+
+The picture has as many pixels as the window, or the element of the page that holds it, and follows
+its size once it has stood still for 0.15 seconds. Until then the last picture is fitted into it. On a
+display with several pixels to a point, `density=2.0` of the `Game` is the most it draws to one across
+and down: `density=1.0` draws a quarter of the pixels, for a graphics card that is slow for its
+display. `width=1280` and `height=720` are the points the window opens with.
+
+A key bound to `pause` pauses, one bound to `restart` begins again, and one bound to `fullscreen`
+fills the screen or leaves it. Positions are metres with y
+up. Yaw 0 looks along +z and grows toward +x.
+
+### In a page: `jacgame.player`
+
+The page's own code is one call. `web` is the WebAssembly space of the game's program:
+
+<!-- example: not checked: these lines are the starter's `page.jac`, in a browser space -->
+```jac
+import from jacgame.player { play }
+
+with entry {
+    await play(window, "web", document.getElementById("root"));
+}
+```
+
+| Of `play` | Is |
+|---|---|
+| `window`, the space, the element | What plays, and what its canvas is put in |
+| `args` | The program's arguments. `asked(window, ["race"])` takes them from the address: `?race=5` gives `["--race", "5"]` |
+| `stick` | `True` makes a touch on the left half of the picture the controller's left stick, and a tap on the right half its first button |
+
+`archwire.jac` gives the program two spaces, one for each target, and an app for each:
+
+<!-- example: not checked: these lines are the starter's `archwire.jac` -->
+```jac
+graph spaces {
+    space desktop: native { entry main; }
+    space web: wasm { entry main; }
+    space page: browser { entry page; }
+    app isles { serve page, web; }
+    app window { run desktop; }
+}
+```
+
+The canvas has the keys while it is focused, as it is when the game starts, so a field elsewhere in
+the page can be typed in. A page inside another takes the keys only if it already has them, so a game
+that starts again beside what somebody is typing leaves them there. When the game ends, a click plays it again from the beginning. A page that
+does more than play hosts the player itself: `player = Player(window, element, titled=shown)`,
+`await player.play("web")` and `player.stop()`, where `titled` is told each title the game gives its
+window. `play` raises if the program stopped with an exception.
+
+The program reads the files its project ships by their paths, as it does on a desktop, and finds
+[a game server](simulation.md#hosting-a-native-race) by its address.
+
+### What a rule gives back or paints with
+
+Angles here are radians. `place` and the scene file take degrees. Colours go from 0 to 1.
+
+| Made with | Its fields, with what they are unless said |
+|---|---|
+| `camera.Perspective` | `x`, `y`, `z`, `yaw=0.0`, `pitch=0.0`, `fov=1.0`, `near=0.1`, `far=1500.0`. A positive pitch looks up |
+| `camera.Sun` | `azimuth`, `elevation`, `power=6.0`, `sky=1.0`, `fill=1.0`, `red`, `green`, `blue`, `haze=0.007`, `radius=120.0`, `center_x`, `center_y`, `center_z`. Shadows reach `radius` metres around the centre |
+| `objects.Coat` | `red`, `green`, `blue`, `roughness=0.65`, `metal=0.0`, `emission=0.0`, `amount=1.0`. `amount` is how much of the mesh's own colours it covers, up to 1.0 |
+| `deferred.Material` | `red`, `green`, `blue`, `roughness=0.65`, `metal=0.0`, `emission=0.0` |
+| `objects.Lamp` | `x`, `y`, `z`, `reach`, `red`, `green`, `blue`, `radius=0.1`, `shadow=False`, `aim=(0.0, -1.0, 0.0)`, `inner=0.0`, `outer=0.0`. A spotlight has an `outer` angle above 0 |
+| `particles.Emitter` | `rate=20.0`, `burst=0`, `life=1.0`, `speed=1.0`, `vary=0.25`, `spread=0.3`, `radius=0.0`, `pull=(0.0, 0.0, 0.0)`, `drag=0.0`, `size=0.1`, `sizes=[1.0]`, `color`, `shades=[]`, `alpha=1.0`, `alphas`, which fades it out, `glow=0.0`, `stretch=0.0`, `spin=0.0`, `bounce=-1.0`, `softness=0.2`, `surface=None`, `columns=1`, `lines=1` |
+| `objects.Stamp` | `surface`, `matrix`, `opacity=1.0`. The matrix places a box from -1 to 1 that is painted down its Y axis |
+| `deferred.Fog` | `distance`, `density`, `base_y=0.0`, `scale_height=10.0`, `albedo=0.9`, `anisotropy=0.55` |
+
+### Text
+
+Until a game names a font, `text` draws with a small pixel font of letters, digits and basic
+punctuation. `Game(..., font="fonts/Geist")` draws with `assets/fonts/Geist.ttf` or `.otf`, sharp at
+every size. Use `jacgame.font.Typeface(data)` for the same letters on a canvas of your own.
+
+- The pixel font raises `ValueError` for a letter it lacks. A font file draws its own empty box there.
+  `Typeface.lacks(text)` is the letters of a text it has none of, and Studio says when a game writes one.
+- One picture holds at most 512 different letters.
+- Letters are drawn left to right with the font's kerning. Scripts whose letters join or change
+  shape with their neighbours, such as Arabic and Devanagari, are not laid out.
+
+## A game played by a test: `jacgame.trial`
+
+A `Trial` plays the real level by the real rules with no screen, so a test can win a level, lose
+it, and find a jump that cannot be made. A minute of play takes a moment. The starter's `trial.jac`
+makes one:
+
+<!-- example: not checked: these lines are in the starter's `trial.jac` -->
+```jac
+impl played -> tuple[Wander, Trial] {
+    rules = Wander();
+    return (rules, Trial(rules, world, KEYS));
+}
+```
+
+Its tests are in `trial.test.jac`, and `exojac test` runs them:
+
+<!-- example: not checked: these lines are in the starter's `trial.test.jac` -->
+```jac
+test "the wings are kept, and lift the hero to the last shard" {
+    (game, trial) = played();
+    hero = game.hero;
+    assert hero is not None;
+    hero.place(trial.stage.actors["wings"].at);
+    trial.play(5);
+    assert game.skills == {"wings"};
+    trial.play(24, ["jump"]);
+    trial.play(1);
+    trial.play(30, ["jump"]);
+    trial.restart();
+    assert game.skills == {"wings"} and "shard-8" in game.found;
+}
+```
+
+| Of a `Trial` | Is |
+|---|---|
+| `play(ticks, held, move, look)` | Plays that many steps with the named keys held. `move` and `look` are the pad's |
+| `until(done, ticks, held, move, look)` | Plays until `done()` is true, for at most `ticks` steps. Answers whether it came |
+| `restart()` | Begins again from the scene as it is now, with what the game kept |
+| `map(path, across, around)` | [A map](worlds.md#see-it-from-above) of the level as it stands, as a PNG |
+| `reach(hero, leaps, dash, climbs, springs)` | [Where a hero can get to](worlds.md#can-it-be-reached) with those leaps, and the way there |
+| `stage`, `pad`, `tick` | The level as the rules have it, the input, and the steps played |
+
+To test one part of a level, put the player there by setting the rules' own fields, and play on.

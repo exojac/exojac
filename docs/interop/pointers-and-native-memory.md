@@ -1,6 +1,6 @@
 ---
-description: ptr[T], a pointer into C memory - indexing, arithmetic, bounds-checked views, pin and Pinned for addresses C keeps, hold, held, held_at and release for Jac objects and callables C keeps, addressof, disown and adopt for who ends an object of a C++ class, and load, store and vector for packed, aligned, volatile and streaming accesses.
-keywords: ptr, ptr[T], pointer, null pointer, is_null, PtrView, pin, Pinned, hold, held, held_at, user data, callback C keeps, addressof, disown, adopt, delete this, C plain data, native memory, volatile, nontemporal, unaligned access
+description: ptr[T], a pointer into C memory - indexing, arithmetic, bounds-checked views, put, take and end for values of any type in raw memory, pin and Pinned for addresses C keeps, hold, held, held_at and release for Jac objects and callables C keeps, addressof, disown and adopt for who ends an object of a C++ class, and load, store and vector for packed, aligned, volatile and streaming accesses.
+keywords: ptr, ptr[T], pointer, null pointer, is_null, PtrView, ptr.put, ptr.take, ptr.end, slot, uninitialized memory, container of raw memory, pin, Pinned, hold, held, held_at, user data, callback C keeps, addressof, disown, adopt, delete this, C plain data, native memory, volatile, nontemporal, unaligned access
 ---
 # Pointers and native memory
 
@@ -47,8 +47,11 @@ the `i`th place, where it is, `p[i][j]` an item of it, and `p + 1` steps by an a
 a C function pointer, `Callable[[P], R] | None` of a signature C has
 ([A pointer to a function pointer](c-libraries.md#a-pointer-to-a-function-pointer)), or a list of
 C's variadic arguments, `ptr[VaList]`, C's `va_list *`
-([Functions of C's variadic arguments](c-libraries.md#functions-of-cs-variadic-arguments)). A
-pointer to anything else is refused where it is indexed (E1152).
+([Functions of C's variadic arguments](c-libraries.md#functions-of-cs-variadic-arguments)).
+Where `T` is any other type, a `str`, an object or a struct that refers to one, the pointer's
+memory is the program's own and not C's: a value goes in and out of it with
+[`put`, `take` and `end`](#values-of-any-type-put-take-and-end), and a bare read or write of
+`p[i]` is refused (E1152).
 
 | Expression | Meaning |
 |---|---|
@@ -67,6 +70,7 @@ pointer to anything else is refused where it is indexed (E1152).
 | `str(p)` of a `ptr[i8]` | A copy of the NUL-ended UTF-8 text at `p`, as a `str`; `ValueError` for the null pointer. `print(p)` and `f"{p}"` give the same text. A pointer of any other item type has no text (E5090) |
 | `p.view(n)` | A bounds-checked view of the first `n` items (below) |
 | `p.load(i, ...)`, `p.store(i, v, ...)`, `p.vector(i, N)` | An access that says more than `p[i]` (below) |
+| `p.put(v)`, `p.take()`, `p.end()` | Moves a value of any type into the slot at `p`, moves it out, or ends it there (below) |
 
 A value of type `ptr[T]` fits where a bare `ptr` is wanted. A bare `ptr` has no item type, so it
 is not indexed or viewed (E1040, E1191, E1199): cast it first, `ptr[u8](p)`.
@@ -80,7 +84,7 @@ as read-only. Pass the length separately for buffers that may lack a terminating
 
 Reading through a null, freed or out-of-range pointer is undefined, as in C. Nothing checks it.
 A pointer into a C++ receiver borrows it when Clang tracks the accessor, the method declares
-`[[clang::lifetimebound]]`, or neojac infers the bound from a visible class pointer return.
+`[[clang::lifetimebound]]`, or exojac infers the bound from a visible class pointer return.
 The loan keeps the receiver alive while the pointer, a copy or a computed address is in use
 ([A pointer into an object](c-modules.md#a-pointer-into-an-object)).
 
@@ -120,6 +124,103 @@ with entry {
 ```output
 9 10 10 2.5
 ```
+
+## Values of any type: `put`, `take` and `end`
+
+A container that keeps its items in memory of its own (a hash table, a ring, a gap buffer) has
+slots with no value in them, which no `list[T]` has. `ptr[T]` of any type `T` is such memory:
+`sizeof(T)` bytes a slot, aligned to `alignof(T)`, laid out as the slot of a `list[T]` is. The
+program says what happens to each slot:
+
+| Expression | Meaning |
+|---|---|
+| `p.put(v)` | Moves `v` into the slot at `p`. What the slot's bytes were is not ended: they were no value, or one taken out |
+| `p.take()` | Moves the value out of the slot at `p`, which the caller owns from then on. The bytes stay as they were, and are no value |
+| `p.end()` | Ends the value in the slot at `p`, in place: its `__del__` runs if nothing else holds it. The bytes are no value after it |
+| `&p[i]`, `&mut p[i]`, `&(p + n)[i]` | A borrow of the value in the slot: a loan of what `p` was made from ([Pointers](../language/ownership-borrows.md#pointers)). A pointer made from a number, or read out of raw memory, lends nothing, so a function may return the borrow |
+| `p[i].f`, `p[i].m()` | A field or a method of the value in the slot. Where `T` is a struct it is there in place, so `p[i].f = x` ends the field's old value and stores `x` |
+| `addressof(p[i])`, `addressof(p[i].f)` | The slot itself, a `ptr[T]`, and the slot of a struct's field, a `ptr[F]` of the field's type `F` |
+| `addressof(x.f)` | The slot of a field of the object or the struct `x`, a `ptr[F]`: a field's value is replaced through it by `take` and `put`. The field always holds a value, so what is taken out is put back or replaced before anything else reads the field |
+
+```jac
+import from jaclang.comptime { sizeof }
+
+import from c {
+    def malloc(n: int) -> ptr;
+    def free(p: ptr) -> None;
+}
+
+obj Lock {
+    has n: int = 0;
+
+    def __del__ {
+        print("closed", self.n);
+    }
+}
+
+obj Stack[T] {
+    has slots: ptr[T],
+        used: int = 0;
+
+    def push(value: own T) {
+        (self.slots + self.used).put(value);
+        self.used += 1;
+    }
+
+    def pop -> own T {
+        self.used -= 1;
+        return (self.slots + self.used).take();
+    }
+
+    def __del__ {
+        for i in range(self.used) {
+            (self.slots + i).end();
+        }
+        free(ptr(self.slots));
+    }
+}
+
+def stack[T](size: int) -> own Stack[T] {
+    return Stack[T](slots=ptr[T](malloc(size * sizeof(T))));
+}
+
+def locks {
+    s: own Stack[Lock] = stack[Lock](4);
+    for n in range(3) {
+        s.push(Lock(n=n));
+    }
+    top: own Lock = s.pop();
+    print("popped", top.n, "first", (&s.slots[0]).n);
+}
+
+with entry {
+    locks();
+    words = stack[str](2);
+    words.push("a word");
+    print(words.pop(), sizeof(str), sizeof(u8));
+}
+```
+
+```output
+popped 2 first 0
+closed 2
+closed 0
+closed 1
+a word 8 1
+```
+
+- `put` consumes an owner it is given: a later use is E1301. It takes no borrowed object (E1306),
+  and no managed place of a value whose drop runs code (E1637), as an `own` parameter takes none.
+- Nothing knows which slots hold a value. A slot that is not ended leaks its value. A slot ended
+  twice, or taken from and then ended, or read before it is put in, is undefined, as a freed
+  pointer is.
+- The cycle collector does not look into this memory. An object held by a slot stays until the
+  slot gives it up, so a cycle through a slot is not collected.
+- For C plain data `put` is `p[0] = v`, `take` reads `p[0]` and `end` does nothing, so generic
+  code writes one thing for every `T`.
+- `T` may be anything but an opaque C type and a nullable `Callable`, C's function pointer
+  (E1636).
+- A pointer is native memory: a `cpython` or `node` space refuses each of these (E1540).
 
 ## Views
 
@@ -299,7 +400,7 @@ released
 `held_at` is for an object C holds from where it gets it to where it lets it go, as a C++ object is
 held from its `new` to its `delete`: the program keeps the object as a Jac reference and gives C
 its address each time, with no new reference, and releases it once at the end. This is how
-`neojac port` writes a C++ class whose objects' addresses go to C ([Porting C++](port-cxx.md)),
+`exojac port` writes a C++ class whose objects' addresses go to C ([Porting C++](port-cxx.md)),
 and a Rust crate's own struct that the crate hands C by raw pointer
 (`Box::into_raw(Box::new(v))` is `hold(v)`, `&*p` is `held[T](p)`, `drop(Box::from_raw(p))` is
 `release(p)`: [Porting Rust](port-rust.md)), and a `CString` whose pointer the crate hands C is
@@ -468,7 +569,7 @@ TypeError: held[Tally]() of an address C does not hold
   Check proves both (E1638): a bare `ptr` C handed back is cast first, `ptr[Pair](p)`.
 - C must hold the object (`hold`), as for `held[T](p)`: C's holds are asked before anything is
   read, and an address of no object C holds, a released one included, is `TypeError`.
-- This is how `neojac port` writes a C++ cast between a class's pointer and the pointer to the C
+- This is how `exojac port` writes a C++ cast between a class's pointer and the pointer to the C
   record that is its first member ([Porting C++](port-cxx.md)).
 
 ## `addressof`
@@ -484,9 +585,12 @@ place's type. A place is:
   A call that returns a struct by value or by shared borrow cannot supply
   that mutable address;
 - a field of a place: `addressof(p.x)` of a struct `p`, a C record's field wherever the record is,
-  and a field of an `obj` whose type is a C record, a struct or an array, kept in the object's own
-  memory (`addressof(t.pair)`, [An object found by a record it keeps](#an-object-found-by-a-record-it-keeps));
-- an item of an `array` place, `addressof(a[i])`, or of a pointer, `addressof(p[i])`.
+  and a field of an `obj` or of a C record it keeps in its own memory (`addressof(t.pair)`, [An object found by a record it keeps](#an-object-found-by-a-record-it-keeps)).
+  The field may be of any type, as an item in a pointer's memory may: `addressof(e.v)` of
+  `v: str` is a `ptr[str]`, the field's slot, which `take`, `put` and `end` work on;
+- an item of an `array` place, `addressof(a[i])`, or of a pointer, `addressof(p[i])`. An item of a
+  pointer, and a struct's field in one, may be of any type
+  ([Values of any type](#values-of-any-type-put-take-and-end)).
 
 `T` is C plain data, as a pointer's item is ([What a pointer does](#what-a-pointer-does)): a sized
 number, `int`, `float`, `bool`, a pointer, a C record, a plain struct, a union, or an `array` of
@@ -538,8 +642,8 @@ with entry {
   checks it, as nothing checks any `ptr`.
 - **Native and wasm.** On a JavaScript or CPython host, whose memory is not laid out as C's, it is
   E5090, as a union is.
-- **A captured array or struct** of C plain data with alignment at most eight bytes
-  has the same address in the function and its closures. A closure that outlives the
+- **A captured array or struct** of C plain data has the same address in the function
+  and its closures. A closure that outlives the
   function keeps its captured value alive. A raw pointer alone never keeps it alive.
   A closure that captures a borrow must still stay within the borrow's lifetime.
 - **E5090** applies to locals of generators and async functions, captured variables
@@ -557,8 +661,8 @@ of an `own` place alone, a global aside: a variable or a field with no ownership
 managed place, which could end the object while the handle is used (E1333). Native only.
 
 It takes nothing else (E1154): a value no variable, field or item holds (`addressof(f())`), an
-item of a `list` or a field of an `obj` of a type Jac lays out, a bit-field, a `str`, any other
-object, a function, a variable of a `Callable` type.
+item of a `list`, a bit-field, a variable that holds
+a `str` or any other object, a function, a variable of a `Callable` type.
 [C libraries](c-libraries.md) shows it with a C global.
 
 ## `disown` and `adopt`
@@ -646,7 +750,7 @@ end 2
   `held = &parser` lets the caller's callbacks find the local parser. Clear or replace
   the pointer before `parser` goes out of scope on every path. Leaving its address in
   the slot reports [E1306](../reference/diagnostics/e13-1.md#e1306).
-- `neojac port` writes them where a C++ source makes an object it does not end or give to what
+- `exojac port` writes them where a C++ source makes an object it does not end or give to what
   takes it, and where it deletes an object through a pointer that does not own it: `delete p;`
   is the statement `adopt(p);`, and `delete this;` in a member is `adopt(self);`. The owner
   `adopt` gives is kept by nothing, so the object ends at the end of that statement, as C++'s
@@ -761,7 +865,7 @@ TypeError: the C++ Animal is no part of an object of a Jac class deriving Pet
   [E1335](../reference/diagnostics/e13-2.md#e1335). `held[T](p)` of a `ptr` is the object C holds
   at an address ([`hold`, `held`](#objects-c-keeps-hold-held-held_at-release)).
 - A base the C++ class has twice has no one object to find: `held[D](b)` of its handle is E5090.
-- `neojac port` writes it for a `static_cast` of a library's base pointer or reference to a
+- `exojac port` writes it for a `static_cast` of a library's base pointer or reference to a
   derived class: `static_cast<Dog *>(n)` is `held[Dog](n)` ([Porting C++](port-cxx.md)).
 - Of a C++ class's handle, native only: on a host with no C++ library it is E5090.
 
@@ -784,7 +888,7 @@ vector `v` writes its lanes there. They are what a tensor's `t.vector` and `t.st
 unchecked, as `p[i]` is. Each is one access of the whole vector, aligned as one `T` is (so a
 `ptr[u8]`'s vector may be at any byte) unless `align=` says more, and takes the same keywords.
 `T` is a vector's lane type, an int or float type (E1410), and `N` a power of two from 2 to 64
-(E1411). Vectors are described in the accelerated-computing pages: `neojac docs simd`.
+(E1411). Vectors are described in the accelerated-computing pages: `exojac docs simd`.
 
 ```jac
 import from c {
@@ -798,7 +902,12 @@ with entry {
     pk = calloc(16, 1);
     ptr[u16](pk + 1).store(0, u16(0x1234), align=1);
     ptr[u32](pk + 3).store(0, u32(0x12345678), align=1);
-    print(ptr[u16](pk + 1).load(0, align=1), ptr[u32](pk + 3).load(0, align=1), pk[1], pk[2]);
+    print(
+        ptr[u16](pk + 1).load(0, align=1),
+        ptr[u32](pk + 3).load(0, align=1),
+        pk[1],
+        pk[2],
+    );
     # Vectors: four bytes at an odd address, and two u32s.
     for k in range(16) {
         pk[k] = u8(k);
@@ -840,7 +949,7 @@ Native code also has intrinsics that work on an address held as an `int`: loads 
 each width, stack memory (`__alloca`), the address of a value or of its data, thread-local cells
 and a float's bits. They are for an address a C library hands over as a plain integer, and for
 code that needs exactly one machine operation. See
-[Raw memory intrinsics](pointers-and-native-memory-intrinsics.md) (`neojac docs intrinsic`); the
+[Raw memory intrinsics](pointers-and-native-memory-intrinsics.md) (`exojac docs intrinsic`); the
 atomic ones are in [Atomic integers](../language/numbers-atomics.md).
 
 ## What is rejected
@@ -890,7 +999,7 @@ with entry {
 |---|---|
 | E1040, E1191 | Indexing or assigning through a bare `ptr` |
 | E1199 | A view of a bare `ptr` |
-| E1152 | An item that is not C plain data: `ptr[Box]` of a Jac object, `pin()` of a list |
+| E1152 | A bare read or write of an item that is not C plain data, `p[0]` of a `ptr[Box]`, or `pin()` of a list |
 | E1001 | A value of another type than the item's stored through the pointer |
 | E1465 | An alignment that is not a compile-time power of two, at most 2**32 |
 | E1052 | A keyword the access does not take: `nontemporal=` on a `load` |
@@ -905,5 +1014,5 @@ with entry {
 
 - Python has no pointer type; `ctypes` pointers are objects that check and convert on every
   access. A `ptr[T]` is a machine address, and `p[i]` compiles to one load.
-- A `ptr[T]` is not a reference the language tracks: the ownership rules (`neojac docs
+- A `ptr[T]` is not a reference the language tracks: the ownership rules (`exojac docs
   ownership`) do not apply to what it points at, and nothing frees it for the program.

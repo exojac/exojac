@@ -140,7 +140,7 @@ with entry {
 ```
 
 The lists and views a body reads or writes by index are lent around the loop
-(`&xs`), which is the loop's own rule: see `neojac docs "flow for"`.
+(`&xs`), which is the loop's own rule: see `exojac docs "flow for"`.
 
 ## The Synchronized interface
 
@@ -220,7 +220,8 @@ main.jac:13:5: error[E1541]: Racy conforms to Synchronized, but 'outside' needs 
 A value is sendable when it may be moved or serialized to another thread or
 space, and everything it reaches is its own. Sendable are:
 
-- shared values, except `Synchronized` objects,
+- shared values, except `Synchronized` objects, whose state stays in its process. A
+  `datetime.timezone` never changes, so it is sent like any other value,
 - the lists, dicts, sets, tuples and unions of sendable values,
 - an object, a node, an edge or a walker of a class of the program whose fields
   are all sendable. A class may hold itself among them:
@@ -258,7 +259,7 @@ main.jac:8:16: error[E1308]: 's: Slot' is not sendable across a concurrency boun
 The first two calls send a tree of objects and a `Box[int]`, and are accepted.
 The exporting space is held to the same rule where `held` is declared. How
 spaces are declared and call each other is with the spaces pages
-(`neojac docs space`).
+(`exojac docs space`).
 
 A sendable value of plain data is serialized as its numbers: an `f32`, an array,
 a vector, a 128-bit int and a struct of them all cross a call between spaces

@@ -87,7 +87,7 @@ with entry {
 ```text
 main.jac:6:14: error[E1001]: expected f32, found float
 main.jac:7:14: error[E1001]: expected f32, found float
-main.jac:8:15: error[E5090]: neojac does not support a kernel calling math.log() of these arguments yet
+main.jac:8:15: error[E5090]: exojac does not support a kernel calling math.log() of these arguments yet
 main.jac:9:15: error[E1540]: gamma() needs module state that can change, which a kernel run for each index does not provide (in narrow)
 ```
 

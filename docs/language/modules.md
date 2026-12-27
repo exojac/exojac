@@ -7,7 +7,7 @@ grammar: module, element, default_element, import_stmt, from_path, import_items,
 
 A module is one `.jac` file, together with its annex files. It has its own names: what it declares,
 what its `import` statements bring in, and what an `archwire.jac` wires into it. A program is its
-main module (the file given to `neojac build`) plus every module that one reaches by imports.
+main module (the file given to `exojac build`) plus every module that one reaches by imports.
 
 ## A module's top level
 
@@ -45,12 +45,12 @@ block; a bare statement at the top level is an error (E0005).
 | `with entry` | Code that runs when the module loads | this page |
 | `default` | Marks one declaration the module's default | this page |
 | `test` | A test | [Tests](tests.md) |
-| `obj`, `class`, `struct`, `node`, `edge`, `walker`, `enum`, `impl`, `sem` | Archetypes and their implementations | `neojac docs obj` |
-| `comptime` | Compile-time declarations | `neojac docs comptime` |
+| `obj`, `class`, `struct`, `node`, `edge`, `walker`, `enum`, `impl`, `sem` | Archetypes and their implementations | `exojac docs obj` |
+| `comptime` | Compile-time declarations | `exojac docs comptime` |
 | `asm template` | Asm statements an asm body takes by name | [Asm templates](impl.md#asm-templates) |
 | `graph layers` | Where the project's modules are placed: by name, or in layers, in `archwire.jac` only | [Layers](modules-layers.md) |
 | `graph import` | Import wiring, in `archwire.jac` only | [Import wiring](modules-wiring.md) |
-| `graph spaces` | Spaces and apps, in `archwire.jac` only | `neojac docs space` |
+| `graph spaces` | Spaces and apps, in `archwire.jac` only | `exojac docs space` |
 
 ```jac
 # expect: E0005, E0003
@@ -118,7 +118,8 @@ modules.
 - **Modules may import each other.** A cycle of imports is allowed. A class may derive from a
   class of a module that imports its own module, and every class of both modules is set up before
   either module's `with entry` code runs. In a project, [layer rules](modules-layers.md) reject cycles
-  between boxes at any level (E2204), including modules placed by the same wildcard.
+  between boxes at any level (E2204), including modules placed by the same wildcard. Modules
+  beside each other in one `cpython` or JavaScript space may, unless each needs the other as it starts.
   For this check the files belonging to one C++ module count as a single box.
 - **Imports are written at the top level**, anywhere among the declarations: an import after a
   class is as good as one at the top of the file. An import in a function's body is its own, and
@@ -185,7 +186,7 @@ def part_name -> str {
 ```
 
 ```sh
-neojac build main.jac -o main && ./main
+exojac build main.jac -o main && ./main
 ```
 
 ```text
@@ -427,9 +428,11 @@ function is:
   whose name has no `glob` is the code's own, as above. Natively the `glob` and the import are
   two declarations of one name (E2036)
   ([An import in a code body](../interop/python-classes.md#an-import-in-a-code-body)).
-- **Under an `archwire.jac`**, the wire into the module admits the import, and names what it may
-  import (`units ++> shapes { label }`); the import in the body binds them where the module
-  starts. A name the wire lacks is E2094, as for any wired import.
+- **When both modules share an `archwire.jac`**, the wire into the module admits the import
+  and names what it may import (`units ++> shapes { label }`). The import in the body binds
+  those names where the module starts. A name the wire lacks is E2094, as for any wired
+  import. For a library in a separate package, declare it under `[packages]` and import
+  its public names directly in the body, just as at module scope.
 
 `main.jac`, `shapes.jac` and `units.jac`:
 
@@ -527,9 +530,9 @@ welcome, ann welcome, bo
 ### Other import forms
 
 - `import from "<library file>" { def ...; }` declares functions of a C library, and an import of a
-  Python or npm package reaches code in another language. See `neojac docs interop`.
+  Python or npm package reaches code in another language. See `exojac docs interop`.
 - `import type` names a type of a JavaScript package or of another space, for annotations.
-- `comptime import` makes a module available to compile-time code. See `neojac docs comptime`.
+- `comptime import` makes a module available to compile-time code. See `exojac docs comptime`.
 - `default` as an import item is a module's default: a Jac module's (above) or a JavaScript
   module's default export.
 
@@ -601,7 +604,7 @@ default def b -> int {
 1. `X.jac` beside the importing file.
 2. `X.jac` in each directory above it, up to and including the project's root, the directory that
    holds `jac.toml`.
-3. neojac's own runtime modules (such as `sys` and `os`).
+3. exojac's own runtime modules (such as `sys` and `os`).
 4. The native standard library.
 
 So a project's module named like a standard one (`random.jac`) is the one its modules get, and a
@@ -629,7 +632,7 @@ its target. A few declarations that differ are written in the one file instead, 
 `comptime if` on `target()` among the module's declarations
 ([comptime if](compile-time.md#among-declarations-and-members)). A module may also exist only as a variant: with `win.windows.jac` and no `win.jac`,
 `win` is a module when building for Windows, and importing it for another target is W1100. In a space that runs on another host, the variant is named by the host instead
-(`X.cpython.jac`, `X.node.jac`); see `neojac docs space`.
+(`X.cpython.jac`, `X.node.jac`, `X.browser.jac`), in a library's module as in a program's own; see `exojac docs space`.
 
 ## Module code: `with entry`
 
@@ -679,7 +682,7 @@ The host can also start a module when it is imported, as described below.
   are loaded with it; a module's own code runs where the module starts. A CPython space starts a
   module when it is imported, as that host does.
 - **`with entry:__main__`** runs only when its module is the program's main module. It does not run
-  when the module is imported, nor under `neojac test`.
+  when the module is imported, nor under `exojac test`.
 - **Names assigned in an entry block** are the module code's locals. Later entry blocks of the same
   module see them, and so does a `lambda` or a `def` written inside a block, which may assign them
   too; the module's top-level functions do not (W2001). State that functions share is a `glob`.
@@ -785,7 +788,7 @@ A docstring is a string literal written immediately before the declaration it do
 that opens the file is the module's `__doc__`. In a project, every module opens with one (E2377):
 it is the one docstring a module keeps, and it says what the module is for, in a first paragraph
 of 120 characters at most. The rules are in [Docstrings](modules-docstrings.md)
-(`neojac docs docstring`).
+(`exojac docs docstring`).
 
 ## Annexes
 
@@ -831,7 +834,7 @@ impl describe(s: Square) -> str {
 }
 ```
 
-**Test annexes** hold `test` blocks. When `neojac test` runs a module `X.jac`, it also loads
+**Test annexes** hold `test` blocks. When `exojac test` runs a module `X.jac`, it also loads
 `X.test.jac` beside it and `test/X.test.jac`. A test annex is not part of the module in a build.
 See [Tests](tests.md).
 
@@ -843,8 +846,10 @@ access_tag ::= (":" ("prot" | "pub" | "priv"))?
 
 A declaration's keyword may carry a tag: `def:pub run`, `glob:priv cache`, `obj:prot Account`.
 A tag says who may call the declaration from another space of an app (`:pub` anyone, `:prot` a
-signed-in caller); see `neojac docs space`. It does not hide a name from other modules: within one
-program, every top-level name of a module can be imported, whatever its tag.
+signed-in caller); see `exojac docs space`. Inside a project, modules can import every
+top-level name, whatever its tag. Across a [native package](../toolchain/packages.md#jac-packages)
+boundary, a client can import the listed API modules' `:pub` declarations and
+[explicit re-exports](#include-and-a-re-export).
 
 ## Differences from Python
 

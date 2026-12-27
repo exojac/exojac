@@ -1,26 +1,29 @@
 ---
-description: neojac build for a program, what a program is (a Jac, C, C++, Rust or Python file, or a directory's manifest), every option it takes, what it writes, release builds, cross-compiling to other platforms and WebAssembly, and how the runtime and toolchain are found.
+description: exojac build for apps, packages and programs, what a program is (a Jac, C, C++, Rust or Python file, or a directory's manifest), every option it takes, what it writes, release builds, cross-compiling to other platforms and WebAssembly, and how the runtime and toolchain are found.
 keywords: cross-compiling, cross-compile, wasm32-wasi, wasi, linux-x86_64, linux-aarch64, macos-aarch64, macos-x86_64, windows-x86_64, x86-64-v2, x86-64-v3, x86-64-v4, release build, debug map, vectorize
 ---
 # build
 
-`neojac build` compiles a program into one native executable. The program is the main module you name and every module it imports, compiled with neojac's runtime. The executable needs nothing installed where it runs.
+`exojac build` builds programs, apps and packages. To compile a standalone Jac program,
+name its main module and the executable to write.
 
 ```sh
-neojac build hello.jac -o hello
+exojac build hello.jac -o hello
 ./hello
 ```
 
-`build` has two forms. This page is the first:
-
 | Form | Builds | Documented in |
 |---|---|---|
-| `neojac build [<program>...] -o <out> [<option>...]` | A program: the one a Jac main module starts, or a C, C++, Rust or Python program; or several Jac programs in one executable | This page |
-| `neojac build [<app>...] [<option>...]` | The apps of the Jac project in this directory, each into `dist/` | [Building apps](../apps/building.md) |
+| `exojac build <program> -o <out> [<option>...]` | A Jac, C, C++, Rust or Python program, or several Jac programs in one executable | This page |
+| `exojac build <app>... [<option>...]` | The named apps of the Jac project | [Building apps](../apps/building.md) |
+| `exojac build <package>...` | Each named native package or recorded Python wheel | [Packages](packages.md) |
+| `exojac build <directory>/pyproject.toml` | The unpacked contents of a recorded Python project's wheel for this machine | [Python projects](packages.md#building-and-testing-a-python-project) |
+| `exojac build <directory>/package.json` | The npm tree's recorded native addons | [Extension modules](packages.md#extension-modules) |
 
-Which form runs is decided by the arguments. In a Jac project, a name with no extension or path in it is an app's; anything else names a program.
-
-**A Jac project is built by its apps, and by nothing else.** Its `archwire.jac` says what it builds, and a module of it is not built by its path ([below](#a-module-of-a-project)).
+In a project with `graph spaces`, a bare name such as `web` or `geometry` selects an
+app or package declared in `archwire.jac`. With no name, `exojac build` builds every
+app and package. Only apps can be run by name. To build a module by its path,
+see [A module of a project](#a-module-of-a-project).
 
 ## What a program is
 
@@ -32,22 +35,32 @@ A program is a file, known by its extension, or a directory, known by the first 
 | `hello.c`, `hello.cc`, `hello.cpp` | A C or C++ program of one file, built with its language's standard library ([C and C++](../interop/c-and-cpp.md)); a file that a C module's table of its project lists builds that module's program, with the table's flags and the files it lists |
 | `hello.rs` | A Rust program of one file ([Rust](../interop/rust.md)) |
 | `hello.py` | A Python program of one file, built into the directory `-o` names: the program, the CPython it runs on with its standard library, and a launcher of the program's name |
-| A directory with a `jac.toml`, or an `archwire.jac` that declares spaces | The Jac project's apps ([Building apps](../apps/building.md)) |
+| A directory with a `jac.toml`, or an `archwire.jac` that declares spaces | The apps and packages declared in the Jac project's archwire |
 | A directory with a `Cargo.toml` | The Rust package |
 | A directory with a `cmodule.toml` | The C module, whose sources define `main`, with the project's C modules `archwire.jac` wires its files to; an extension built from the module links those too |
 
-A manifest named itself (`app/Cargo.toml`) is the program of its directory. `-o` and `--release` are every program's options, and `--target` a C program's and a C module's too ([C modules](../interop/c-modules.md#building)); the others are a Jac program's.
+Name a manifest such as `app/Cargo.toml` to select it explicitly.
+For `pyproject.toml` builds, the Jac project records the Python tree in
+`[pypi."<directory>"]` and the wheel files in `[wheel."<directory>"]`.
+For `package.json` builds, `[extensions]` lists the addons under that npm tree.
+A Python wheel targets this system alone. Use `--target` for an addon built from ported Jac. For program builds,
+see [Options](#options) and [C modules](../interop/c-modules.md#building).
 
 ```sh
-neojac build hello.c -o hello
-neojac build adder -o adder --release     # the Rust package in adder/
-neojac run hello.rs                       # build it, then run it
-neojac run -- input.txt                   # the Rust package in this directory, with an argument
+exojac build hello.c -o hello
+exojac build adder -o adder --release     # the Rust package in adder/
+exojac run hello.rs                       # build it, then run it
+exojac run -- input.txt                   # the Rust package in this directory, with an argument
 ```
 
-`neojac run` builds a program as `build` does, in its project's `.jac/build/` unless `-o` says where, then runs it with what follows `--` and exits with its status. A Jac module that a `cpython` or a `node` space of its project holds runs on that space's host, as `__main__`: `neojac run scripts/gen.jac` of a module of `space oracle: cpython { scripts.gen; }` builds the space's program with that module as its entry, whatever entry the space names (a space with none too), and runs it on CPython. It takes the options of a build for this machine that is then run: `-o`, `--release`, `--cpu`, `--gui`, `--icon`, `--monitor` and `--memory`. One it does not take is named with the command that does: ``it has no option '--lib' (`neojac build` and `neojac check` have it)``. A module of the runtime a space runs on (`rt/hosts/js`, `rt/hosts/py`) is no program, and naming one is [E5278](../reference/diagnostics/e51-2.md#e5278).
+`exojac run` builds a program as `build` does, in its project's `.jac/build/` unless `-o` says where, then runs it with what follows `--` and exits with its status. A Jac module that a `cpython` or a `node` space of its project holds runs on that space's host, as `__main__`: `exojac run scripts/gen.jac` of a module of `space oracle: cpython { scripts.gen; }` builds the space's program with that module as its entry, whatever entry the space names (a space with none too), and runs it on CPython. It takes the options of a build for this machine that is then run: `-o`, `--release`, `--cpu`, `--gui`, `--icon`, `--monitor` and `--memory`. One it does not take is named with the command that does: ``it has no option '--lib' (`exojac build` and `exojac check` have it)``. A module of the runtime a space runs on (`rt/hosts/js`, `rt/hosts/py`) is no program, and naming one is [E5278](../reference/diagnostics/e51-2.md#e5278).
 
-What is no program is refused: a file of another extension (E5150), a directory with none of the manifests (E5151), a Jac project that declares no app (E5152), a Jac file that is a module of a project (E5153), and a plugin, a library, an abstraction or a contract, which the programs that use it build (E5184). A Python project (`pyproject.toml`), an npm package (`package.json`) and a JavaScript or TypeScript file are recognized and refused until their builds are made (E5090).
+An unknown extension gives E5150, a directory without a recognized manifest E5151
+and a Jac project with neither apps nor packages E5152. Naming a project module as a
+program gives E5153. A plugin, library, abstraction or contract manifest does not
+name a runnable program (E5184). Select a library's declared package with
+`exojac build <package>`. JavaScript and TypeScript files cannot be built as
+standalone programs (E5090).
 
 ### A module of a project
 
@@ -57,7 +70,9 @@ A Jac file is built by its path where no project holds it:
 - in a project of `kind = "fixtures"`, the programs written to exercise a compiler;
 - under a directory the project's `[project] exclude` lists, or in its `.jac/`.
 
-A module of a project is not, and naming one is E5153. The project's `archwire.jac` declares the program its main module starts, as a native space whose `entry` is that module and an app that runs it:
+To build a project's main module as a program, declare a native space with the
+module as its `entry` and an app that runs it. For example, in `archwire.jac`
+the app `cli` starts at `main.jac`.
 
 <!-- example: not checked: an archwire is one file of a project -->
 ```jac
@@ -69,19 +84,19 @@ graph spaces {
 ```
 
 ```sh
-neojac build cli -o cli --release         # the app, where -o says
-neojac run cli -- input.txt               # build it, then run it
+exojac build cli -o cli --release         # the app, where -o says
+exojac run cli -- input.txt               # build it, then run it
 ```
 
-An app's program takes this page's options but `--lib` and `--c-archive` ([Building apps](../apps/building.md#an-apps-program-takes-a-programs-options)). Those two make a library of a module and not a program, so they name the module by its path in a project too, as an extension module of `[extensions]` is named. `neojac check` and `neojac test` take a file wherever it is.
+An app's program takes this page's options but `--lib` and `--c-archive` ([Building apps](../apps/building.md#an-apps-program-takes-a-programs-options)). Those two make a library of a module and not a program, so they name the module by its path in a project too, as an extension module of `[extensions]` is named. `exojac check` and `exojac test` take a file wherever it is.
 
 ## What a build does
 
 1. Loads the main module and everything it imports, with their annexes ([Projects](projects.md)).
-2. Checks the whole program: syntax, names, types, ownership, the memory profile's contract, and the [lint rules](lint.md) the project keeps, so a comment in one of the project's modules stops the build. Any error stops the build, after every error of that phase is reported ([check](check.md)). A build does not check `test` blocks; `neojac check` does.
+2. Checks the whole program: syntax, names, types, ownership, the memory profile's contract, and the [lint rules](lint.md) the project keeps, so a comment in one of the project's modules stops the build. Any error stops the build, after every error of that phase is reported ([check](check.md)). A build does not check `test` blocks; `exojac check` does.
 3. Makes again only the units an edit changed, or that read something of them that changed, takes every other from the [store](store.md#how-a-build-decides-what-to-make-again) as an earlier build made it, and links.
 
-On a terminal it shows the step it is at and ends with `✓ Built hello in 1.94s`. Run again with nothing changed, it does nothing and says `✓ hello is up to date`. Not on a terminal, a build that succeeds prints nothing ([Projects](projects.md#what-neojac-shows-while-it-works)).
+On a terminal it shows the step it is at and ends with `✓ Built hello in 1.94s`. Run again with nothing changed, it does nothing and says `✓ hello is up to date`. Not on a terminal, a build that succeeds prints nothing ([Projects](projects.md#what-exojac-shows-while-it-works)).
 
 The exit status is 0 when the output was built or was up to date, and 1 otherwise.
 
@@ -91,6 +106,7 @@ The exit status is 0 when the output was built or was up to date, and 1 otherwis
 |---|---|
 | `-o <out>` | The file to write. Required |
 | `--release` | Inline more across modules: faster code, from a build that takes longer |
+| `--rebuild <library>` | [Make a library again](#--release) though nothing it is made of changed |
 | `--target <platform>` | Build for another platform |
 | `--cpu <processor>` | Compile for a processor newer than the platform's baseline |
 | `--lib` | Build a C-ABI shared library of the main module's `:pub` functions and globals |
@@ -101,7 +117,8 @@ The exit status is 0 when the output was built or was up to date, and 1 otherwis
 | `--memory <profile>` | The memory profile: `managed`, `rc` or `nogc` |
 | `--emit-ir <file>` | Also write the program's LLVM IR |
 | `--explain` | Say what the build made and what it took from the store, and why: a line for each unit, each part of code, and each thing of C or Rust ([the store](store.md#what---explain-says)) |
-| `--carried` | Make what a build takes of what neojac carries, for these settings, into the store, and no program ([the store](store.md#what-a-release-carries-made)) |
+| `--carried` | Make what a build takes of what exojac carries, for these settings, into the store, and no program ([the store](store.md#what-a-release-carries-made)) |
+| `--host <name>` | With `--carried`, build the [CPython or Node host](#building-a-host-library) |
 | `--diagnostics <form>` | How diagnostics are written on stderr: `human` (the default), or `json`, one record a line ([check](check.md#diagnostics-as-json)) |
 | `--profile <profile>` | For app builds only: see [Building apps](../apps/building.md) |
 | `--place <directory>` | The place the program is built for, which provides a plugin for each abstraction the project leaves open: see [Plugins](../apps/plugins.md#the-place-a-program-is-built-for) |
@@ -109,19 +126,80 @@ The exit status is 0 when the output was built or was up to date, and 1 otherwis
 An option that takes a value takes it as the next argument, or, spelled with `--`, after `=` (`--memory=<profile>`); every command reads its arguments the same way ([Commands](../reference/commands.md#how-a-command-line-is-read)). A build takes one program, or several Jac programs for [one executable](#several-programs-in-one-executable). Mistakes are answered with the usage and the nearest option:
 
 ```text
-neojac build: it has no option '--relese' (did you mean '--release'?)
+exojac build: it has no option '--relese' (did you mean '--release'?)
 
-Usage: neojac build [<program>...] -o <out> [<option>...]
-       neojac build [<app>...] [<option>...]
-       neojac build [<package>...]
-       neojac build <directory>/pyproject.toml
-       neojac build <directory>/package.json
-       neojac build --carried [--target <platform>] [--cpu <processor>] [--memory <profile>] [--monitor] [--explain]
+Usage: exojac build [<program>...] -o <out> [<option>...]
+       exojac build [<app>|<package>]... [<option>...]
+       exojac build <directory>/pyproject.toml
+       exojac build <directory>/package.json
+       exojac build --carried [--host <name> --target <platform> -o <directory>]
+              [<option>...]
 
-Run `neojac help build` for what it takes.
+Run `exojac help build` for what it takes.
 ```
 
-Leaving out `-o` is an error that suggests a name: `it needs a place to write what it builds: -o <out> (say, -o hello)`.
+For a program built from a file, leaving out `-o` is an error that suggests a name: `it needs a place to write what it builds: -o <out> (say, -o hello)`.
+
+## Selecting an app toolchain
+
+An app can use a particular compiler and its libraries when you build it, then
+a different set of runtime files when you run it. For example, a compiler that
+builds itself needs the builder's Rust standard library during compilation and
+its own standard library when it starts.
+
+Run `exojac toolchain <app>` in the project to inspect that choice. Without a
+selection the app uses the invoking compiler. A project's bootstrap can register
+the choice when it prepares the toolchain. To select one yourself, put the three
+paths in a TOML file. Relative paths start at that file's directory.
+
+```toml
+compiler = "tools/bin/exojac"
+carried = "tools/carried"
+runtime = "build/carried"
+```
+
+```sh
+exojac toolchain example tools.toml
+exojac toolchain example
+exojac build example
+exojac run example
+exojac toolchain example --clear
+```
+
+Only select a compiler you trust. The file alone does not activate anything.
+The selection belongs to this user, store, checkout and app. A second checkout
+can reuse compiled objects while keeping its own choice and mutable build state.
+If the compiler or the file changes, select it again or repeat the bootstrap.
+Clearing a selection also works when the old compiler or file has gone away.
+
+An app check and the program and page builds issued by `build`, `run` and `dev` use the selected
+compiler with `EXOJAC_CARRIED` set to the build directory named by `carried`.
+The app itself gets the directory named by `runtime`. The App card starts
+`dev` and follows the same selection. Selecting or clearing a toolchain while
+`dev` is watching rebuilds the app and restarts it with the new environment.
+The card reads WebAssembly from the work directory reported by that build.
+
+## Building a host library
+
+A source toolchain can link a host without building a Jac program. Give the platform
+whose archives are installed and a directory to receive the files. The two hosts
+can share a directory.
+
+```sh
+exojac build --carried --host python --target macos-aarch64 -o hosts
+exojac build --carried --host node --target macos-aarch64 -o hosts
+```
+
+On macOS and Linux, link the resulting shared library and put it on the loader’s
+search path. For Linux, match the host’s glibc 2.29 target when linking a C
+client, for example with `exojac cc -target x86_64-linux-gnu.2.29` on x86-64.
+On Windows link the import library and keep the DLLs beside the
+program. The Python host includes the CPython DLL and its import library. The
+Node host includes its forwarding archive for native consumers.
+
+The host build reads the selected target’s manifests, sources, headers and
+archives. It can reuse a verified link in the store. A previously installed host
+cannot replace missing build inputs. WASI and UEFI do not support these hosts.
 
 ## What it writes
 
@@ -157,24 +235,65 @@ It takes in no other function of another unit, whatever its size: a call into an
 
 What a class is, is compiled with the class, in its module's unit: its name and its ancestors, which a test of whether a value is of a class reads, its members, and the table a call of a method goes through. So a class of the program that derives one of a library's, and overrides its methods, changes none of the library's code. What only the whole program decides is kept in a unit of the program's own: where the fields of its classes lie (a plain class's field is reached through a symbol of its own, which this unit defines, so a field added changes no other unit's code; the classes of a family with more than one base are laid out as one), the order its modules start in, its entry, and the code that asks a question of the whole program at compile time (`subclasses()`, `noted()`, `holds()`). It is taken from the store, as any unit is, while nothing it is made from moved ([The store](store.md#the-programs-unit)). A kernel is compiled in the unit that asks for it ([The store](store.md#kernels)).
 
-`--release` compiles the units for this one program. A unit takes in a copy of each function of another unit that is small enough to inline, and a function only one other unit calls, which is compiled into that unit and inlined there whatever its size; what the program never uses is dropped before it is compiled, a class's members that no code names and its methods that no call reaches among it; and each unit holds what the program's unit says of where fields lie, so a field is read at a fixed place. The program runs faster and the build takes longer: it shares little with another program's build, and an edit to one module recompiles more of the others.
+`--release` optimizes across modules. How far depends on whether the program
+uses [packages](packages.md).
+
+**A program with packages is optimized a library at a time.** The modules of a
+package are compiled together, and so are the app's own. A function small enough
+to inline is copied between the modules of one library. It is never copied from
+another library or from the runtime. Each library then depends only on its own
+code, the settings of the build and the declarations it reads of others, so a
+release takes a library from the store until one of those changes:
+
+| Edit | What a release makes again |
+| --- | --- |
+| A function body in `libshapes` | `libshapes` |
+| The app's code | The app |
+| A declaration of `libshapes` that the app reads | `libshapes` and the app |
+
+`--rebuild` makes a library again whatever the store holds of it: a package by its
+name, the app by its own, the runtime as `libjacrt`, or several joined by commas.
+Nothing else is made again on its account. Use it to have a library compiled by a
+newer exojac whose [contract](store.md#the-contract-libraries-are-built-to) is
+the same.
+
+```sh
+exojac build shop --release --rebuild libshapes,libjacrt
+```
+
+The runtime and the standard library are the same units a plain build uses. Rust
+is compiled with its own optimizations and called, not inlined. The linker leaves
+out what nothing refers to.
+
+**A program with no packages is optimized whole.** Its units are compiled for this
+one program. For an executable, the
+compiler follows references from the entry point, externally visible definitions
+and required startup and shutdown routines. It does this on the emitted LLVM IR
+before splitting it into units. An unreachable function in a package can no
+longer pull in a native library just because it calls across a module boundary.
+
+A unit can take a copy of a small function from another unit to inline it.
+The compiler can also move a function with a single caller into that caller's
+unit when it fits. Each unit knows the field offsets for this program.
+These optimizations can speed up execution, but an edit can require more
+units to be rebuilt.
 
 A plain build also links less:
 
-- On Linux, where a library is held both as static archives and as a shared library ([C modules](../interop/c-modules.md)), a plain build links the shared one, and the program then runs with that library where it was when it was built. The LLVM a build of neojac itself links is held so.
-- On Linux and macOS, a program's Rust modules are linked once into one shared library, `libneojac-rust-<hash>.so` (`.dylib` on macOS), kept in the [store](store.md). The program runs with the library where it is in the store, so the program is still the one file `-o` names. It runs on the machine that built it: the store keeps the library while the program stands as the build wrote it ([The store](store.md#what-holds-a-thing)), and a build of a program whose library is gone makes it again. Rust is linked into the program as before where such a library could not stand alone: Rust that calls the program's own functions (a Jac function it is given, a C module's), Rust that links an archive the program links too and that is not held as a shared library, and on macOS Rust that links one of the C libraries neojac carries.
+- On Linux, where a library is held both as static archives and as a shared library ([C modules](../interop/c-modules.md)), a plain build links the shared one, and the program then runs with that library where it was when it was built. The LLVM a build of exojac itself links is held so.
+- On Linux and macOS, a program's Rust modules are linked once into one shared library, `libexojac-rust-<hash>.so` (`.dylib` on macOS), kept in the [store](store.md). The program runs with the library where it is in the store, so the program is still the one file `-o` names. It runs on the machine that built it: the store keeps the library while the program stands as the build wrote it ([The store](store.md#what-holds-a-thing)), and a build of a program whose library is gone makes it again. Rust is linked into the program as before where such a library could not stand alone: Rust that calls the program's own functions (a Jac function it is given, a C module's), Rust that links an archive the program links too and that is not held as a shared library, and on macOS Rust that links one of the C libraries exojac carries.
 
-The link then has that much less to read and write on every build. A `--release` build links all of it in, and its program is one file that needs nothing of neojac's to run.
+The link then has that much less to read and write on every build. A `--release` build links all of it in, and its program is one file that needs nothing of exojac's to run.
 
 A program built for a place (`--place`, [Plugins](../apps/plugins.md#the-place-a-program-is-built-for)) is taken where it runs, which is not where its build's store is. So its Rust is linked into it, in a plain build too: it starts in an image, or on another machine, with no store beside it.
 
 Use a plain build while developing and `--release` for what you ship or measure.
 
-On macOS a `--release` program is also linked without a debug map. A debug map names the object files a program was linked from by where they were on the machine that built it (the store, and what neojac wrote out of itself there), for a debugger on that machine. Without it the program's symbols stay, it names nothing its user does not have, and the same sources build to the same bytes wherever they are built.
+On macOS a `--release` program is also linked without a debug map. A debug map names the object files a program was linked from by where they were on the machine that built it (the store, and what exojac wrote out of itself there), for a debugger on that machine. Without it the program's symbols stay, it names nothing its user does not have, and the same sources build to the same bytes wherever they are built.
 
 ## --target: building for another platform
 
-`--target <platform>` builds for a platform other than the one neojac runs on. Every neojac builds for all eight, with no other toolchain or SDK:
+`--target <platform>` builds for a platform other than the one exojac runs on. Every exojac builds for all eight, with no other toolchain or SDK:
 
 | Platform | Program | C library |
 |---|---|---|
@@ -188,22 +307,36 @@ On macOS a `--release` program is also linked without a debug map. A debug map n
 | `uefi-x86_64` | The same | None |
 
 ```sh
-neojac build hello.jac -o hello-linux --target linux-x86_64
-neojac build hello.jac -o hello.exe --target windows-x86_64
-neojac build hello.jac -o hello.wasm --target wasm32-wasi
+exojac build hello.jac -o hello-linux --target linux-x86_64
+exojac build hello.jac -o hello.exe --target windows-x86_64
+exojac build hello.jac -o hello.wasm --target wasm32-wasi
 ```
 
 A name that is no platform is an error that lists them:
 
 ```text
-neojac: unknown platform 'plan9'; one of macos-aarch64, macos-x86_64, linux-aarch64, linux-x86_64, windows-x86_64, wasm32-wasi
+exojac: unknown platform 'plan9'; one of macos-aarch64, macos-x86_64, linux-aarch64, linux-x86_64, windows-x86_64, wasm32-wasi
 ```
 
-A release carries every target's C headers and runtime. What it carries only for its own platform (the C libraries, the CPython and the Node a program using Python or Node links) is inside that platform's neojac, which the first build that needs it fetches from the same release, and says so (`neojac: fetching neojac for <platform>, for its <what>`). The file is checked against the release's SHA-256 and kept in the store, and neojac reads those parts out of it as it reads its own ([The store](store.md#what-neojac-writes-out-of-itself)). A neojac built from source has no release to fetch from, and builds for another platform only what needs none of them.
+A release carries every target’s C headers and runtime. Target-specific libraries, including the CPython and Node libraries a program links, are inside that platform’s exojac. The first build that needs them reads the target command for the same release and keeps it in [the store](store.md#what-exojac-writes-out-of-itself). A compiler built from source uses the parts in its carried directory.
+
+For a private or offline release, download three files from the release that supplied your compiler. For example, for version `X.Y.Z` targeting Linux arm64, put these in one directory.
+
+- `exojac-X.Y.Z-linux-aarch64.gz`
+- `exojac-X.Y.Z-linux-aarch64.gz.sha256`
+- `exojac-X.Y.Z-manifest.json`
+
+For Windows the suffixes are `.exe.gz` and `.exe.gz.sha256`. Set `EXOJAC_RELEASE_DIR` to the directory when building.
+
+```sh
+EXOJAC_RELEASE_DIR=/path/to/downloads exojac build main.jac --target linux-aarch64
+```
+
+On a cache miss, exojac checks the release version and release ID, matches the target filename and checksum to the manifest, and verifies the archive’s SHA-256 while unpacking it. A missing or invalid local file stops the build without fetching the command from the network. With the variable unset, a cache miss downloads the target command and its checksum from the compiler’s recorded release URL. This requires a publicly readable release. Either way, later builds can reuse the stored command offline.
 
 A C program and a C module's program build for another platform the same way, with that platform's C runtime and start files; a Rust program, and an extension module built from C, for this one alone (E5090).
 
-Windows programs are built the same way on every platform, and neojac's own Windows release is built on Linux; neojac's tests run its Windows build on Windows.
+Windows programs are built the same way on every platform, and exojac's own Windows release is built on Linux; exojac's tests run its Windows build on Windows.
 
 ### What a program does on each platform
 
@@ -212,19 +345,19 @@ The same program behaves the same on each, but for what the platform decides:
 - **How it ends.** A program that links the C library ends through C's `exit`, whatever ends it (the end of its entry, `sys.exit(n)`, an uncaught exception): C's output buffers are flushed and the `atexit` handlers a C module registered run, before the exit status is returned.
 - **Windows.** Descriptors 0, 1 and 2 are in binary mode from the start, as CPython puts them, and the standard streams over them end lines as CPython's do there: each `"\n"` printed or written to `sys.stdout` or `sys.stderr` is written `"\r\n"`, and `sys.stdin` and `input()` read `"\r\n"` and `"\r"` as a line's end, while `sys.stdout.buffer` and `os.write` write bytes as they are given. A console is written and read in Unicode, whatever its code page ([sys](../library/sys.md#the-standard-streams)). A text file opened with `open(path, "w")` ends each line it writes with CR LF, as CPython's does there, and so does `logging.FileHandler`. The environment (`os.environ`, and `JAC_GC` and `JAC_THREADS` as a program starts) is read as UTF-8 from Windows' UTF-16 block. A `--lib` DLL's entry is `DllMain`.
 - **Windows and WASI.** `fcntl`, `termios` and `tty` import, and every call of them raises `RuntimeError` (`fcntl is unavailable on this platform`).
-- **WASI.** The C library is wasi-libc: `os.getcwd()` and `os.chdir()` work in its working directory, `os.listdir`, `os.putenv` and `time.sleep` work, `sys.argv` holds the arguments, and a path resolves against every directory the runtime preopens (the current directory, on neojac's Node).
+- **WASI.** The C library is wasi-libc: `os.getcwd()` and `os.chdir()` work in its working directory, `os.listdir`, `os.putenv` and `time.sleep` work, `sys.argv` holds the arguments, and a path resolves against every directory the runtime preopens (the current directory, on exojac's Node).
 
 ### wasm32-wasi
 
-A `wasm32-wasi` build is a WASI command module, which any WASI runtime runs. neojac's own Node is one, with the script `node/wasi.mjs` of neojac's runtime (`rt/`), which a build writes out in the store beside the pages `neojac docs --path` names. It gives the program the current directory, its arguments, and the environment variables its `--env <name>=<value>` options name:
+A `wasm32-wasi` build is a WASI command module, which any WASI runtime runs. exojac's own Node is one, with the script `node/wasi.mjs` of exojac's runtime (`rt/`), which a build writes out in the store beside the pages `exojac docs --path` names. It gives the program the current directory, its arguments, and the environment variables its `--env <name>=<value>` options name:
 
 ```sh
-neojac node "$(dirname "$(neojac docs --path)")/rt/node/wasi.mjs" hello.wasm
+exojac node "$(dirname "$(exojac docs --path)")/rt/node/wasi.mjs" hello.wasm
 ```
 
 - Its C library is wasi-libc, so functions a program imports `from c` resolve as on any target.
-- Its `_start` is neojac's, the one start of every WASI command neojac links: a Jac program's, a
-  C program's (`neojac cc`) and a Rust program's. It runs the constructors, the program's `main`,
+- Its `_start` is exojac's, the one start of every WASI command exojac links: a Jac program's, a
+  C program's (`exojac cc`) and a Rust program's. It runs the constructors, the program's `main`,
   then the destructors, and ends the process with `main`'s status when that is not 0 (a Jac
   program ends inside its `main`, through C's `exit`, which runs the destructors and passes its
   status on). Called a second time, it traps.
@@ -232,11 +365,11 @@ neojac node "$(dirname "$(neojac docs --path)")/rt/node/wasi.mjs" hello.wasm
 - C's words are 32 bits there, as wasm32's C ABI is ILP32: `int` and `ptr` in a C declaration, and the pointers that `str`, `bytes` and callbacks pass as. `i64` and `u64` are 64 bits on every target, so a C function's 64-bit integer is declared `i64`.
 - With `--lib` the module is a WASI reactor: it has no entry, exports its `:pub` functions, and its globals are set by its `_initialize`.
 
-[`neojac test --target wasm32-wasi`](test.md) runs tests on neojac's Node.
+[`exojac test --target wasm32-wasi`](test.md) runs tests on exojac's Node.
 
 ## --cpu: a newer processor
 
-Without `--cpu`, a program runs on every machine of its platform: neojac compiles for the platform's baseline (SSE2 on x86-64, NEON on arm64), or for the processor the project's jac.toml names for the architecture ([`[cpu]`](../reference/jac-toml.md#cpu)). `--cpu <processor>` compiles for more, for one command. Loops and kernels then use that processor's vector registers, and the program runs only on processors that have what that one has. The program's C modules are compiled for that processor too, and a C function that needs one of its features, as the vendors' intrinsics for AVX2 do, is a function of the program only then ([the vendors' intrinsics](../interop/c-modules.md#the-vendors-intrinsics)). `neojac check --cpu <processor>` checks the program as that build.
+Without `--cpu`, a program runs on every machine of its platform: exojac compiles for the platform's baseline (SSE2 on x86-64, NEON on arm64), or for the processor the project's jac.toml names for the architecture ([`[cpu]`](../reference/jac-toml.md#cpu)). `--cpu <processor>` compiles for more, for one command. Loops and kernels then use that processor's vector registers, and the program runs only on processors that have what that one has. The program's C modules are compiled for that processor too, and a C function that needs one of its features, as the vendors' intrinsics for AVX2 do, is a function of the program only then ([the vendors' intrinsics](../interop/c-modules.md#the-vendors-intrinsics)). `exojac check --cpu <processor>` checks the program as that build.
 
 | Target architecture | `--cpu` takes |
 |---|---|
@@ -247,7 +380,7 @@ Without `--cpu`, a program runs on every machine of its platform: neojac compile
 `native` is the processor of the machine running the build, so it cannot be combined with a `--target` for another platform, and jac.toml's `[cpu]` does not take it. A name the target's architecture does not have is an error that lists what it has:
 
 ```text
-neojac: --cpu x86-64-v3: the processors of macos-aarch64 are native, generic
+exojac: --cpu x86-64-v3: the processors of macos-aarch64 are native, generic
 ```
 
 ### Which loops vectorize
@@ -296,10 +429,10 @@ What stays scalar:
 
 ## Several programs in one executable
 
-Given several Jac main modules, `neojac build` builds them into one executable that holds each program:
+Given several Jac main modules, `exojac build` builds them into one executable that holds each program:
 
 ```sh
-neojac build tools/count.jac tools/sort.jac -o tools
+exojac build tools/count.jac tools/sort.jac -o tools
 ./tools count notes.txt
 ./tools sort notes.txt
 ```
@@ -373,8 +506,8 @@ int main(void) {
 ```
 
 ```sh
-neojac build mathlib.jac --lib -o libmathlib.dylib
-neojac cc host.c libmathlib.dylib -Wl,-rpath,@loader_path -o host
+exojac build mathlib.jac --lib -o libmathlib.dylib
+exojac cc host.c libmathlib.dylib -Wl,-rpath,@loader_path -o host
 ./host
 ```
 
@@ -400,10 +533,10 @@ What C sees of each type:
 | `Callable[[P, ...], R]` of those types | A pointer to a C function of that signature, which the Jac function calls: `def:pub apply_twice(f: Callable[[int], int], x: int) -> int` is `int64_t apply_twice(int64_t (*f)(int64_t), int64_t x)`, given a C function by its name. A `bool` in the pointer's signature is C's `_Bool`, as in any C function's: `def:pub test_with(f: Callable[[int], bool], x: int) -> bool` is `int64_t test_with(_Bool (*f)(int64_t), int64_t x)` |
 | An `obj` (or any other value) | An opaque handle, `void *`, which C only passes back |
 
-- **A handle** stays valid while the library is loaded: what the library hands out is never freed. `jac_retain(void *)` and `jac_release(void *)` are the calls for a C program that holds and drops handles; neither is needed for a handle to stay valid.
+- **A handle** stays valid across calls while the library is loaded. The library keeps the returned object alive, including the objects it references. The exported functions `jac_retain(void *)` and `jac_release(void *)` currently do nothing. If a handle owns a resource such as a window, export a function to close it and call that function when finished.
 - **An exception** an exported function raises cannot reach C. The function returns 0 (a float function 0.0) and prints the exception's traceback on stderr.
 - **The library's module code** runs when the library is loaded, before any export is called: as a constructor on Linux and macOS, from `DllMain` on Windows (called by mingw-w64's `dllcrt2.o`), from `_initialize` on WASI.
-- **Any host thread may call an export.** The runtime registers each calling thread and tracks it during collection. Exported functions can run concurrently and callbacks can reenter Jac. Keep shared handles alive with `jac_retain` and `jac_release`. Synchronize writes to shared state, including C globals.
+- **Any host thread may call an export.** The runtime registers each calling thread and tracks it during collection. Exported functions can run concurrently and callbacks can reenter Jac. Finish all calls and stop using handles before unloading the library. Synchronize writes to shared state, including C globals.
 
 Name the output as the platform names libraries (`lib<name>.dylib`, `lib<name>.so`, `<name>.dll`). Linking a C program against it:
 
@@ -413,14 +546,19 @@ Name the output as the platform names libraries (`lib<name>.dylib`, `lib<name>.s
 | Linux | `host.c libmathlib.so -Wl,-rpath,'$ORIGIN'` | The same |
 | Windows | `host.c mathlib.lib`, the import library written beside `mathlib.dll` | Windows' search, which starts beside the program |
 
-`neojac check --lib` checks a module as this build makes it.
+On Linux, match the library’s glibc 2.29 target when linking the client. For
+example, on x86-64 use `exojac cc --target=x86_64-linux-gnu.2.29` for C or
+`exojac rustc -C link-arg=--target=x86_64-linux-gnu.2.29` for Rust.
+A linker targeting an older glibc can reject symbols used by the library.
+
+`exojac check --lib` checks a module as this build makes it.
 
 ## --c-archive: the program's C modules
 
 `--c-archive` compiles the C modules the program imports and writes them as one static library, `<out>`, for another build system to link. The Jac program itself is not built. An [inline module](../interop/c-modules.md#inline-modules) is in the library as objects, like every other: there is no program for its bitcode to be linked into. C modules that are built as shared libraries are written as those libraries, beside `<out>`.
 
 ```sh
-neojac build main.jac --c-archive -o libadder.a
+exojac build main.jac --c-archive -o libadder.a
 ```
 
 When the last C import is removed, a rebuild replaces the previous archive with a valid
@@ -431,9 +569,9 @@ same path, the build refuses the collision before replacing either file.
 ## --gui, --icon, --monitor, --memory, --emit-ir, --explain
 
 - `--gui` builds a Windows program of the GUI subsystem, which starts without a console window. It is refused for any other target, for `--lib`, and for a test runner.
-- `--icon <png>` gives a Windows program its icon, which Explorer, the taskbar and its windows show: a square PNG of at least 512 pixels a side, made into each size Windows shows and linked into the program as a resource, as a desktop app's icon is ([The icon](../apps/installing.md#the-icon)). A file that is no PNG neojac can read is [E2360](../reference/diagnostics/e22-4.md#e2360), one that is not square or is smaller [E2361](../reference/diagnostics/e22-4.md#e2361). The icon is read as the program is built, so a changed icon builds it again. It is refused for any other target, for `--lib` and for a test runner, as `--gui` is, and for an app's program, whose icon is its `[apps.<app>]` `icon` in `jac.toml`.
+- `--icon <png>` gives a Windows program its icon, which Explorer, the taskbar and its windows show: a square PNG of at least 512 pixels a side, made into each size Windows shows and linked into the program as a resource, as a desktop app's icon is ([The icon](../apps/installing.md#the-icon)). A file that is no PNG exojac can read is [E2360](../reference/diagnostics/e22-4.md#e2360), one that is not square or is smaller [E2361](../reference/diagnostics/e22-4.md#e2361). The icon is read as the program is built, so a changed icon builds it again. It is refused for any other target, for `--lib` and for a test runner, as `--gui` is, and for an app's program, whose icon is its `[apps.<app>]` `icon` in `jac.toml`.
 - `--monitor` makes a program that uses Python fire the events of Python's `sys.monitoring` from its own Jac functions and module code, which is what Python's profilers and coverage tools listen to. The standard library's functions fire them too, as CPython's Python modules do, but for `_thread`'s, which CPython writes in C and which fire none.
-- `--memory managed|rc|nogc` picks the memory profile. Without it the project's `jac.toml` decides (`[memory] profile`), and `managed` is the default. See [Memory](../language/memory.md) (`neojac docs memory`). A value that is none of the three is an error.
+- `--memory managed|rc|nogc` picks the memory profile. Without it the project's `jac.toml` decides (`[memory] profile`), and `managed` is the default. See [Memory](../language/memory.md) (`exojac docs memory`). A value that is none of the three is an error.
 - `--emit-ir <file>` also writes the whole program's LLVM IR as text, as generated and before optimization. A build with `--emit-ir` always runs, even when the output is up to date, and makes every unit: it takes none as an earlier build made it, since what the store holds of a unit is its compiled code and not this. The module carries its target's `target datalayout`; a function is named `j.<module>.<function>` (`j.tries.fast`), and a kernel's copy for the processor `k.j.<module>.<function>`. The decorators of [jaclang.comptime](../language/decorators.md) show as LLVM's attributes: `@inline` as `alwaysinline`, `@noinline` as `noinline`, `@cold` as `cold noinline`, and `@align(64)` as `align 64` on what is laid out.
 - `--explain` ends the build by printing on stdout what it made and what it took from the store, and why: a line for each thing of C or Rust it compiled or found, then for each unit, each part of its code compiled or found, the program's own unit, taken or made, and a count, or `unchanged <out>` when there was nothing to do. A program of C or Rust alone prints the lines of C and Rust alone. A project's or an app's build prints a block of them for each program it builds, headed `build <program> <out>`. `--explain` is no part of what decides whether a build has anything to do. See [What `--explain` says](store.md#what---explain-says).
 
@@ -443,13 +581,170 @@ What a build takes from the store is what it would make: the same sources built 
 
 Every program is compiled with the runtime: `rt/`, Jac source that holds the builtins, the standard library and `stdjac`. With it go the abstractions and the libraries their plugins are made with, and the rest of the toolchain: Clang's headers, each target's C library and runtime, the C libraries, CPython, Node, Rust's standard library.
 
-- A release of neojac carries all of it inside its one file, and reads it from there ([What one download contains](../start/index.md#what-one-download-contains)). What something has to open as a file is written out into the store the first time it is needed ([The store](store.md#what-neojac-writes-out-of-itself)). There is nothing to find and nothing to name.
-- A neojac built from source carries nothing. It reads the directory `NEOJAC_CARRIED` names, which holds the same things under the same names (`rt/`, `lib/`, `abstractions/`, `libraries/`, `docs/`), where they stand. A checkout's build makes it, `build/carried`, a directory of links: `NEOJAC_CARRIED=build/carried build/bin/neojac build main.jac`.
-- Run without one: `this neojac carries nothing, and NEOJAC_CARRIED names no directory with rt: a neojac built from source runs with NEOJAC_CARRIED=<its build's carried directory>`.
-- `NEOJAC_CARRIED` set for a release replaces what the directory holds and leaves the rest as the release carries it. stdjac, `rt/stdjac/`, is a part of its own: an `rt/` that holds only `stdjac/` replaces stdjac and not the runtime around it. `abstractions/` and `libraries/` are one tree, since a plugin names the libraries it declares by their place beside it: the directory holds both or neither, else the command stops and says which it has.
-- A runtime made for a different neojac is refused before anything is compiled: `the runtime at <dir> does not match this neojac: ...`, naming the entry points that differ.
+- A release of exojac carries all of it inside its one file, and reads it from there ([What one download contains](../start/index.md#what-one-download-contains)). What something has to open as a file is written out into the store the first time it is needed ([The store](store.md#what-exojac-writes-out-of-itself)). There is nothing to find and nothing to name.
+- An exojac built from source carries nothing. It reads the directory `EXOJAC_CARRIED` names, which holds the same things under the same names (`rt/`, `lib/`, `abstractions/`, `libraries/`, `docs/`), where they stand. A checkout's build makes it, `build/carried`, a directory of links: `EXOJAC_CARRIED=build/carried build/bin/exojac build main.jac`.
+- Run without one: `this exojac carries nothing, and EXOJAC_CARRIED names no directory with rt: an exojac built from source runs with EXOJAC_CARRIED=<its build's carried directory>`.
+- `EXOJAC_CARRIED` set for a release replaces what the directory holds and leaves the rest as the release carries it. stdjac, `rt/stdjac/`, is a part of its own: an `rt/` that holds only `stdjac/` replaces stdjac and not the runtime around it. `abstractions/` and `libraries/` are one tree, since a plugin names the libraries it declares by their place beside it: the directory holds both or neither, else the command stops and says which it has.
 
 See [Environment variables](../reference/environment.md).
+
+### Using libjac in another project
+
+Run `exojac build libjac` at the root of the exojac checkout with a compiler
+built from that checkout. Give clients the whole `dist/libjac-<platform>`
+directory. The directory includes the compiled modules and their interfaces.
+Build the client for the same target with a compatible compiler. Native packages
+record the target, LLVM version, code generation ABI, runtime layout and unit
+schema. An unrelated CLI change can keep that contract intact. A change to the
+contract requires a fresh package. The compiler also checks the runtime ABI
+and the client's build settings before it accepts compiled units.
+
+For example, put the distribution beside a client project under the name
+`language`. Add this dependency to the client's `jac.toml` file.
+
+```toml
+[packages]
+exojac = { path = "../language" }
+```
+
+The project name `exojac` qualifies imports. The product name `libjac`
+selects the distribution to build. For example, this client prints the syntax
+errors of a file.
+
+<!-- example: project main.jac -->
+```jac
+"""Print the syntax errors of a Jac file."""
+import sys;
+import from exojac.jac.workspace { Document }
+
+with entry {
+    with open(sys.argv[1]) as f {
+        document = Document(path=sys.argv[1], text=f.read());
+    }
+    document.tree();
+    for problem in document.said.items {
+        print(problem.span.line, problem.code, problem.msg);
+    }
+}
+```
+
+Save the example in `main.jac` and declare the app in `archwire.jac`.
+
+<!-- example: project archwire.jac -->
+```jac
+graph layers {
+    main;
+}
+
+graph spaces {
+    space tool: native { entry main; }
+    app inspect { run tool; }
+}
+```
+
+```sh
+exojac build inspect --program -o inspect
+./inspect /path/to/program.jac
+```
+
+exojac itself links the same package. The `language` space of the root
+`archwire.jac` lists every module a client can import, and exojac is held to
+that list too: a wire from any other module of `jac/` to `exojac/` is E2393.
+
+| Module | What it does |
+|---|---|
+| `jac.parsing.lexer`, `jac.parsing.parser` | Read one file |
+| `jac.workspace`, `jac.examination` | Check a program, and check it again as its text is edited |
+| `jac.compilation` | Select a program and analyze it for a target |
+| `jac.native`, `jac.javascript`, `jac.python` | Compile an analyzed program to objects, to JavaScript or to Python |
+| `neobuild.store` | Keep what was built, by what it was built from |
+
+Parsing needs only the text. Checking a program also reads the runtime, so
+its host fills in a `TargetServices` from `jac.base.targets` with the files of
+the runtime and the readers of the languages the program imports, and gives
+the store a `StoreHost`. `exojac/impl/targets.impl.jac` is exojac's.
+
+### The compiler and runtime contract
+
+The compiler validates the selected `libjacrt` sources during declaration
+analysis.
+[E2399](../reference/diagnostics/e23.md#e2399) identifies an incompatible pair.
+Select the runtime distributed with the compiler, or rebuild both sides from a
+matching checkout.
+
+The compiler's ordered entry table in `jac/base/model.jac` names each operation
+and its Jac signature. The runtime supplies the implementations. In `rt/core.jac`,
+`RT_ABI_VERSION` identifies conventions that a signature cannot express. Change
+the revision on both sides whenever one of these conventions changes incompatibly.
+
+- A managed reference points to the payload. The preceding two 64-bit words are
+  the reference-count state at offset −16 and the header at offset −8. The
+  generated retain and release paths share flags with the collector. Pinned
+  objects include static closures. Tuple descriptors switch to extra mask words
+  when their fields exceed the inline slot limit.
+- A static string has a byte length at payload offset 0 and UTF-8 bytes at offset
+  8, followed by a zero byte. Its header distinguishes ASCII and cached Unicode
+  character counts. The compiler verifies the tag bits and shift against the
+  declarations it loads.
+- A node or edge starts with its class word and two words for adjacency lists
+  or endpoints. Its identity occupies byte offsets 24 (generation) and 32
+  (sequence number). User fields follow the five-word header. The compiler
+  checks the node and edge kinds, identity offsets and the class flag used by
+  `jid` on dynamically typed values. A zero generation in memory selects the
+  process generation. Stored identities always carry a nonzero generation.
+- The pending and handled exception slots both start as `None`. The compiler
+  checks the resolved `BaseException` fields against the runtime layout.
+  The message (`str`), cause (`BaseException | None`) and arguments (`any`)
+  occupy byte offsets 8, 16 and 24 respectively.
+- The runtime owns pending and handled exceptions, scheduler state, graph
+  identities and host adapters. The final program supplies its reachable class
+  descriptors, dispatch tables, globals, initialization order and entry point.
+  A consumer cannot reuse an entry's program-specific class numbers in a
+  different executable.
+
+### Accelerator records and memory
+
+The compiler's `KERNEL_RECORD` table fixes the order of thirteen 64-bit words
+shared with `rt/accel.jac`. The first three hold the name, argument count and
+argument descriptors. The next eight hold the CPU entry, PTX pointer and
+byte count, CUDA run and grid symbols, then the dense CPU entry and dense
+CUDA symbols. The final two point to the print table and portable kernel text.
+A tensor descriptor carries its element tag, rank and dimensions. Scalar and
+aggregate descriptors use separate tags. The runtime uses the selected
+device and strides to choose between ordinary and dense launch entries.
+
+Loading `accel` checks its record offsets, element tags, launch signatures,
+host device and tensor fields against the compiler. Host vector operations
+compare the tensor’s device with `accel._cpu` before using its address, shape
+and strides. The contract participates in every unit’s ABI identity, even when
+a scalar program can omit the accelerator implementation. Incompatible pairs
+produce E2399. The [portable shader format](../games/shaders.md#sharing-jac-shaders-between-vulkan-and-webgpu)
+has its own revision, checked by the engine when it reads the kernel text.
+
+### Thread-local runtime state
+
+The compiler assigns thread-local storage by the declaring module and global
+name in the ordered `THREAD_STATE` table. Every slot is one 64-bit word.
+For example, the pending and handled exceptions in `rt/core.jac` each have a
+separate slot of type `BaseException | None`. The scheduler lane belongs to
+`rt/_tasks.jac`. A global named `rt_task_lane` in a different module has its
+own storage.
+
+The table reserves slots for optional modules even in programs that omit them.
+This keeps offsets stable when a reusable unit joins a program that loads the
+scheduler or decimal support. Loading a module checks its required globals and
+their resolved types. The same rule applies to the compiler's function bindings
+in `threads`, `_tasks`, `_awaits`, `py` and `js`. The compiler checks each loaded
+provider's own declarations, including parameter and return types, nullable
+class types and whether a function is asynchronous. A missing or incompatible
+binding reports E2399 before code generation. All units use the same expected
+signatures in their ABI identity, even if only the consuming program loads a
+particular provider.
+
+The digest of the validated entry table, revision, thread layout and representation constants
+participates in unit and native package compatibility alongside the compiler,
+target and build settings. A private runtime body edit is a source change. It
+does not by itself change the runtime ABI.
 
 ## What goes wrong
 
@@ -460,7 +755,7 @@ See [Environment variables](../reference/environment.md).
 | `it takes one program, and was given 'a.jac' and 'b.jac'` | Two main modules. Name one; it imports the others |
 | `'web' is neither a program's main module nor an app` | An app's name, in a directory with no `archwire.jac` |
 | `--cpu native is this machine's processor: not for a build for another platform` | `--cpu native` with `--target` |
-| `a crate's build takes -o and --release, and '--target' is an option of a Jac program's build` | An option other than `-o` and `--release` with a `Cargo.toml`. `neojac cargo build --target <target>` builds a crate for another target ([Rust](../interop/rust.md)) |
+| `a crate's build takes -o and --release, and '--target' is an option of a Jac program's build` | An option other than `-o` and `--release` with a `Cargo.toml`. `exojac cargo build --target <target>` builds a crate for another target ([Rust](../interop/rust.md)) |
 | `--gui builds a Windows program (the GUI subsystem): not a library, a test runner, or for another platform` | `--gui` without `--target windows-x86_64` |
 | `--icon gives a Windows program its icon: not a library's, a test runner's, or a program's for another platform` | `--icon` without `--target windows-x86_64` |
 | `error[E5135]: the C file <path> does not compile` | A C module's source failed; Clang's own errors are above it |

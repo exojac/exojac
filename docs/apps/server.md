@@ -86,7 +86,7 @@ walker:prot MyNotes {
 ```
 
 ```sh
-neojac run api
+exojac run api
 ```
 
 ```text

@@ -1,12 +1,12 @@
 ---
-description: The builtin types, how annotations are written, unions and T | None, any, type aliases, the as cast, how the types of locals are inferred, and what neojac check enforces.
+description: The builtin types, how annotations are written, unions and T | None, any, type aliases, the as cast, how the types of locals are inferred, and what exojac check enforces.
 keywords: types, annotation, type annotation, bool, union, optional, type, type alias, as, cast, inference, complex
 grammar: type_alias, cast, cast_type
 ---
 # Types
 
 Every expression has a type the compiler knows before the program runs. Parameters, fields and
-return values are annotated; locals are inferred. `neojac check` reports every use that does not
+return values are annotated; locals are inferred. `exojac check` reports every use that does not
 fit, and a program that does not check does not build.
 
 ## The builtin types
@@ -32,7 +32,7 @@ fit, and a program that does not check does not build.
 | `range` | What `range(...)` gives | |
 
 Archetypes (`obj`, `class`, `struct`, `node`, `edge`, `walker`) and enums declare further types,
-named by their own names; see `neojac docs obj`.
+named by their own names; see `exojac docs obj`.
 
 The type words are keywords (see [Lexical structure](lexical-structure.md)): a program cannot
 rebind `int` or `list`. Each is also the conversion or constructor of its type: `int("42")`,
@@ -139,6 +139,13 @@ code the test guards:
 | `v is None`, `v is not None` | `None`, or the type without `None` |
 | `a is not None and a.field > 0` | The right side of `and` sees the narrowed type |
 | A `match` class pattern | The class, in its case. See [Pattern matching](pattern-matching.md). |
+
+The narrowing lasts until the code assigns the variable. The assigned value is worked out
+first, so in `if n is not None { n = n.next; }` the `n` of `n.next` is still narrowed, and the
+code after it sees `n` as it was declared. A loop's condition narrows its body the same way, on
+each turn: `while n is not None { n = n.next; }`. An assignment in a branch ends the narrowing after the
+`if` or the `match` that holds the branch. One inside a loop, a `try` or a `with` ends it before
+that statement, since the code there may run after the assignment.
 
 ```jac
 obj Cat {
@@ -297,7 +304,7 @@ and a function's missing `return` go by ([Functions](functions.md)).
 `any` is the type of a value whose type is known only when the program runs: every operation on
 it is allowed by the checker and resolved by what it holds, and it is checked as it arrives at a
 typed place (`TypeError` when it is not of that type). What converts and what is copied on the
-way, and what operators do through it, are in [The `any` type](types-any.md) (`neojac docs any`).
+way, and what operators do through it, are in [The `any` type](types-any.md) (`exojac docs any`).
 
 ## Casts: `as`
 
@@ -499,9 +506,9 @@ True int 13
 Cat(lives=3) Cat
 ```
 
-## What `neojac check` enforces
+## What `exojac check` enforces
 
-`neojac check main.jac` runs every analysis a build runs and stops before generating code. It
+`exojac check main.jac` runs every analysis a build runs and stops before generating code. It
 checks the main module, every module it reaches, and their `test` blocks. Among what it reports:
 
 | Code | Condition |

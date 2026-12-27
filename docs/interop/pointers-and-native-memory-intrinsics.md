@@ -6,7 +6,7 @@ keywords: intrinsic, raw memory, __mem_clear_cache, instruction cache, __mem_loa
 
 An intrinsic is a builtin the compiler turns into the machine operation itself. A native program
 calls these by name, with no import. They work on addresses held as `int`s, below what a
-[`ptr[T]`](pointers-and-native-memory.md) says about memory (`neojac docs ptr`), and are for code
+[`ptr[T]`](pointers-and-native-memory.md) says about memory (`exojac docs ptr`), and are for code
 that needs exactly that operation: memory a C library hands over as a plain address, a lock-free
 structure shared with C, a value's bits.
 
@@ -20,8 +20,8 @@ call reads through an address it was given earlier belongs in memory that lasts 
 is what `__alloca` gives, or in memory from C's `malloc`, freed after the call.
 
 The atomic intrinsics, `__atomic_load_i64` and the rest, are with `Atomic` in
-[Atomic integers](../language/numbers-atomics.md) (`neojac docs __atomic_fence`). The memory
-profile's `__rc_*` functions are in [Memory](../language/memory.md) (`neojac docs memory`). Other
+[Atomic integers](../language/numbers-atomics.md) (`exojac docs __atomic_fence`). The memory
+profile's `__rc_*` functions are in [Memory](../language/memory.md) (`exojac docs memory`). Other
 names of the form `__name` a program can reach are the runtime's own, not part of the language.
 
 ## Memory at an address
@@ -37,7 +37,7 @@ names of the form `__name` a program can reach are the runtime's own, not part o
 | `__bytes_data(b)`, `__bytearray_data(b)` | The address of a `bytes`'s or `bytearray`'s first byte. A `bytearray` that grows may move |
 | `__list_data_ptr(xs)` | The address of a `list[int]`'s first item; the items follow 8 bytes apart |
 
-The addresses are little-endian memory on every target neojac builds for, so a narrow load of a
+The addresses are little-endian memory on every target exojac builds for, so a narrow load of a
 wider value reads its low bytes.
 
 ```jac
@@ -58,7 +58,9 @@ with entry {
     print(__mem_load_i64(frame + 8));
     xs = [10, 20, 30];
     print(__ref_addr(xs) == __ref_addr(xs), __ref_addr(xs) == __ref_addr([10, 20, 30]));
-    print(__mem_load_i64(__list_data_ptr(xs) + 8), __mem_load_i8(__str_data("héllo") + 1));
+    print(
+        __mem_load_i64(__list_data_ptr(xs) + 8), __mem_load_i8(__str_data("héllo") + 1)
+    );
 }
 ```
 
@@ -88,7 +90,7 @@ name, in any module of the program, reach the one cell.
 ```jac
 import threading;
 
-glob seen: list[int] = [];
+glob seen: threading.ConcurrentList[int] = threading.ConcurrentList[int]();
 
 def note {
     cell = __thread_local("calls");
@@ -102,7 +104,9 @@ with entry {
     t = threading.Thread(target=note);
     t.start();
     t.join();
-    print(__mem_load_i64(__thread_local("calls")), seen[0] == seen[1], seen[0] != seen[2]);
+    print(
+        __mem_load_i64(__thread_local("calls")), seen[0] == seen[1], seen[0] != seen[2]
+    );
 }
 ```
 
@@ -131,7 +135,7 @@ with entry {
 1.5 True
 ```
 
-They are a kernel's too: see [Kernels](../accel/kernels.md) (`neojac docs kernel`).
+They are a kernel's too: see [Kernels](../accel/kernels.md) (`exojac docs kernel`).
 
 ## What is rejected
 

@@ -1,15 +1,15 @@
 ---
-description: Building and running a project's apps - neojac build and neojac run for apps, neojac dev for working on one, what each app's artifact in dist/ holds, one artifact that holds several arrangements of an app, stopping a running app, rebuilds that skip what did not change, and the deployment values baked into an artifact with the environment variables that override them.
-keywords: artifact, artifacts, deployment values, bundle-read.json, .jac/build, stopping an app, SIGTERM, SIGINT, neojac dev, dev server, watch, rebuild on save, --listen, JAC_DEV_LISTEN, JAC_DEV_PAGE, JAC_DEV_SERVED, arrangement, arrangements, JAC_<APP>_ARRANGEMENT
+description: Building and running a project's apps - exojac build and exojac run for apps, exojac dev for working on one, what each app's artifact in dist/ holds, one artifact that holds several arrangements of an app, stopping a running app, rebuilds that skip what did not change, and the deployment values baked into an artifact with the environment variables that override them.
+keywords: artifact, artifacts, deployment values, bundle-read.json, .jac/build, stopping an app, SIGTERM, SIGINT, exojac dev, dev server, watch, rebuild on save, --listen, JAC_DEV_LISTEN, JAC_DEV_PAGE, JAC_DEV_SERVED, arrangement, arrangements, JAC_<APP>_ARRANGEMENT
 ---
 # Building apps
 
-`neojac build` and `neojac run`, given app names instead of a main module, build the apps a
-project's `archwire.jac` declares ([the archwire](archwire.md), `neojac docs graph spaces`). Each
-app becomes one **artifact** in `dist/`, which needs nothing installed where it runs: not neojac,
+`exojac build` and `exojac run`, given app names instead of a main module, build the apps a
+project's `archwire.jac` declares ([the archwire](archwire.md), `exojac docs graph spaces`). Each
+app becomes one **artifact** in `dist/`, which needs nothing installed where it runs: not exojac,
 not Python, not Node.
 
-`examples/jaclang_org` in neojac's repository is a complete project of this kind: a web app with a
+`examples/jaclang_org` in exojac's repository is a complete project of this kind: a web app with a
 React site, Preact and Solid demos and a wasm game, a desktop app, a phone app and a command-line
 app, built from one archwire.
 
@@ -18,27 +18,27 @@ app, built from one archwire.
 Run them from the project's root, the directory with `archwire.jac`:
 
 ```sh
-neojac build                       # every app of the archwire
-neojac build web cli               # those apps
-neojac build web --profile fleet   # an app as a profile arranges it
-neojac run web                     # build the app, then run it
-neojac run cli -- docs status      # pass the app its own arguments
-neojac run web --fresh             # run it with no data
-neojac dev web                     # build it, run it, and rebuild as you edit
-neojac build web --place ../cloud  # an app for another place than this machine
-neojac build cli -o cli --release  # an app's program, as a program's build takes its options
-neojac build game --under /play/7/ # an app of pages, for the path another program serves it under
+exojac build                       # every app and package in the archwire
+exojac build web cli               # those apps
+exojac build web --profile fleet   # an app as a profile arranges it
+exojac run web                     # build the app, then run it
+exojac run cli -- docs status      # pass the app its own arguments
+exojac run web --fresh             # run it with no data
+exojac dev web                     # build it, run it, and rebuild as you edit
+exojac build web --place ../cloud  # an app for another place than this machine
+exojac build cli -o cli --release  # an app's program, as a program's build takes its options
+exojac build game --under /play/7/ # an app of pages, for the path another program serves it under
 ```
 
 | Command | Does |
 |---|---|
-| `neojac build [<app>...] [--profile <profile>] [--place <directory>] [--under <path>] [<option>...]` | Builds the apps named, or every app, and prints each artifact's path |
-| `neojac run <app> [--fresh] [--profile <profile>] [--place <directory>] [<option>...] [-- <argument>...]` | Builds one app as `build` does, then runs it in its own place with the arguments after `--`; the status it ends with is the app's |
-| `neojac dev <app> [--listen <address \| port>] [--fresh] [--profile <profile>] [--place <directory>] [-- <argument>...]` | Builds one app, starts it, and from then on builds again what each edit reaches ([below](#working-on-an-app)) |
-| `neojac check [<app>...] [--profile <profile>] [--place <directory>]` | Checks the apps named, or every app and every space no app holds: each program an app is, on its host, as its build compiles it ([check](../toolchain/check.md#checking-a-project)) |
-| `neojac check [<app>] --space <space>` | Checks one space's modules on its host: the app's program of it, with the app's plan, or the space alone |
-| `neojac emit-js <space> -o <dir> [--app <app>]` | Writes a JavaScript space's compiled modules (browser, node, hermes); with `--app`, as that app's build writes them, with its plan |
-| `neojac emit-py <space> -o <dir> [--app <app>]` | Writes a cpython space's compiled code and, in `<dir>/py/`, its Python source; with `--app`, with `stdjac.app` as its main module when it serves |
+| `exojac build [<app>...] [--profile <profile>] [--place <directory>] [--under <path>] [<option>...]` | Builds the named apps, or all apps and packages when no names are given, and prints each artifact’s path |
+| `exojac run <app> [--fresh] [--profile <profile>] [--place <directory>] [<option>...] [-- <argument>...]` | Builds one app as `build` does, then runs it in its own place with the arguments after `--`; the status it ends with is the app's |
+| `exojac dev <app> [--listen <address \| port>] [--fresh] [--profile <profile>] [--place <directory>] [-- <argument>...]` | Builds one app, starts it, and from then on builds again what each edit reaches ([below](#working-on-an-app)) |
+| `exojac check [<app>...] [--profile <profile>] [--place <directory>]` | Checks the apps named, or every app and every space no app holds: each program an app is, on its host, as its build compiles it ([check](../toolchain/check.md#checking-a-project)) |
+| `exojac check [<app>] --space <space>` | Checks one space's modules on its host: the app's program of it, with the app's plan, or the space alone |
+| `exojac emit-js <space> -o <dir> [--app <app>]` | Writes a JavaScript space's compiled modules (browser, node, hermes); with `--app`, as that app's build writes them, with its plan |
+| `exojac emit-py <space> -o <dir> [--app <app>]` | Writes a cpython space's compiled code and, in `<dir>/py/`, its Python source; with `--app`, with `stdjac.app` as its main module when it serves |
 
 `--profile` and `--fresh` are on [the archwire](archwire.md#profiles) and
 [An app's data](data.md#a-fresh-start), and `--place`, the place an app is built for and the
@@ -47,19 +47,19 @@ plugins it provides, on [Plugins](plugins.md#the-place-a-program-is-built-for). 
 ([below](#several-arrangements-in-one-artifact)). An app that cannot be built is reported after
 the others have been built, and the build exits with status 1.
 
-| Mistake | What neojac says |
+| Mistake | What exojac says |
 |---|---|
-| No `archwire.jac` in the directory | `` `neojac build` builds the apps of the project in this directory, and there is no archwire.jac here `` |
+| No `archwire.jac` in the directory | `` `exojac build` builds the apps and packages of the project in this directory, and there is no archwire.jac here `` |
 | An app the archwire does not declare | `this project has no app 'nope': its apps are web, desk` |
-| `neojac build` in a project that declares no app | E5152 |
-| A module of the project named by its path (`neojac build main.jac -o main`) | E5153: a project is built by its apps |
-| `neojac run` with no app, or with two | `it needs the app to run`; `it runs one app, and was given 2: what an app is given goes after --` |
-| `neojac dev` with no app, or with two | `it needs the app to work on`; `it works on one app, and was given 2: what an app is given goes after --` |
-| `--` after `neojac build` | `` `--` begins an app's arguments, which `neojac run` passes `` |
+| `exojac build` in a project with neither apps nor packages | E5152 |
+| A module of the project named by its path (`exojac build main.jac -o main`) | E5153. Name the app or package to build |
+| `exojac run` with no app, or with two | `it needs the app to run`; `it runs one app, and was given 2: what an app is given goes after --` |
+| `exojac dev` with no app, or with two | `it needs the app to work on`; `it works on one app, and was given 2: what an app is given goes after --` |
+| `--` after `exojac build` | `` `--` begins an app's arguments, which `exojac run` passes `` |
 | A profile the archwire does not declare | E1274 |
 
-**A project is built by its apps, and by nothing else.** The program a main module starts is an
-app like any other, a native space whose `entry` is the module and an app that runs it:
+**Build an app to run a program.** Declare a native space whose `entry` is the main module
+and an app that runs that space.
 
 <!-- example: not checked: an archwire is one file of a project -->
 ```jac
@@ -70,12 +70,14 @@ graph spaces {
 }
 ```
 
-A project with no app is refused (E5152), and so is one of its modules named by its path (E5153):
-[build](../toolchain/build.md#a-module-of-a-project) says where a file is still built by its path.
+A project can also declare [packages](../toolchain/packages.md#jac-packages).
+`exojac build geometry` builds the package named `geometry` even in a project with
+no apps. See [build](../toolchain/build.md#a-module-of-a-project) for when a file can
+be built by its path.
 
 ## An app's program takes a program's options
 
-The app's program, its native spaces, is built as [`neojac build`](../toolchain/build.md#options)
+The app's program, its native spaces, is built as [`exojac build`](../toolchain/build.md#options)
 builds a program, and takes its options:
 
 | Option | For an app |
@@ -90,17 +92,17 @@ builds a program, and takes its options:
 | `--with-program <file>` | Build what a desktop app's platform installs with that file as its program: one `--program` made, and what was done to it since ([A build given its program and its version](installing.md#a-build-given-its-program-and-its-version)) |
 | `--app-version <version>` | The version of what a desktop app's platform installs, in place of `jac.toml`'s |
 
-`neojac run <app>` takes those a program's run takes: `-o`, `--release`, `--cpu`, `--gui`,
+`exojac run <app>` takes those a program's run takes: `-o`, `--release`, `--cpu`, `--gui`,
 `--monitor` and `--memory`. `--lib` and `--c-archive` make a library of one module, and are no
 app's.
 
-- **An app builds for the machine neojac runs on unless `--target` names another.** One that
+- **An app builds for the machine exojac runs on unless `--target` names another.** One that
   carries what is this machine's is refused for another (E5090): an app that is a Node or a
   Python program, one that runs a node or cpython space in its process, and one whose program
   uses Python or npm packages.
 - **`-o` never replaces what it did not write as the same kind:** a directory where the artifact
   is a file, or a file where it is a directory, is refused, and nothing is removed.
-- **A package takes none of them:** `neojac build <package> --release` is refused.
+- A named native package accepts `-o`, `--target` and `--explain`. App options such as `--release` are refused. See [Building packages](../toolchain/packages.md).
 
 ## What a build does
 
@@ -111,7 +113,7 @@ For each app, from its archwire:
 2. Builds each wasm space it serves for `wasm32-wasi`, and puts the module beside the pages that
    call it.
 3. Runs each browser or hermes space's bundler ([UI plugins and bundlers](ui-bindings.md)).
-4. Compiles the app's program: its native spaces with neojac's app runtime, `stdjac`, which starts
+4. Compiles the app's program: its native spaces with exojac's app runtime, `stdjac`, which starts
    it. No server code is generated; the runtime reads what the app is from the **plan** the build
    bakes into the program (below). Before it, it compiles the browser spaces of each library the
    program loads, stdjac's sign-in pages among them, and the program holds their files
@@ -120,12 +122,18 @@ For each app, from its archwire:
    `.jac/build/<app>/app-<platform>/`, and what its platform installs is made of it in `dist/`
    ([Installing a desktop app](installing.md)).
 
-The work in between is the neojac's that builds the app, in `.jac/build/<builder>/<app>/` in the
-project ([What neojac writes](../toolchain/projects.md#what-neojac-writes)), and a JavaScript
+The work in between is the exojac's that builds the app, in `.jac/build/<builder>/<app>/` in the
+project ([What exojac writes](../toolchain/projects.md#what-exojac-writes)), and a JavaScript
 space's in its npm tree's, `.jac/build/<builder>/<app>/<space>/` in the tree's directory; compiled
-modules are in neojac's [store](../toolchain/store.md), shared by every project. What the build
+modules are in exojac's [store](../toolchain/store.md), shared by every project. What the build
 gives you stays in `.jac/build/<app>/`: a desktop app's program, `calls.json` and `openapi.json`,
-whichever neojac built it.
+whichever exojac built it.
+
+Concurrent builds of the same app in a project take turns, even with different
+profiles or `-o` destinations. Each checks the shared intermediate files after
+the preceding build finishes and reuses the parts that are still current.
+Different apps can build concurrently. Both `exojac run` and `exojac dev`
+release the build lock before starting the program.
 
 ### What of an app can be called
 
@@ -179,7 +187,7 @@ where the call needs one and `x-jac-key` where it is the project's own.
 | The app | Its artifact |
 |---|---|
 | Native spaces and the pages they serve | `dist/<app>-<platform>`: one program, with every page it serves inside it |
-| A window: a [desktop app](hosts.md#desktop-apps) | What its platform installs: `dist/<app>-<platform>.deb` on Linux, `dist/<app>-<platform>-setup.exe` on Windows, `dist/<app>-<platform>.dmg` on macOS ([Installing a desktop app](installing.md)). Its program, with every page it shows inside it, is in `.jac/build/<app>/app-<platform>/`, where `neojac run` and `neojac dev` run it. `neojac build <app> --program` writes the program as the artifact, as the rows of an app with no window say, and no installable |
+| A window: a [desktop app](hosts.md#desktop-apps) | What its platform installs: `dist/<app>-<platform>.deb` on Linux, `dist/<app>-<platform>-setup.exe` on Windows, `dist/<app>-<platform>.dmg` on macOS ([Installing a desktop app](installing.md)). Its program, with every page it shows inside it, is in `.jac/build/<app>/app-<platform>/`, where `exojac run` and `exojac dev` run it. `exojac build <app> --program` writes the program as the artifact, as the rows of an app with no window say, and no installable |
 | Native spaces that run a cpython or node space, or use npm or Python packages, or load shared libraries | `dist/<app>-<platform>/`: the program `<app>` and what it reads, beside it |
 | One node space | `dist/<app>/`: the launcher `<app>`, and in `@app/` its modules, Node and the project's npm packages |
 | One cpython space | `dist/<app>/`: the launcher `<app>`, and in `@app/` its code with the pages it serves, CPython and its home |
@@ -191,8 +199,8 @@ holds, as its app needs:
 | Path | Holds |
 |---|---|
 | `<app>` | The program |
-| `libgeom.dylib`, `libhalf.so` | Each shared library the program loads from beside itself: a C module built `shared`, and a library of the project's own that an import names (built with `neojac cc`) |
-| `libneojac-python.so`, `libneojac-node.so` | CPython and Node, each the one library neojac carries of it, for an app that uses Python or npm (`.dylib` on macOS) |
+| `libgeom.dylib`, `libhalf.so` | Each shared library the program loads from beside itself: a C module built `shared`, and a library of the project's own that an import names (built with `exojac cc`) |
+| `libneojac-python.so`, `libneojac-node.so` | CPython and Node, each the one library exojac carries of it, for an app that uses Python or npm (`.dylib` on macOS) |
 | `lib/python315.zip` | CPython's standard library, compressed |
 | `lib/python3.15/site-packages/` | The project's Python packages |
 | `eco/web/package.json`, `eco/web/node_modules/` | The packages of an npm tree its code requires (here the tree `eco/web`), with their production dependencies, where the tree is in the project |
@@ -207,7 +215,7 @@ the project's Python packages in `Lib/site-packages/`. There the two libraries a
 The launcher of a node or cpython space's `dist/<app>/` is a shell script on Linux and macOS. On
 Windows it is a program, `<app>.exe`, that
 runs the interpreter on the code beside it with the arguments it is given and ends with its
-status; it needs no neojac, so the directory runs wherever it is moved, as on the other
+status; it needs no exojac, so the directory runs wherever it is moved, as on the other
 platforms.
 
 ### What the artifact holds
@@ -265,11 +273,11 @@ graph spaces local {
 - **`profiles` lists the archwire's profiles by name**, and `default` names its unnamed
   `graph spaces` block. A name that is no profile is E1274. A profile that does not declare the
   app arranges it as the unnamed block does. One name alone is an app with one arrangement.
-- **`neojac build desk`, with no `--profile`, builds the app as the arrangement that runs and
+- **`exojac build desk`, with no `--profile`, builds the app as the arrangement that runs and
   serves every space the others do**, here `local`, so its program holds the code of each, and
   bakes a plan for every arrangement into it. With no such arrangement the app does not build
   (E5090: `an app 'desk' in one artifact as profiles none of which runs every space the others
-  run`). `neojac run` and `neojac dev` build it the same way.
+  run`). `exojac run` and `exojac dev` build it the same way.
 - **An arrangement runs all of the artifact's native spaces or none of them.** The program is
   one body of native code, in which a call from one native space to another is an ordinary call
   and a scheduled function is the program's, so an arrangement that ran some and not others
@@ -315,13 +323,13 @@ Every arrangement keeps its data in the app's one data directory.
 
 ## Stopping an app
 
-`neojac run <app>` builds the app, then runs its program from `dist/` in its own place: the
-process that was `neojac run` is the app's program from then on, with the same process id, parent
-and terminal. No process of neojac's stands between the app and whoever started it, so a signal
-sent to `neojac run` is sent to the app, the terminal's Ctrl-C reaches it once, and the status the
+`exojac run <app>` builds the app, then runs its program from `dist/` in its own place: the
+process that was `exojac run` is the app's program from then on, with the same process id, parent
+and terminal. No process of exojac's stands between the app and whoever started it, so a signal
+sent to `exojac run` is sent to the app, the terminal's Ctrl-C reaches it once, and the status the
 process ends with is the app's own (143 in a shell for an app SIGTERM stopped). On Windows, which
-has no such call, the app is a child process `neojac run` waits for, in a job object that ends it
-when `neojac run` ends, killed included.
+has no such call, the app is a child process `exojac run` waits for, in a job object that ends it
+when `exojac run` ends, killed included.
 
 A serving app installs no handler for SIGINT or SIGTERM: either signal stops its program at once.
 The one exception is an app that is its container's first process, which Linux sends no signal it
@@ -332,19 +340,19 @@ What it has kept stays kept, since each call's changes are written when the call
 
 | The app was started | Stop it with |
 |---|---|
-| By `neojac run`, in a terminal | Ctrl-C |
-| By `neojac run`, in the background | `kill <pid of neojac run>`, which sends SIGTERM: that process is the app |
+| By `exojac run`, in a terminal | Ctrl-C |
+| By `exojac run`, in the background | `kill <pid of exojac run>`, which sends SIGTERM: that process is the app |
 | By running its program yourself | `kill <pid>` |
 
 A script or a test that only runs an app, and has built it, can start the built program itself.
 It is `dist/<app>-<platform>` for an app that is one program, the pages it serves inside it, and
 `dist/<app>-<platform>/<app>` for one whose artifact is a directory (an app that runs a cpython or
 node space, uses npm or Python packages, or loads shared libraries).
-A desktop app's `dist/` holds what its platform installs, so it is run with `neojac run`, or built
+A desktop app's `dist/` holds what its platform installs, so it is run with `exojac run`, or built
 with `--program`, which writes its program there in place of the installable:
 
 ```sh
-neojac build web
+exojac build web
 JAC_WEB_LISTEN=127.0.0.1:8301 dist/web-macos-aarch64 &
 WEB_PID=$!
 curl -s -X POST http://127.0.0.1:8301/__jac/call/api/svc/greet -d '{"args": {"name": "curl"}}'
@@ -363,12 +371,24 @@ A build does only what a change reaches:
   build, and so is a directory of them.
 - The program is built again when its sources have, a module added to a package one of its spaces
   holds whole (`svc.*`) among them.
-- A bundle is made again when its bundler says something it read has changed.
-- Each part of the artifact is copied again only when what it is made from has changed.
+- For a native program with embedded pages, the build records the objects, libraries
+  and flags used to link the program. A change confined to a page regenerates the
+  page data and relinks the program. The native sources keep their previous analysis.
+  A changed native input or a missing object invalidates that link record.
+- For a built-in page or a bundler that reports its inputs, the compiler looks up the
+  matching output tree in the [store](../toolchain/store.md). Reverting an input can
+  recover a previous bundle while the store still holds it.
+- The compiler checks the placed tree against that result. It restores a missing or
+  damaged page from a verified copy and removes unexpected files from that page.
+  It leaves unchanged files in a matching tree in place, including WebAssembly modules.
 
-With nothing changed, `neojac build` runs nothing, and on a terminal says `✓ web is up to date`.
+With every action reusable and each output intact, `exojac build` reports
+`✓ web is up to date` on a terminal.
 
-`neojac build web --explain` says, for each program of the app, which of its units were made and why, and each program that had nothing to do as `unchanged <out>` ([A project's and an app's report](../toolchain/store.md#a-projects-and-an-apps-report)).
+`exojac build web --explain` lists which units each program made and why.
+`relinked <out> with updated pages` means the build reused the native link inputs and linked the
+current pages. `unchanged <out>` means the program needed no work.
+See [A project's and an app's report](../toolchain/store.md#a-projects-and-an-apps-report).
 
 What a bundler read is in `bundle-read.json`, which it writes in its work directory:
 
@@ -388,7 +408,7 @@ What a bundler read is in `bundle-read.json`, which it writes in its work direct
 Vite's half, `@jac/vite`, writes it from what Vite itself would rebuild for in watch mode (the
 bundle's modules and what its Vite plugins watch), with Vite's configuration and what it imports, the
 mode's `.env` files, the nearest `tsconfig.json` or `jsconfig.json`, `NODE_ENV` and the `VITE_`
-variables. Expo's writes the space's modules as neojac wrote them, the packages its npm tree pins
+variables. Expo's writes the space's modules as exojac wrote them, the packages its npm tree pins
 (`package.json` and `package-lock.json`), `NODE_ENV` and the `EXPO_PUBLIC_` variables; with none
 of them changed a phone app is not bundled again, and its Android app is not built again. A
 project's own bundler may write the same file. A bundler that writes none runs on every build.
@@ -400,26 +420,27 @@ style sheet, so an edit to its backend bundles nothing.
 
 ## Working on an app
 
-`neojac dev <app>` builds the app, starts it, and watches the project:
+`exojac dev <app>` builds the app, starts it, and watches the project:
 
 ```sh
-neojac dev web                           # the page is at http://127.0.0.1:8000/
-neojac dev web --listen 9000             # at another port
-neojac dev web --listen 0.0.0.0:9000     # at another address
-neojac dev web --fresh -- --verbose      # no data, and the app's own arguments
+exojac dev web                           # the page is at http://127.0.0.1:8000/
+exojac dev web --listen 9000             # at another port
+exojac dev web --listen 0.0.0.0:9000     # at another address
+exojac dev web --fresh -- --verbose      # no data, and the app's own arguments
 ```
 
-When a file of the project changes, it builds again as `neojac build <app>` would, which does only
+When a file of the project changes, it builds again as `exojac build <app>` would, which does only
 what the change reaches (above), then:
 
-| The build | `neojac dev` |
+| The build | `exojac dev` |
 |---|---|
 | Changed what the app's program is or loads as it starts, or a page it carries | Stops the program and starts it again |
+| Saved a scene in [Studio](../toolchain/code.md) that the running game carries | Builds the program again and leaves the game running, with its scene history |
 | Changed only the page a dev server serves (below) | Leaves the program running |
 | Failed | Prints the diagnostics and leaves what is running as it was |
 
 The running program has standard input to itself. While it waits for input, you can edit
-its source and let `neojac dev` rebuild it. If the program restarts, what you type next goes
+its source and let `exojac dev` rebuild it. If the program restarts, what you type next goes
 to the new program.
 
 A build writes the artifact while the last one's program runs. On Windows, where a program that is
@@ -427,10 +448,10 @@ running cannot be replaced or removed but can be renamed, the program and each l
 are first moved aside beside themselves, as `.<name>.<pid>.was`, and removed by a later build once
 no process runs them.
 
-- **What is watched.** neojac checks the project ten times a second. It skips the root's
+- **What is watched.** exojac checks the project ten times a second. It skips the root's
   `dist/`, every `.jac/`, `node_modules/` and `.git/` directory, and the paths that `exclude`
   under `[project]` in `jac.toml` lists. It watches `jac.toml` and `jac.lock`, so it sees a
-  package added with `neojac install --npm`.
+  package added with `exojac install --npm`.
 - **A build that fails** shows what is wrong, wherever it is: in a module, in the app, or in an
   `archwire.jac` that cannot be read. While it stays wrong, each build shows it again.
 - **`--fresh`** applies to the first start only ([An app's data](data.md#a-fresh-start)).
@@ -439,12 +460,12 @@ no process runs them.
   its own) is stopped with it, and the program starts again only once all of it has ended, so a
   new run never finds its address still held by the last. On Linux and macOS the program runs as
   a process group of its own, and on Windows in a job object.
-- **Stopping.** Ctrl-C, or SIGINT or SIGTERM to `neojac dev`, stops the program, whole, and the
-  dev server it started; `neojac dev` then exits with 128 plus the signal's number.
-- **`dist/`** holds the app's program as `neojac dev` built it, which does not carry the page a
+- **Stopping.** Ctrl-C, or SIGINT or SIGTERM to `exojac dev`, stops the program, whole, and the
+  dev server it started; `exojac dev` then exits with 128 plus the signal's number.
+- **`dist/`** holds the app's program as `exojac dev` built it, which does not carry the page a
   dev server serves (below). A desktop app's is in `.jac/build/<app>/app-<platform>/`, and `dist/`
-  is left as it was. `neojac build <app>` builds the artifact again with that page: it is
-  not a build `neojac dev` made, and links the program again.
+  is left as it was. `exojac build <app>` builds the artifact again with that page: it is
+  not a build `exojac dev` made, and links the program again.
 
 ### A page from its bundler's dev server
 
@@ -452,7 +473,7 @@ An app's page is served by its bundler's dev server instead of being bundled, wh
 one. The shipped `vite` and `expo` bundlers do; [a project's own](ui-bindings.md#a-projects-own-bundler)
 does when its plugin names a `serve` script. The page served is the space whose `base` is `/`, else the first the
 app serves; its other pages are bundled, and carried and served by the program, as in the built
-app. The program `neojac dev` builds does not carry the page the dev server serves.
+app. The program `exojac dev` builds does not carry the page the dev server serves.
 
 - **Where things are.** The dev server listens at `--listen` (`127.0.0.1:8000` without it), and
   the app's program at a free port of its own. `--listen` takes an address with its port, or a
@@ -468,24 +489,29 @@ app. The program `neojac dev` builds does not carry the page the dev server serv
   emulator, at the port of `--listen` (8000 without it), and to a browser at that address where
   the space has the packages Expo's web form takes ([UI bindings](ui-bindings.md#expo)).
 
-An app with no page a dev server serves runs as `neojac run` starts it, at its own address, or at
-`--listen` when that is given.
+An app with no page a dev server serves runs as `exojac run` starts it, at its own address, or at
+`--listen` when that is given. With `--listen 127.0.0.1:0` it listens at a free port, and at
+that same port each time it is started again while nothing else has taken it. So what a page keeps
+in the browser, which is kept by address, is there after an edit and the next day.
 
-`neojac dev` tells the program it starts where it is, with variables you never set yourself:
+`exojac dev` tells the program it starts where it is, with variables you never set yourself:
 
 | Variable | Is |
 |---|---|
 | `JAC_DEV_LISTEN` | Where the program listens, in place of its own address |
 | `JAC_DEV_SERVED` | The page space the dev server serves, which the program does not carry and of which it answers nothing |
+| `JAC_DEV_FILES` | A JSON file of the project's files that the app's pages serve, by the name the program carries each under. The program reads them there, so a page loaded again has a file as it was last saved |
 | `JAC_DEV_PAGE` | The dev server's page, which a window `show()` opens shows in place of the server's own |
 
-Two more are for a tool that runs `neojac dev` and shows the app itself, as
-[`neojac code`](../toolchain/code.md#running-an-app) does:
+Four more are for a tool that runs `exojac dev` and shows the app itself, as
+[`exojac code`](../toolchain/code.md#running-an-app) does:
 
 | Variable | Is |
 |---|---|
 | `JAC_DEV_FRAMED` | The tool that shows the program's windows, as `<port>:<token>`: every window the program opens, `show()`'s among them, is told to the tool in place of being opened on the desktop ([webwindow](../library/webwindow.md#shown-by-a-tool)) |
-| `NEOJAC_DEV_TO` | A file `neojac dev` appends what it does to, a JSON object a line: `{"at": "building"}`, `{"at": "built", "changed": <bool>}` or `{"at": "failed"}` for each build, `{"at": "serving", "space": ..., "page": ..., "browses": <bool>, "lacks": [...]}` when a dev server starts, `{"at": "started", "listen": ...}` when the program does and `{"at": "ended", "status": <int>}` when it ends. `browses` is whether a browser shows the dev server's page: a browser space's always, and a phone app's where its bundler serves it to a browser too and the space has the packages that takes, which `lacks` names when it has not |
+| `JAC_DEV_DRIVER` | The address of a script every page the program serves runs before its own, by which the tool reads the page and works it ([`exojac code`](../toolchain/code.md#running-an-app)'s agent does) |
+| `EXOJAC_DEV_TO` | A file `exojac dev` appends what it does to, a JSON object a line: `{"at": "building"}`, `{"at": "built", "changed": <bool>, "work": <app build directory>}` or `{"at": "failed", "problems": [...]}` for each build, a problem being the `file`, `line`, `col`, `code` and `message` of an error (the first 50), `{"at": "serving", "space": ..., "page": ..., "browses": <bool>, "lacks": [...]}` when a dev server starts, `{"at": "started", "listen": ...}` when the program does, `{"at": "listening", "port": <int>}` when the native server binds a requested port of zero, and `{"at": "ended", "status": <int>}` when it ends. `browses` is whether a browser shows the dev server's page: a browser space's always, and a phone app's where its bundler serves it to a browser too and the space has the packages that takes, which `lacks` names when it has not |
+| `EXOJAC_DEV_HELD` | A file the tool appends to before it saves something the running program already shows, such as a game's scene edited in Studio: a JSON object a line, `{"path": <absolute path>, "digest": <SHA-256 of the new contents>}`. When every change since the last build is one of these, `exojac dev` builds the app again and leaves the program running. A page it serves is given the saved file when it is loaded again |
 
 ## Deployment values
 
@@ -572,7 +598,7 @@ its own address:
 base = "page/"
 ```
 
-`neojac emit-js code` writes `index.html` with `<script src="page/__entry.js">`. Served at
+`exojac emit-js code` writes `index.html` with `<script src="page/__entry.js">`. Served at
 `https://tools.example/r/0.5.8/`, the page loads `https://tools.example/r/0.5.8/page/__entry.js`,
 and served at `/`, it loads `/page/__entry.js`. Its modules import each other relative to
 themselves already.
@@ -592,12 +618,12 @@ This is the one build whose pages are files: every app with a program carries it
 it.
 
 ```sh
-neojac build game --under /play/7/   # the page at /play/7/, a space at /admin/ at /play/7/admin/
+exojac build game --under /play/7/   # the page at /play/7/, a space at /admin/ at /play/7/admin/
 ```
 
 The path is absolute: `--under play/7` is refused, and a path with no `/` at its end is taken as
 one with it. An app that runs a space is refused `--under`, since what it answers at its own paths
-(its endpoints, its routes) is not placed by it. `neojac dev` does not take it.
+(its endpoints, its routes) is not placed by it. `exojac dev` does not take it.
 
 ## What goes wrong
 
@@ -606,7 +632,7 @@ one with it. An app that runs a space is refused `--under`, since what it answer
 | E1212 | An app reaches a space with no URL in `[apps.<app>.remote]` |
 | E1274 | `--profile`, or `profiles` in `jac.toml`, names no profile of the archwire |
 | E5090 | An arrangement the build does not make yet ([Hosts](hosts.md#what-is-rejected)) |
-| E5160 | An npm tree's packages are not installed as `jac.toml` and `jac.lock` say: `neojac install` |
+| E5160 | An npm tree's packages are not installed as `jac.toml` and `jac.lock` say: `exojac install` |
 | `bundling site with vite` fails, with Vite's own error | The bundler's error: a file a module imports missing, a Vite plugin its configuration names not among the tree's packages |
 | `<app> can't start with the data it kept in ...` | The program's types changed under kept data ([An app's data](data.md)) |
 | `<app> can't listen on <address>: Address already in use` (on Windows, `Only one usage of each socket address ... is normally permitted`) | Another program listens on its address: set `JAC_<APP>_LISTEN` ([Serving a space](server.md#the-shortest-server)) |

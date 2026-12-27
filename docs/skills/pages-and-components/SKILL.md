@@ -1,6 +1,6 @@
 ---
 name: pages-and-components
-description: Use when adding web pages, a UI or a front end to a neojac app - a browser space with pages/ routes, components in JSX, state and effects, calling the server from a page, npm packages for the page, choosing React, Preact, Solid or dom (no npm package, no bundler), and building and looking at the result.
+description: Use when adding web pages, a UI or a front end to an exojac app - a browser space with pages/ routes, components in JSX, state and effects, calling the server from a page, npm packages for the page, choosing React, Preact, Solid or dom (no npm package, no bundler), and building and looking at the result.
 ---
 # Pages and components
 
@@ -12,12 +12,14 @@ Use it to give an app a browser front end: a `browser` space, its `pages/`, comp
 - Load `writing-jac` first. The server the pages call is `building-an-app`: do that first if
   the project has no `graph spaces` yet.
 - For a new screen or a change to layout, appearance or interaction, use
-  `neojac skills designing-interfaces` before choosing components.
+  `exojac skills designing-interfaces` before choosing components.
+- A game, or anything that shows a 3D world: `building-a-game`. JacGame draws it, never an
+  npm engine.
 - npm packages beyond the UI library: `using-npm-packages`.
 - A chat pane whose answers a language model streams: `language-models-and-agents`.
 
 The examples write bodies inline to be short, which a project's `check` reports (W3055): run
-`neojac fmt --fix .` before `check` (`writing-jac`, step 2).
+`exojac fmt --fix .` before `check` (`writing-jac`, step 2).
 
 ## Before you start
 
@@ -26,12 +28,12 @@ only for the parts you need.
 
 File routes need the `react` plugin, the standard `ui` plugin of a browser space, or `dom`. Under
 `preact` or `solid` a space has no `pages/` (E1279): render from the entry instead, as
-`neojac docs apps/ui-bindings` shows. A space's `ui` plugin is named in `jac.toml`:
+`exojac docs apps/ui-bindings` shows. A space's `ui` plugin is named in `jac.toml`:
 `[spaces.<space>.ui]` `plugin = "dom"`.
 
 `dom` needs no npm package and no bundler (skip step 2). Write attributes by HTML's names
 (`class`, `for`, `onDblClick`): React's `className`, `htmlFor` and `onDoubleClick` are refused
-(E5273). Import style sheets from the entry. The rest: `neojac docs apps/ui-bindings` ("dom").
+(E5273). Import style sheets from the entry. The rest: `exojac docs apps/ui-bindings` ("dom").
 Pages a library ships with it: `writing-a-plugin`.
 
 ## Steps
@@ -63,12 +65,12 @@ Every function or walker a page calls is `:pub` or `:prot` in `svc.jac` (E1210 o
 
 2. **Add the page's packages and its bundler's two files.** Copy the `[npm."eco/web"]` tables into
    `jac.toml`, and `vite.config.ts` and `index.html` into `eco/web/`, exactly from
-   `neojac docs apps/index` (section "The smallest project"): React, React Router, Vite, and the
-   Vite plugin `@jac/vite`, which the build supplies. Write no `package.json`: neojac writes it. `index.html` has `<div id="root"></div>` and
+   `exojac docs apps/index` (section "The smallest project"): React, React Router, Vite, and the
+   Vite plugin `@jac/vite`, which the build supplies. Write no `package.json`: exojac writes it. `index.html` has `<div id="root"></div>` and
    `<script type="module" src="/@jac/entry"></script>`. Then install, once:
 
 ```sh
-neojac install
+exojac install
 ```
 
 It warns that esbuild's install script was not run (`esbuild@... (postinstall: node install.js)`,
@@ -177,29 +179,29 @@ def:pub layout -> JsxLayout {
 }
 ```
 
-6. **Check the space and run the app.** In neojac code, start it on the App card.
+6. **Check the space and run the app.** In exojac code, start it on the App card.
    From a terminal use
 
 ```sh
-neojac check --space site                    # prints nothing when right
-JAC_WEB_LISTEN=127.0.0.1:8302 neojac run web
+exojac check --space site                    # prints nothing when right
+JAC_WEB_LISTEN=127.0.0.1:8302 exojac run web
 ```
 
 7. **Look at the result in a browser**, not with `curl`: the HTML shell is the same for every
-   route, and the page renders in JavaScript. `neojac browse` drives one, which it fetches the
+   route, and the page renders in JavaScript. `exojac browse` drives one, which it fetches the
    first time, and prints what the page became:
 
 ```sh
-neojac browse open 127.0.0.1:8302/
-neojac browse wait --text "hello jac"   # a page renders after its awaits: wait for it
-neojac browse snapshot -i               # what can be acted on, each with a ref
-neojac browse click @e3                 # a ref from the snapshot, or a CSS selector
-neojac browse fill 'input' apple
-neojac browse press Enter
-neojac browse get html main             # the DOM itself
-neojac browse errors                    # what a component raised
-neojac browse set viewport 390 844      # a phone-sized window
-neojac browse close
+exojac browse open 127.0.0.1:8302/
+exojac browse wait --text "hello jac"   # a page renders after its awaits: wait for it
+exojac browse snapshot -i               # what can be acted on, each with a ref
+exojac browse click @e3                 # a ref from the snapshot, or a CSS selector
+exojac browse fill 'input' apple
+exojac browse press Enter
+exojac browse get html main             # the DOM itself
+exojac browse errors                    # what a component raised
+exojac browse set viewport 390 844      # a phone-sized window
+exojac browse close
 ```
 
 `wait --text` matches the text as the page shows it: a heading CSS upper-cases is `SHELVES`
@@ -208,14 +210,14 @@ to it, not `Shelves`.
 Refs belong to the last snapshot: after a `reload` or an `open`, or a click that changes the
 page, take a new `snapshot` before using one (an old one is `no longer in the page`).
 
-Errors a component raises are printed to the browser's console (`neojac browse console` and
-`errors`), not to the server's output. `neojac docs browse` has every command.
+Errors a component raises are printed to the browser's console (`exojac browse console` and
+`errors`), not to the server's output. `exojac docs browse` has every command.
 
 ## What a correct result looks like
 
-- `neojac check --space site` prints nothing; `neojac build web` writes one program,
+- `exojac check --space site` prints nothing; `exojac build web` writes one program,
   `dist/web-<platform>`, with the pages inside it.
-- `neojac browse get html main` at `/` prints `<div><nav>...</nav><section><h1>hello jac</h1><button>count: 0 (doubled 0)</button>...`;
+- `exojac browse get html main` at `/` prints `<div><nav>...</nav><section><h1>hello jac</h1><button>count: 0 (doubled 0)</button>...`;
   after one click the button reads `count: 5 (doubled 10)` and the title `count: 5`. After
   typing `apple` in the field and pressing Enter (or `add`), the list holds `apple`, the field
   is empty, and the page has not reloaded.
@@ -240,21 +242,21 @@ Close the browser session and stop any server you started unless the user wants 
 | E1227 | A file under `pages/` with no `page` function | Add `def:pub page -> JsxPage`, or move the file out of `pages/` |
 | E1228 | A `page` parameter that is not `name: str` or `*rest: str` | Take `str` and convert inside |
 | E1219 | A package another `ui` plugin owns (`solid-js` under React) | Use the packages of the space's own `ui` plugin |
-| W1100 `cannot find module` | npm package not among the tree's | `neojac install --npm <pkg>` |
-| E5160 | The tree is not installed as `jac.toml` says | `neojac install` |
+| W1100 `cannot find module` | npm package not among the tree's | `exojac install --npm <pkg>` |
+| E5160 | The tree is not installed as `jac.toml` says | `exojac install` |
 | E2018 `unknown type 'JsxElement'` | A native module without a binding that supplies the type | Use `Markup` for HTML, put browser components in their browser space or select a [native UI plugin](../../apps/ui-bindings.md#native-jsx-factories) for typed elements |
 | E1050, E1052, E1053 on a tag | Props checked as keyword arguments | Match the component's parameters |
 
 ## Where to look things up
 
-- `neojac docs apps/pages`: routes, `*rest`, layout, `@jac/runtime`, `sign_in`, style sheets.
-- `neojac docs component`: JSX forms, keys, refs (`Ref`), hooks, rules under Solid.
-- `neojac docs form`: fields bound to state, events, handlers that await, `onChange` under Solid.
-- `neojac docs apps/ui-bindings`: a space's `ui` and `bundler` plugins (`[spaces.<space>.ui]`, `[spaces.<space>.bundler.vite]` `config`) and its `base`.
-- `neojac docs host`: wasm spaces a page calls, desktop apps, their arrangements and local users
+- `exojac docs apps/pages`: routes, `*rest`, layout, `@jac/runtime`, `sign_in`, style sheets.
+- `exojac docs component`: JSX forms, keys, refs (`Ref`), hooks, rules under Solid.
+- `exojac docs form`: fields bound to state, events, handlers that await, `onChange` under Solid.
+- `exojac docs apps/ui-bindings`: a space's `ui` and `bundler` plugins (`[spaces.<space>.ui]`, `[spaces.<space>.bundler.vite]` `config`) and its `base`.
+- `exojac docs host`: wasm spaces a page calls, desktop apps, their arrangements and local users
   (`jacArrangement`, `sign_in`).
-- `neojac docs apps/browser-js`: the browser's globals, what a dict becomes where it is handed to
+- `exojac docs apps/browser-js`: the browser's globals, what a dict becomes where it is handed to
   JavaScript, exporting to `window`, `math`, promises and `asyncio` (`sleep`, `create_task` from
   a callback), a frame loop and listeners as an effect, `JsNull`.
-- `neojac docs crossings`: what a page may call, reading a stream with `async for`, and how a
+- `exojac docs crossings`: what a page may call, reading a stream with `async for`, and how a
   call fails (`RemoteError`).

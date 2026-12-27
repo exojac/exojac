@@ -7,7 +7,7 @@ keywords: itertools, itertools.count, itertools.cycle, itertools.repeat, itertoo
 `itertools` has the iterator functions of CPython's `itertools`, each lazy, taking any iterable
 (a list, tuple, str, bytes, range, set, generator, or an `obj` whose `__iter__` is a generator),
 with CPython's results, exceptions and messages. It is native (see [The library](index.md),
-`neojac docs library`).
+`exojac docs library`).
 
 ```jac
 import from itertools {
@@ -30,7 +30,11 @@ with entry {
     }
     print();
     print(list(product("ab", repeat=2)), list(combinations([1, 2, 3], 2)));
-    print(list(accumulate([1, 2, 3, 4])), list(batched(range(7), 3)), list(pairwise("abc")));
+    print(
+        list(accumulate([1, 2, 3, 4])),
+        list(batched(range(7), 3)),
+        list(pairwise("abc")),
+    );
     print(list(zip_longest([1, 2, 3], ["a"], fillvalue="-")));
     try {
         list(batched("abcd", 3, strict=True));

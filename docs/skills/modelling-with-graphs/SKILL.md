@@ -17,7 +17,7 @@ Choose the shape first:
 | A record, a flat list, a lookup table, a buffer of numbers | `obj`, `list`, `dict`: no graph |
 | A tight numeric loop | Plain values; nodes add cost without clarity |
 
-Nothing about nodes, edges and walkers can be inferred from Python, and the reference design's rules differ in places: read `neojac docs language/object-spatial` once, then `neojac docs graph-queries` for the idioms.
+Nothing about nodes, edges and walkers can be inferred from Python, and the reference design's rules differ in places: read `exojac docs language/object-spatial` once, then `exojac docs graph-queries` for the idioms.
 
 ## Steps
 
@@ -117,14 +117,14 @@ test "payroll counts every member and reports the well paid" {
 - **A walker goes only where `visit` sends it**, and takes its queue first in, first out: breadth-first. `visit :0: [-->];` puts nodes at the front, for depth-first.
 - **A walker does not remember where it has been.** On a graph with shared nodes or cycles, keep a `set` of `jid(here)` and return early when seen.
 - **At each node the walker's abilities run, then the node's** (a node may have `can greet with Payroll entry`). A walker's abilities trigger on node and edge types; a node's on walker types. When several of a walker's abilities match one node (one `with Expr entry`, one `with Neg entry`), they run in the order they are declared, and one inherited from a base walker before the walker's own.
-- **Exit abilities run after the queue is empty,** in reverse order of arrival: in a tree every child's exit runs before its parent's, which makes them the place for bottom-up work (`neojac docs graph-queries`, "Compute bottom-up"). Put `visit` in entry abilities.
+- **Exit abilities run after the queue is empty,** in reverse order of arrival: in a tree every child's exit runs before its parent's, which makes them the place for bottom-up work (`exojac docs graph-queries`, "Compute bottom-up"). Put `visit` in entry abilities.
 - **`report x;` adds to the walker's reports and carries on; `disengage;` ends the walk; `skip;` ends this node's abilities.** A second spawn of the same walker adds to the same reports.
 - **A walker has one set of fields for the whole walk.** Keep per-node values in a `dict` keyed by `jid`.
 - **`root` is new in every run of a native program.** Nothing persists between runs unless an app's served space keeps it. A command-line program that keeps its data in a file loads it into nodes under `root` when it starts, finds them with queries such as `[root --> [?:Item, name == called]]`, and writes the file back before it exits, rather than keeping its own `dict` of nodes.
 
 ## What a correct result looks like
 
-`neojac check` is quiet, and the program prints what the walk collected. Test a walker with a `test` block that builds a small graph, spawns it, and asserts on its fields, as the program above does. `neojac test` passes.
+`exojac check` is quiet, and the program prints what the walk collected. Test a walker with a `test` block that builds a small graph, spawns it, and asserts on its fields, as the program above does. `exojac test` passes.
 
 ## Mistakes to expect
 
@@ -168,13 +168,13 @@ with entry {
 
 | Question | Command |
 |---|---|
-| The model in one page | `neojac docs language/object-spatial` |
-| Nodes, edges, endpoints | `neojac docs nodes`, `neojac docs edges` |
-| `++>`, `+>:E:+>`, `del` | `neojac docs connect` |
-| `[a -->]`, typed references, filters | `neojac docs edge-references` |
-| `spawn`, walker fields | `neojac docs spawn` |
-| The queue and its order | `neojac docs visit` |
-| Ability order, `here`, `visitor` | `neojac docs abilities` |
-| `report`, `skip`, `disengage` | `neojac docs report` |
-| Find-or-create, collect, prune, bottom-up | `neojac docs graph-queries` |
-| `root` and what persists | `neojac docs root` |
+| The model in one page | `exojac docs language/object-spatial` |
+| Nodes, edges, endpoints | `exojac docs nodes`, `exojac docs edges` |
+| `++>`, `+>:E:+>`, `del` | `exojac docs connect` |
+| `[a -->]`, typed references, filters | `exojac docs edge-references` |
+| `spawn`, walker fields | `exojac docs spawn` |
+| The queue and its order | `exojac docs visit` |
+| Ability order, `here`, `visitor` | `exojac docs abilities` |
+| `report`, `skip`, `disengage` | `exojac docs report` |
+| Find-or-create, collect, prune, bottom-up | `exojac docs graph-queries` |
+| `root` and what persists | `exojac docs root` |

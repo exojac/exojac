@@ -201,9 +201,8 @@ struct Ops {
         n: i32 = 0;
 }
 
-glob steps: array[Callable[[i32], i32] | None, 3] = array[Callable[[i32], i32] | None, 3](
-    twice, None, thrice
-);
+glob steps: array[Callable[[i32], i32] | None, 3] = array[Callable[[i32], i32]
+    | None, 3](twice, None, thrice);
 
 with entry {
     o = Ops(run=twice, n=4);
@@ -268,14 +267,17 @@ list's element.
   `a.shift(0.5)` changes `a`.
 - **`&mut p` lends the variable itself** to a parameter declared `&mut P`,
   which then changes the caller's struct. See [Borrows and owned places](ownership-borrows.md).
-- **A local declared `&` or `&mut` of a struct is the place it lends**, as
-  a parameter is: `at: &mut P = &mut o.at` reaches `o.at` itself, so
-  `at.x += 1.0` changes it, and `at = P(...)` writes it whole. Assigning it
+- **A local bound to `&x` or `&mut x` of a struct is the place it lends**, as
+  a parameter is: `at = &mut o.at` reaches `o.at` itself, so
+  `at.x += 1.0` changes it, and `at = P(...)` writes it whole. The annotation
+  `at: &mut P = &mut o.at` says the same, and is needed where the first value
+  is a call that gives a borrow. Assigning it
   `&x`, `&mut x` or a call that gives a borrow binds it to that place
   instead. It may lend a struct local, in a function or in module code:
   after `r: &mut P = &mut a`, `r.x -= 3.0` changes `a`, judged as a borrow
   of an `own` value is ([Borrows](ownership-borrows.md#borrows)). A local
-  with no borrow annotation holds a copy. A closure can use a borrowed
+  whose first value is anything else, with no borrow annotation, holds a
+  copy. A closure can use a borrowed
   local while the borrow is live. Wait until the closure's last use before
   binding the local to another place
   ([Closures over a borrowed struct](ownership-borrows.md#closures-over-a-borrowed-struct)).
@@ -337,8 +339,9 @@ P(x=2.5) P(x=50.0)
 
 ## Equality, hashing and None
 
-- `==` compares fields. A NaN equals nothing, so a struct with a NaN field
-  does not equal itself.
+- `==` compares fields, each by its own `==`: a field that is a struct with
+  an `__eq__` of its own is compared by that. A NaN equals nothing, so a
+  struct with a NaN field does not equal itself.
 - `is` compares references, and a struct is none: `a is b` is an error
   (E1503). Compare with `==`.
 - A struct compared by its fields (one with no `__eq__` of its own) is
@@ -349,7 +352,10 @@ P(x=2.5) P(x=50.0)
 - A struct is never `None`. `P | None` is an optional struct: an `any`
   holding a struct or `None`. A field read through it (`p.x`) has the
   field's type, as a read through a union of structs that all declare it
-  does.
+  does. It holds a copy, so changing the struct through it (`p.x = 1.0`,
+  `p.x += 1.0`, a method that changes it) is E1504: assign it to a variable
+  of type `P`, change that, and assign it back. Given where a `P` is
+  required, it is the struct it holds, and a `None` raises `TypeError`.
 
 ```jac
 struct P {
@@ -395,7 +401,9 @@ ways:
 - **As a `dyn` of the interface** (`s: dyn Shape = c`): a copy of it in a
   box, as an `any` holds one, with the interface's methods dispatched on
   that copy. Nothing changes the copy, so a struct whose method the
-  interface requires changes it is no `dyn` of that interface (E1562).
+  interface requires changes it is no `dyn` of that interface (E1562). A
+  struct given to a `&dyn Shape` is lent as such a copy, and none is given to
+  a `&mut dyn Shape` (E1504), whose changes the struct would not see.
 
 ```jac
 obj Shape {
@@ -468,7 +476,7 @@ with entry {
 1065353217
 ```
 
-The output is a little-endian machine's, which every target neojac builds for is.
+The output is a little-endian machine's, which every target exojac builds for is.
 
 - **It is made zeroed, then from at most one field, given by name** (E2260 otherwise).
   `Word()` is all zero bytes.

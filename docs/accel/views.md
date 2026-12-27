@@ -313,7 +313,7 @@ and each lane's own element where they are not.
 
 ## Differences from NumPy
 
-Where neojac differs from NumPy, it is so that a view never copies.
+Where exojac differs from NumPy, it is so that a view never copies.
 
 - **`reshape` and `ravel` never copy.** Of a tensor that is not contiguous in
   the order asked for, NumPy's `reshape` copies; here it raises `ValueError`. A

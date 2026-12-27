@@ -6,7 +6,7 @@ keywords: sqlite3, sqlite3.connect, sqlite3.Connection, sqlite3.Cursor, sqlite3.
 
 `sqlite3` is CPython's DB-API 2.0 interface to SQLite, the whole of it, with CPython's behavior
 and messages. It is native, and calls the SQLite library (see [The library](index.md),
-`neojac docs library`). Rows are tuples, or what the row factory makes of them.
+`exojac docs library`). Rows are tuples, or what the row factory makes of them.
 
 ```jac
 import sqlite3;
@@ -18,9 +18,13 @@ def score_band(score: float) -> str {
 with entry {
     db = sqlite3.connect(":memory:");
     db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, score REAL)");
-    db.executemany("INSERT INTO users (name, score) VALUES (?, ?)", [("Ada", 9.5), ("Bo", 7.0)]);
+    db.executemany(
+        "INSERT INTO users (name, score) VALUES (?, ?)", [("Ada", 9.5), ("Bo", 7.0)]
+    );
     db.commit();
-    cur = db.execute("SELECT id, name, score FROM users WHERE score > ? ORDER BY id", (5,));
+    cur = db.execute(
+        "SELECT id, name, score FROM users WHERE score > ? ORDER BY id", (5,)
+    );
     print(cur.fetchall());
     print(db.execute("SELECT name FROM users WHERE id = :id", {"id": 2}).fetchone());
     try {

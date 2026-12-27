@@ -350,8 +350,11 @@ C's `sizeof` is: a number type, a `bool`, a `ptr` (4 bytes on wasm32, 8 elsewher
 a struct of those, with the padding C gives it, or an `array` of them. It is a compile-time
 value too, so a generic body gets its type parameter's (`sizeof(T)`), and it says how many bytes
 to ask C for (see
-[Pointers and native memory](../interop/pointers-and-native-memory.md#records-in-place)). A
-type C does not lay out, an `obj`, a `str` or a `list`, is an error (E1636).
+[Pointers and native memory](../interop/pointers-and-native-memory.md#records-in-place)). Of any
+other type, an `obj`, a `str` or a `list`, it is the bytes of the slot a `list[T]` or a
+[`ptr[T]`](../interop/pointers-and-native-memory.md#values-of-any-type-put-take-and-end) holds
+one in: 8, those of the reference to it. An opaque C type and a nullable `Callable` have no such
+size (E1636).
 
 ```jac
 import from jaclang.comptime { sizeof }
@@ -385,7 +388,8 @@ fields and members, are on [Reflection](reflection.md).
 An address is aligned for `T` when it is a multiple of that value. The compiler
 evaluates the query for each generic specialization and accounts for a struct's
 `@align` and `@packed` declarations. An array takes the alignment of its element.
-As with `sizeof`, a type without a C layout gives E1636.
+Of an `obj`, a `str` or a `list` it is 8, the alignment of the slot that refers to it. A type
+`sizeof` refuses gives E1636 here too.
 
 ```jac
 import from jaclang.comptime { alignof, sizeof }
@@ -495,7 +499,7 @@ comptime H: str = define("HOME_DIR");
 
 def f -> int {
     t = target();
-    return bits(str) + sizeof(Thing);
+    return bits(str) + sizeof(Callable[[int], int] | None);
 }
 ```
 
@@ -505,7 +509,7 @@ def f -> int {
 | E1126 | A compile-time int does not fit the type it is read as. |
 | E1245 | `target()`'s record (or a type) is used as a value of the program. |
 | E1570 | `bits()` or `signed()` of a type that is not a number type. |
-| E1636 | `sizeof()` or `alignof()` requires a C layout. An `obj`, a `str`, a `list` and a struct holding any of them lack one. |
+| E1636 | `sizeof()` or `alignof()` of an opaque C type or of a nullable `Callable`. |
 | E2383 | `define()` in a module no C module's table lists, of a name the table does not define, or where code runs. |
 
 ## Differences from Python and the reference design

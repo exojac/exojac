@@ -129,16 +129,16 @@ What each part does:
 
 | To learn | Read | Or run |
 |---|---|---|
-| Declaring nodes | [Nodes](nodes.md) | `neojac docs node` |
-| Declaring edges and their endpoints | [Edges](edges.md) | `neojac docs edge` |
-| `++>` and the other connect operators, `del` | [Connecting nodes](connecting.md) | `neojac docs connect` |
-| `[-->]`, typed references, filters | [Edge references](edge-references.md) | `neojac docs edge-references` |
-| Walkers and `spawn` | [Walkers](walkers.md) | `neojac docs spawn` |
-| `visit` and the order of a walk | [visit](visit.md) | `neojac docs visit` |
-| Abilities, `here`, `visitor`, the order abilities run in | [Abilities](abilities.md) | `neojac docs can` |
-| `report`, `skip`, `disengage` | [Walker control](walker-control.md) | `neojac docs report` |
-| `root` and what persists | [root](root.md) | `neojac docs root` |
-| Idioms for searching and collecting | [Graph queries](graph-queries.md) | `neojac docs graph-queries` |
+| Declaring nodes | [Nodes](nodes.md) | `exojac docs node` |
+| Declaring edges and their endpoints | [Edges](edges.md) | `exojac docs edge` |
+| `++>` and the other connect operators, `del` | [Connecting nodes](connecting.md) | `exojac docs connect` |
+| `[-->]`, typed references, filters | [Edge references](edge-references.md) | `exojac docs edge-references` |
+| Walkers and `spawn` | [Walkers](walkers.md) | `exojac docs spawn` |
+| `visit` and the order of a walk | [visit](visit.md) | `exojac docs visit` |
+| Abilities, `here`, `visitor`, the order abilities run in | [Abilities](abilities.md) | `exojac docs can` |
+| `report`, `skip`, `disengage` | [Walker control](walker-control.md) | `exojac docs report` |
+| `root` and what persists | [root](root.md) | `exojac docs root` |
+| Idioms for searching and collecting | [Graph queries](graph-queries.md) | `exojac docs graph-queries` |
 
 ## Differences from Python and from the reference design
 
@@ -147,7 +147,7 @@ In Python none of this exists: there is no `node`, `edge`, `walker`, `can`,
 neighbours; its edges are kept by the runtime and reached only through edge
 references.
 
-neojac's object-spatial language differs from the reference design's (jaseci's jaclang, checked
+exojac's object-spatial language differs from the reference design's (jaseci's jaclang, checked
 against the reference design 0.38.3) in these ways. Each is described on the page named.
 
 | Subject | In the reference design | Here | Page |

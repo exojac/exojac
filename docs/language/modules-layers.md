@@ -9,12 +9,12 @@ A project's architecture is a picture of **boxes**, and a box is a module or a *
 group of boxes. The `graph layers` block of `archwire.jac` places every module it governs exactly
 once: by its name, as a box of its own, or in a layer. A wire that goes into or out of a layer
 needs an [edge rule](modules-wiring.md#edge-rules) that admits it.
-[`neojac arch`](../toolchain/arch.md) draws the boxes, and the wires between them are the arrows.
+[`exojac arch`](../toolchain/arch.md) draws the boxes, and the wires between them are the arrows.
 
 ## A project with no layers
 
 A project of up to ten modules may name each at the top of `graph layers`, with no layer: layers
-are never required until the eleventh. `neojac create` writes `graph layers { main; }`; add each
+are never required until the eleventh. `exojac create` writes `graph layers { main; }`; add each
 new module to that line when you write its file, since a name with no module is E2098:
 
 <!-- example: not checked: a graph layers block is valid only in a file named archwire.jac, beside the modules it groups -->
@@ -30,7 +30,7 @@ graph layers {
   quoted: `"web/twice.gen"`
   ([A module whose name is no identifier](modules.md#a-module-whose-name-is-no-identifier)).
 - **`|` and `;` both separate names**: `main | store;` and `main; store;` place the same boxes.
-  `neojac fmt` writes names that follow each other as one `|` line.
+  `exojac fmt` writes names that follow each other as one `|` line.
 - **Patterns stand only in a layer**: `lib.*` at the top is E2374, so a project with no layers
   names each module.
 - **A wire between two modules side by side needs no edge rule**, and a rule there is E2375.
@@ -81,7 +81,7 @@ graph import {
 ## The shape of a project
 
 A level is the top of `graph layers`, or what one layer holds. Each level is one picture in
-[`neojac arch`](../toolchain/arch.md), and the rules below keep each picture one a reader takes
+[`exojac arch`](../toolchain/arch.md), and the rules below keep each picture one a reader takes
 in: enough boxes to be worth a level, few enough to read, and no level the project is too small
 to need.
 
@@ -158,8 +158,8 @@ graph import {
 - **Its first paragraph is its summary**: the lines up to the first blank line, joined into one.
   Each source line fits in 88 columns, including indentation and quotes (W3058).
   The summary is 120 characters at most (E2373). It is what the box shows in
-  [`neojac arch`](../toolchain/arch.md) and [`neojac code`](../toolchain/code.md).
-- **What follows a blank line is Markdown**, and has no limit. `neojac code` shows it where the
+  [`exojac arch`](../toolchain/arch.md) and [`exojac code`](../toolchain/code.md).
+- **What follows a blank line is Markdown**, and has no limit. `exojac code` shows it where the
   summary leaves off ([The picture and the code](../toolchain/code.md#the-picture-and-the-code)).
 - **A module's docstring opens its declaration file**: the string `main.jac` opens with, before
   anything else, which is also the module's `__doc__` ([Docstrings](modules-docstrings.md)). Its
@@ -234,6 +234,34 @@ both dependencies and checks the names and visibility of each import.
   from the standard `typing` module. Local shadowing, rebinding or a detected
   change to the flag in the project's dependencies prevents that proof.
   This assumes the standard module and normal Python import machinery.
+
+Sibling modules in one JavaScript space (`node`, `browser`, `hermes`) are checked the same
+way. A wire counts when its consumer **reads the provider as it starts**. This is no cycle,
+since only `steps` does:
+
+<!-- example: not checked: two modules of a project, with their bodies -->
+```jac
+# plan.jac, with ++> plan { follow }
+obj Plan { has size: int = 1; def next -> any; }
+impl Plan.next -> any { return follow(self); }
+
+# steps.jac, with ++> steps { Plan }
+glob start: any = Plan(5);
+def follow(p: Plan) -> any;
+impl follow(p: Plan) -> any { return Plan(p.size + 1); }
+```
+
+- A Jac module reads at start what its `glob` values, its `with entry` code, its classes'
+  bases, decorators and `static has` values name. The bodies of functions, methods and
+  lambdas, the values of instance fields, and types read nothing then.
+- A JavaScript or TypeScript file is read the same way: an `import` counts when code that
+  runs as the file loads uses a name it binds. `export { x } from "./m"` hands the name on
+  and does not count.
+- A `require` at the top of a CommonJS file counts, whatever the file does with it. It does
+  not count when the file it loads assigns `module.exports` before it requires any file of
+  the project, since that file is then complete for whoever it loads.
+- The check doesn't follow calls. A function called at start can still find the other
+  module before its values are set.
 
 A cycle crossing a layer or a space, or involving an unhosted module, still
 counts every dependency. This applies to function-local and type-only imports
@@ -344,7 +372,7 @@ out of it crosses one level fewer than one out of `core.host`, which `machine` h
 - **A wire between sibling modules needs no rule.** A wire from a module into a sibling
   layer needs a rule even when a wildcard placed the module.
 
-[`neojac arch`](../toolchain/arch.md) draws each level as its own picture, and the rule of that
+[`exojac arch`](../toolchain/arch.md) draws each level as its own picture, and the rule of that
 level is the name on the arrow.
 
 ## Layers and spaces
@@ -358,6 +386,7 @@ it runs. They are independent, and a module has one of each.
 |---|---|
 | E0164 | Anything but a layer or a line of module patterns in a `graph layers` block |
 | E0165 | Anything but layers and module patterns in a layer |
+| E0183 | An edge rule in either. It goes in `graph import` |
 | E0077 | A layer named as another layer |
 | E2098 | A name or a pattern that matches no module |
 | E2310 | A quoted path to a module whose path is all identifiers |
@@ -377,4 +406,4 @@ it runs. They are independent, and a module has one of each.
 | E2210 | A rule's end that is neither a layer nor an individual module |
 | E2375 | A rule between modules alone |
 
-Grammar: `neojac docs graph_layers` and `neojac docs layer_decl`.
+Grammar: `exojac docs graph_layers` and `exojac docs layer_decl`.

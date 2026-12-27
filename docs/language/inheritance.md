@@ -354,11 +354,13 @@ it, in the code after an `if not isinstance(...)` that returns, and on the
 right of `or` after a negated test. A class pattern in `match` narrows the
 same way; see [Pattern matching](pattern-matching.md).
 
-A branch that assigns the variable anywhere in it is not narrowed at all,
-not even before the assignment. For a field path such as `f.shape`, the same
-holds when the branch assigns the path itself (`f.shape = ...`) or anything
-it reads through (`f = ...`). Read the narrowed value into a new local first
-when the branch needs to rebind the name:
+A narrowing holds up to where the variable is assigned: before the
+assignment the name is the narrowed class, and after it the declared one.
+For a field path such as `f.shape`, assigning the path itself
+(`f.shape = ...`) or anything it reads through (`f = ...`) ends it the same
+way. A loop that assigns the variable ends the narrowing for its whole body,
+for a later turn reads what an earlier one assigned. Read the narrowed value
+into a new local first when it is needed past the assignment:
 
 ```jac
 # expect: E1030 x2
@@ -379,10 +381,12 @@ def widths(s: Shape, f: Frame) -> float {
     if isinstance(s, Rect) {
         total += s.w;
         s = Shape();
+        total += s.w;
     }
     if isinstance(f.shape, Rect) {
         total += f.shape.w;
         f = Frame();
+        total += f.shape.w;
     }
     return total;
 }

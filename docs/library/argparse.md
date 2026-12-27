@@ -8,7 +8,7 @@ keywords: argparse, argparse.ArgumentParser, ArgumentParser, argparse.Namespace,
 CPython's byte for byte. `getopt` is the C-style parser. `configparser` reads and writes INI
 files, with CPython's interpolation, converters and errors. `getpass` reads a password without
 echoing it and tells the user's login name. All four are native (see
-[The library](index.md), `neojac docs library`).
+[The library](index.md), `exojac docs library`).
 
 ```jac
 import argparse;
@@ -29,7 +29,12 @@ with entry {
     print(opts, rest);
     cfg = configparser.ConfigParser();
     cfg.read_string(
-        "[server]\nhost = example.org\nport = 8080\n[paths]\nroot = /srv\nlogs = %(root)s/logs\n"
+        "[server]\n"
+        "host = example.org\n"
+        "port = 8080\n"
+        "[paths]\n"
+        "root = /srv\n"
+        "logs = %(root)s/logs\n",
     );
     print(
         cfg.sections(),

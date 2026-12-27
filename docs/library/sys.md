@@ -4,11 +4,11 @@ keywords: sys, sys.argv, sys.orig_argv, sys.c_argc, sys.c_argv, sys.executable, 
 ---
 # sys
 
-`import sys` in a native program loads neojac's own `sys`: the part of CPython's `sys` that a
+`import sys` in a native program loads exojac's own `sys`: the part of CPython's `sys` that a
 compiled program has, which is the command line, the executable, the standard streams, `exit`
 and the facts of the platform. What it has behaves as CPython's does; most of CPython's `sys`
 describes the Python interpreter and is not there (see "Not there yet"). It is not CPython's
-module: see [The library](index.md) (`neojac docs library`).
+module: see [The library](index.md) (`exojac docs library`).
 
 ```jac
 import sys;
@@ -34,14 +34,14 @@ arguments it prints the usage line on standard error and exits with status 2.
 |---|---|
 | `argv` | The command line, `list[str]`: `argv[0]` is the program as it was started, then its arguments |
 | `orig_argv` | The command line as the process got it; with no interpreter before the program, a copy of `argv` |
-| `c_argc`, `c_argv` | The command line as C's `main` takes it, `i32` and `ptr[ptr[i8]]`: the runtime's own vector, which a C `main` that [`neojac port`](../interop/port-c.md) wrote is given; UTF-8 on Windows |
+| `c_argc`, `c_argv` | The command line as C's `main` takes it, `i32` and `ptr[ptr[i8]]`: the runtime's own vector, which a C `main` that [`exojac port`](../interop/port-c.md) wrote is given; UTF-8 on Windows |
 | `executable` | The absolute path of the running program's file |
 | `stdout`, `stderr`, `stdin` | The standard streams, each an [`io.TextIOWrapper`](io.md) over the descriptor, UTF-8, named `<stdout>`, `<stderr>` and `<stdin>`; on Windows one that is a console is over an `io._WindowsConsoleIO` ([below](#the-standard-streams)) |
 | `__stdout__`, `__stderr__`, `__stdin__` | The original streams, kept when the others are replaced |
 | `exit(status=None)` | Raises `SystemExit(status)` |
 | `platform` | `"linux"`, `"darwin"`, `"win32"` or `"wasi"` |
 | `maxsize` | `9223372036854775807`: the largest `int`, as ints are 64-bit |
-| `byteorder` | `"little"` on every target neojac builds for |
+| `byteorder` | `"little"` on every target exojac builds for |
 | `getfilesystemencoding()`, `getfilesystemencodeerrors()` | `"utf-8"`, and `"surrogateescape"` (`"surrogatepass"` on Windows), as CPython's in UTF-8 mode |
 
 ## The standard streams
@@ -216,7 +216,7 @@ with entry {
 
 The version of the platform is in [platform](stdlib.md) (`platform.system()`,
 `platform.python_version()`); the Python interpreter's own `sys` is that of CPython, reached
-through [Python interop](../interop/python.md) (`neojac docs interop/python`).
+through [Python interop](../interop/python.md) (`exojac docs interop/python`).
 
 ## Related
 

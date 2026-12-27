@@ -6,7 +6,7 @@ keywords: Callable, function value, first-class function, callable object
 
 A function's name, a lambda and a bound method (`counter.bump`) are values. They can be passed,
 stored and returned, and their type is a `Callable`. Declaring and calling functions is in
-[Functions](functions.md) (`neojac docs def`).
+[Functions](functions.md) (`exojac docs def`).
 
 ## `Callable` types
 
@@ -199,7 +199,7 @@ TypeError: three() got an unexpected keyword argument 'd'
 
 ## Classes as functions
 
-A class is a value too (see `neojac docs types`). Called through an `any`, a class binds its
+A class is a value too (see `exojac docs types`). Called through an `any`, a class binds its
 arguments as its constructor does: with no `init` of its own, positions fill its fields in the
 order they are declared and keywords name fields; with an `init`, as that `init` binds, `/`,
 `*rest`, keyword-only parameters and `**named` included, `*rest` the list and `**named` the dict
@@ -248,8 +248,8 @@ TypeError: Greeter() got an unexpected keyword argument 'bse'
 Bag
 ```
 
-Type parameters (`def first[T](xs: list[T]) -> T`) are in `neojac docs generics`, and decorators,
-which take and give function values, in `neojac docs decorators`.
+Type parameters (`def first[T](xs: list[T]) -> T`) are in `exojac docs generics`, and decorators,
+which take and give function values, in `exojac docs decorators`.
 
 ## Differences from Python
 

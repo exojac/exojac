@@ -4,7 +4,7 @@ keywords: standard library, library, native standard library
 ---
 # The library
 
-A Jac program compiled by neojac has three layers of library:
+A Jac program compiled by exojac has three layers of library:
 
 | Layer | What it is | Page |
 |---|---|---|
@@ -12,9 +12,9 @@ A Jac program compiled by neojac has three layers of library:
 | Methods of the builtin types | `"a,b".split(",")`, `xs.append(1)`, `d.get(k)`, ... | [str](str-methods.md), [bytes and bytearray](bytes-methods.md), [list](list-methods.md), [dict](dict-methods.md), [set](set-methods.md), [tuple, range and slice](tuple-methods.md), [numbers](number-methods.md) |
 | The standard library | Modules a program imports by Python's names: `os`, `json`, `re`, ... | [Standard-library modules](stdlib.md) |
 
-Beside those, a few modules are neojac's own and have no Python counterpart: see
-[Jac's own modules](jaclang.md). And one is a C library's: [raylib](raylib.md), the library a
-program's window is, as a desktop program and as a page.
+Beside those, a few modules are exojac's own and have no Python counterpart: see
+[Jac's own modules](jaclang.md). For native games and WebGPU players, see
+[JacGame Studio](../toolchain/code.md#jacgame-studio).
 
 ## A native program does not run on CPython
 
@@ -46,13 +46,13 @@ Three differences hold in every module, because they come from the language:
 
 ## How `import X` resolves
 
-For an absolute import (`import X`, `import X.Y`, `import from X { a }`), neojac takes the
+For an absolute import (`import X`, `import X.Y`, `import from X { a }`), exojac takes the
 first of these that exists:
 
 1. **A module of the project.** `X.jac` (or a package, `X/__init__.jac`) beside the importing
    file, then in each directory above it, up to the directory that holds the project's
    `jac.toml`.
-2. **One of neojac's own runtime modules**, in the runtime's directory `rt/`: `os`, `sys`,
+2. **One of exojac's own runtime modules**, in the runtime's directory `rt/`: `os`, `sys`,
    `random`, `struct`, `copy`, `posixpath`, `ntpath`, `genericpath`, and Jac's own modules
    (`atomics`, `dl`, `accel`, `jaclang.comptime`).
 3. **A module of the native standard library**, in `rt/stdlib/`: `json`, `re`, `math`,
@@ -60,7 +60,7 @@ first of these that exists:
 4. **CPython's module**, when none of the above exists and Python has a module of that
    top-level name: one of CPython's standard library (`pickle`, `typing`, `inspect`) or a
    package installed in the project. The program then embeds CPython and the module's values
-   are Python objects. [Python interop](../interop/python.md) (`neojac docs interop/python`)
+   are Python objects. [Python interop](../interop/python.md) (`exojac docs interop/python`)
    describes how those values behave.
 
 Where a module has variants for a target, the most specific is taken: `X.<os>.<arch>.jac`,
@@ -69,7 +69,7 @@ then `X.<arch>.jac`, then `X.<os>.jac`, then `X.jac`. That is how `errno`, `sign
 
 A program whose space runs on a CPython host is the other way around: there every Python
 module is CPython's, and the native standard library is not used; `jaclang.comptime`
-([Jac's own modules](jaclang.md)) is still neojac's.
+([Jac's own modules](jaclang.md)) is still exojac's.
 
 ### A project file shadows a library module
 
@@ -157,7 +157,7 @@ Python interpreter. They resolve to CPython's by rule 4:
 - Debugging and profiling the Python VM: `pdb`, `trace`, `cProfile`, `tracemalloc`, `timeit`, ...
 - Modules tied to Python's object model: `inspect`, `ctypes`, `pickle`, `shelve`,
   `multiprocessing`
-- Python's test frameworks: `unittest`, `doctest` (`neojac test` is the native answer)
+- Python's test frameworks: `unittest`, `doctest` (`exojac test` is the native answer)
 - GUI and terminal toolkits: `tkinter`, `curses`, `readline`
 
 Every other module of Python's standard library that is not native yet (`typing`, `enum`,
@@ -173,7 +173,7 @@ of the C library is refused (E5131). A program's own modules may bind any C libr
 
 ## Where to go next
 
-- A function that needs no import: `neojac docs print`, or [Builtin functions](builtins.md).
-- A method of a builtin type: `neojac docs str.split`, or the page for the type.
-- A module: `neojac docs json`, or the table in [Standard-library modules](stdlib.md).
+- A function that needs no import: `exojac docs print`, or [Builtin functions](builtins.md).
+- A method of a builtin type: `exojac docs str.split`, or the page for the type.
+- A module: `exojac docs json`, or the table in [Standard-library modules](stdlib.md).
 - A Python package from PyPI: [Python interop](../interop/python.md).

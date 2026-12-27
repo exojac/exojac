@@ -24,7 +24,8 @@ The conditions are evaluated in order, and the block of the first one that is tr
 `else` block runs when none is. The condition needs no parentheses.
 
 A test in a condition narrows a variable's type in the block it guards: after
-`if v is not None`, `v` is no longer optional there. See [Types](types.md#unions).
+`if v is not None`, `v` is no longer optional there. The guard of a `match` case narrows
+the case's statements the same way. See [Types](types.md#unions).
 
 ```jac
 def grade(n: int) -> str {
@@ -53,7 +54,7 @@ A B C
 nothing pending
 ```
 
-`comptime if` is decided while the program compiles; see `neojac docs comptime`.
+`comptime if` is decided while the program compiles; see `exojac docs comptime`.
 
 ## `while`
 
@@ -171,8 +172,8 @@ with entry {
 ```
 
 `async for` iterates an asynchronous iterator ([Async](async.md)); `flow for` runs its passes in
-parallel on several threads ([Parallel loops](flow-for.md), `neojac docs flow for`); `comptime for`
-is unrolled while the program compiles (`neojac docs comptime`).
+parallel on several threads ([Parallel loops](flow-for.md), `exojac docs flow for`); `comptime for`
+is unrolled while the program compiles (`exojac docs comptime`).
 
 ## `forever`
 

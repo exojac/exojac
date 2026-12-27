@@ -1,28 +1,28 @@
 ---
-description: The inspect commands - neojac parse for syntax errors and syntax trees, neojac grammar for the grammar the parser accepts (and --page for its documentation page), and neojac emit-js and emit-py for the code a space compiles to.
+description: The inspect commands - exojac parse for syntax errors and syntax trees, exojac grammar for the grammar the parser accepts (and --page for its documentation page), and exojac emit-js and emit-py for the code a space compiles to.
 keywords: syntax tree, jac.spec, EBNF
 ---
 # Inspect: parse, grammar, emit-js, emit-py
 
-Four commands show what neojac makes of source without building a program:
+Four commands show what exojac makes of source without building a program:
 
 | Command | Shows |
 |---|---|
-| `neojac parse` | Whether files parse, and with `--tree` their syntax trees |
-| `neojac grammar` | The grammar a parser accepts, in EBNF |
-| `neojac emit-js` | A space's JavaScript, as an app's build writes it |
-| `neojac emit-py` | A space's Python code, as an app's build writes it |
+| `exojac parse` | Whether files parse, and with `--tree` their syntax trees |
+| `exojac grammar` | The grammar a parser accepts, in EBNF |
+| `exojac emit-js` | A space's JavaScript, as an app's build writes it |
+| `exojac emit-py` | A space's Python code, as an app's build writes it |
 
 ## parse
 
 ```sh
-neojac parse [--tree] <file.jac | @list>...
+exojac parse [--tree] <file.jac | @list>...
 ```
 
-`neojac parse` reads each file on its own, reports its syntax errors, and resolves nothing: not its imports, names or types (that is [check](check.md)). It prints nothing for files that parse and exits with status 0.
+`exojac parse` reads each file on its own, reports its syntax errors, and resolves nothing: not its imports, names or types (that is [check](check.md)). It prints nothing for files that parse and exits with status 0.
 
 ```sh
-neojac parse add.jac
+exojac parse add.jac
 ```
 
 Given a file that does not parse, it prints the diagnostics as `check` does, every one in every file, and exits with status 1:
@@ -33,10 +33,10 @@ bad.jac:2:14: error[E0005]: unexpected ';'
    |              ^
 
 1 error
-`neojac docs E0005` explains an error by its code.
+`exojac docs E0005` explains an error by its code.
 ```
 
-The parser covers the whole language. A construct that parses may still be refused by `check` and `build` where neojac does not implement it yet (E5090).
+The parser covers the whole language. A construct that parses may still be refused by `check` and `build` where exojac does not implement it yet (E5090).
 
 ### --tree
 
@@ -49,7 +49,7 @@ def add(a: int, b: int) -> int {
 ```
 
 ```sh
-neojac parse --tree add.jac
+exojac parse --tree add.jac
 ```
 
 ```text
@@ -76,25 +76,25 @@ An argument `@<file>` names a file that lists the files to parse, one to a line:
 
 ```sh
 find src -name '*.jac' > files.txt
-neojac parse @files.txt
+exojac parse @files.txt
 ```
 
 ## grammar
 
 ```sh
-neojac grammar <parser.jac> [--page] [-o <file>]
+exojac grammar <parser.jac> [--page] [-o <file>]
 ```
 
-`neojac grammar` reads the grammar out of a parser's source and prints it as EBNF. neojac's parser is `compiler/parsing/parser.jac` in neojac's repository, so the command is for working on neojac itself; the grammar of the neojac you run is in [Grammar](../reference/grammar.md) (`neojac docs reference/grammar`), and `neojac docs <rule>` prints one rule.
+`exojac grammar` reads the grammar out of a parser's source and prints it as EBNF. exojac's parser is `jac/parsing/parser.jac` in exojac's repository, so the command is for working on exojac itself; the grammar of the exojac you run is in [Grammar](../reference/grammar.md) (`exojac docs reference/grammar`), and `exojac docs <rule>` prints one rule.
 
 ```sh
-neojac grammar compiler/parsing/parser.jac
+exojac grammar jac/parsing/parser.jac
 ```
 
 ```text
-# The Jac grammar, read out of neojac's parser. Do not edit it by hand:
-# `neojac grammar compiler/parsing/parser.jac -o compiler/parsing/jac.spec` regenerates it, and
-# tests/driver/commands.jac fails while it differs from what the parser accepts.
+# The Jac grammar, read out of exojac's parser. Do not edit it by hand:
+# `exojac grammar jac/parsing/parser.jac -o jac/parsing/jac.spec` regenerates it, and
+# tests/exojac/commands.jac fails while it differs from what the parser accepts.
 # Terminals in quotes are keywords and operators; UPPERCASE names are token
 # classes, defined by the lexer (the lexical rules close this file).
 
@@ -123,21 +123,21 @@ The notation:
 The grammar is read from three files: the parser's module, its annex `impl/<parser>.impl.jac`, and the `lexer.jac` beside it, whose keywords and operators are the lexical rules. Each rule is a method of the parser (`impl Parser.<rule>`), and the grammar starts from `Parser.module`. A file that is not such a module is refused, with what it lacks:
 
 ```text
-neojac: grammar: add.jac is not a parser's source: there is no impl/add.impl.jac. A parser's source is read with its annex in impl/ and the lexer.jac beside it, and its Parser.module is the rule its grammar starts from
+exojac: grammar: add.jac is not a parser's source: there is no impl/add.impl.jac. A parser's source is read with its annex in impl/ and the lexer.jac beside it, and its Parser.module is the rule its grammar starts from
 ```
 
-`compiler/parsing/jac.spec` in neojac's repository is this output, kept in the repository so that a change to the language shows in review as a change to it. It is the definition of Jac's syntax. A test fails while it differs from what the parser accepts, naming each rule that differs; after changing the parser, regenerate it:
+`jac/parsing/jac.spec` in exojac's repository is this output, kept in the repository so that a change to the language shows in review as a change to it. It is the definition of Jac's syntax. A test fails while it differs from what the parser accepts, naming each rule that differs; after changing the parser, regenerate it:
 
 ```sh
-neojac grammar compiler/parsing/parser.jac -o compiler/parsing/jac.spec
-neojac grammar compiler/parsing/parser.jac --page -o docs/reference/grammar.md
+exojac grammar jac/parsing/parser.jac -o jac/parsing/jac.spec
+exojac grammar jac/parsing/parser.jac --page -o docs/reference/grammar.md
 ```
 
 ## emit-js and emit-py
 
 ```sh
-neojac emit-js <space> -o <dir> [--app <app> [--profile <profile>] [--place <directory>]] [--explain]
-neojac emit-py <space> -o <dir> [--app <app> [--profile <profile>] [--place <directory>]] [--explain]
+exojac emit-js <space> -o <dir> [--app <app> [--profile <profile>] [--place <directory>]] [--explain]
+exojac emit-py <space> -o <dir> [--app <app> [--profile <profile>] [--place <directory>]] [--explain]
 ```
 
 With `--app`, the space is written as that app's build writes it: under the archwire's profile
@@ -175,10 +175,10 @@ graph spaces {
 With that `archwire.jac`, and a `main.jac` and a `jsmain.jac` that each open with a docstring and hold a `greet` function and a `with entry` that prints `greet(...)`:
 
 ```sh
-neojac emit-py tool -o out-py
-neojac python out-py
-neojac emit-js js -o out-js
-neojac node out-js/__main.mjs
+exojac emit-py tool -o out-py
+exojac python out-py
+exojac emit-js js -o out-js
+exojac node out-js/__main.mjs
 ```
 
 ```text
@@ -190,7 +190,7 @@ hello, node
 
 | In `<dir>` | What it is |
 |---|---|
-| `__main__.py` | The entry: `neojac python <dir>` runs the space, its entry module as `__main__` |
+| `__main__.py` | The entry: `exojac python <dir>` runs the space, its entry module as `__main__` |
 | `py/<module>.py` | Each module as Python source, to read |
 | `units/<module>.json` | Each module's Python syntax tree, which the build compiles |
 | `<module>.jacpyc` | Each module's compiled code, which the runtime loads |
@@ -215,9 +215,9 @@ That is `py/main.py` for a `main.jac` whose `greet` is `def greet(name: str) -> 
 docstring is the Python module's, its declarations are made where they stand in the module's code, as Python makes them, and its
 `__dir__` leaves the names the emission needs out of `dir()` of the module.
 
-`neojac python <dir> -m <module>` runs one module of the space as `python -m` runs it, as
+`exojac python <dir> -m <module>` runs one module of the space as `python -m` runs it, as
 `__main__`, over the space's other modules (`-m pytest` runs a suite the space holds), and
-`neojac python <dir> -c <code>` runs code over them. A space with no entry is run only these two
+`exojac python <dir> -c <code>` runs code over them. A space with no entry is run only these two
 ways.
 
 ### What emit-js writes
@@ -226,22 +226,22 @@ ways.
 |---|---|
 | `<module>.mjs` | Each module as an ES module, with a source map `<module>.mjs.map` beside it (its sources are the module's `.jac` file and its annexes). The module and its map share a debug ID, the source map specification's link: the module ends with `//# debugId=<id>` before its `//# sourceMappingURL=`, and the map's `"debugId"` is the same, a hash of both texts |
 | `<module>.jsx` | For a space whose host renders JSX (a browser or hermes space), its modules, for the space's bundler |
-| `__main.mjs` | A node space's entry, which `neojac node` runs |
+| `__main.mjs` | A node space's entry, which `exojac node` runs |
 | `@jac/` | The JavaScript runtime the modules import (stdjac's files, and the runtime file of the space's `ui` plugin where it names one), and `bundle.json`, what the space's bundler is told |
 
-`neojac node --enable-source-maps` reports an exception's frames at the lines of the `.jac` files. A source map is version 3: its `sources` are the Jac files' paths from the project's root, and its `sourceRoot` leads from the map back to the project's root (`"../"` for `out-js/jsmain.mjs.map` above, `"../../"` for a module `lib.greet`).
+`exojac node --enable-source-maps` reports an exception's frames at the lines of the `.jac` files. A source map is version 3: its `sources` are the Jac files' paths from the project's root, and its `sourceRoot` leads from the map back to the project's root (`"../"` for `out-js/jsmain.mjs.map` above, `"../../"` for a module `lib.greet`).
 
 The debug ID changes whenever either text does, so a tool that caches what it read of a module by
 its text and path (a test runner's transform cache) reads its map again after an edit that moved
 the Jac's lines and left the JavaScript as it was.
 
-`emit-js --laid` writes the maps for a laid npm tree ([A project's own suites](test.md#a-projects-own-suites)), which holds each Jac source at its project path inside `<dir>`: each map's `sourceRoot` leads to `<dir>` itself (`"./"` for `out-js/jsmain.mjs.map`, `"../"` for `lib.greet`'s), so a tool that reports a location names the source where it stands in that tree. `neojac test`, `neojac npm` and `neojac npx` write a laid tree's emission this way themselves.
+`emit-js --laid` writes the maps for a laid npm tree ([A project's own suites](test.md#a-projects-own-suites)), which holds each Jac source at its project path inside `<dir>`: each map's `sourceRoot` leads to `<dir>` itself (`"./"` for `out-js/jsmain.mjs.map`, `"../"` for `lib.greet`'s), so a tool that reports a location names the source where it stands in that tree. `exojac test`, `exojac npm` and `exojac npx` write a laid tree's emission this way themselves.
 
 - A Jac name that JavaScript reserves is written with a `$` after it: a function `undefined` is `undefined$`, and so are `catch`, `throw`, `debugger`, `globalThis`, `arguments` and `eval`. Every other name is kept as written, `Set`, `Error`, `Array` and `print` among them.
 - In a `.jsx` module, another module's functions are read through its namespace: `import * as $m0 from "./helper.jsx"`.
 - `@jac/bundle.json` holds `aliases`, the file each of the runtime's module names is (`@jac/runtime/lib/sys` is `@jac/lib/sys.js`), and the space's `bundler` plugin: its name, its scripts, and the settings `jac.toml` gives it.
 - `@jac/` holds the runtime's JavaScript as the space's host has it: a file of the runtime with a variant for that host (`lib/_sys_platform.hermes.js`, which gives `sys.platform` on a phone) is laid at its base's place (`@jac/lib/_sys_platform.js`), so the runtime's own relative imports of the base reach the variant there, and another host's variant is not laid. A file of the runtime that is ported to Jac is chosen the same way: its variant for the host (`lib/_sys_platform.hermes.jac`) is the module the space compiles at the base's place.
-- `@jac/` holds the runtime's files the space's program uses, each laid as JavaScript or, where it is ported, compiled from its Jac: `core.js`, `graph.js` and every `lib/` file for every space; `node_server.js` for a node space, whose `__main.mjs` serves its endpoints with it; `session.js` for a space that imports `@jac/runtime` (it is `@jac/runtime` where the `ui` plugin names no runtime file, and every plugin's runtime file gives what it has); `wasm_host.js` for one that imports `@jac/wasm_host`; and `mobui.js` for one that imports `@jac/mobui`, whatever its host and its `ui` plugin.
+- `@jac/` holds the runtime's files the space's program uses, each laid as JavaScript or, where it is ported, compiled from its Jac: `core.js`, `graph.js` and every `lib/` file for every space; `node_server.js` for a node space, whose `__main.mjs` serves its endpoints with it; `session.js` for a space that imports `@jac/runtime` (it is `@jac/runtime` where the `ui` plugin names no runtime file, and every plugin's runtime file gives what it has); `wasm_host.js` for a generated Wasm program page or a space that imports `@jac/wasm_host`; and `mobui.js` for one that imports `@jac/mobui`, whatever its host and its `ui` plugin.
 
 ### --app and --profile
 
@@ -251,11 +251,11 @@ Without `--app`, the space's modules are written as the space alone. `--app <app
 
 | Message | Cause |
 |---|---|
-| `` `neojac emit-py` writes a space of the project in this directory, and there is no archwire.jac here `` | Not run from a project's root |
+| `` `exojac emit-py` writes a space of the project in this directory, and there is no archwire.jac here `` | Not run from a project's root |
 | `the archwire has no space 'web'` | The archwire declares no such space |
 | `emit-js: space 'tool' runs on cpython` | `emit-js` names a cpython space; use `emit-py` |
 | `emit-py: space 'js' runs on node` | `emit-py` names a JavaScript space; use `emit-js` |
 | `it needs a directory to write to: -o <dir>` | No `-o` |
-| `error[...]` diagnostics | The space's modules have errors. `neojac check --space <space>` reports the same ([check](check.md#checking-a-project)) |
+| `error[...]` diagnostics | The space's modules have errors. `exojac check --space <space>` reports the same ([check](check.md#checking-a-project)) |
 
 A space's modules are checked against what its host allows, so a module that builds as native code can be refused for a cpython or node space (E1540 where the host lacks what the code needs).

@@ -213,7 +213,7 @@ with entry {
 
 In an app, a walker tagged `:pub` or `:prot` in a served space is an
 endpoint: a client spawns it by name, sending its fields, and receives its
-fields and reports back. See [Apps](../apps/index.md) (`neojac docs apps`) and
+fields and reports back. See [Apps](../apps/index.md) (`exojac docs apps`) and
 [root](root.md) for the root such a walker starts at.
 
 ## What is rejected

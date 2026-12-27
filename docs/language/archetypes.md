@@ -18,7 +18,7 @@ the general one, and the others add or change one thing each.
 | `struct` | Values held in place and copied on assignment | compares fields | [Structs](structs.md) |
 | `class` | Objects held by reference, as Python's plain classes | identity, unless it defines `__eq__` | [below](#classes) |
 
-`neojac docs nodes`, `neojac docs walkers` and `neojac docs structs` print
+`exojac docs nodes`, `exojac docs walkers` and `exojac docs structs` print
 the other kinds' pages.
 
 ## Syntax
@@ -57,7 +57,7 @@ A body holds these members:
 A string before a member, or before the archetype, is its docstring.
 
 An archetype is declared at module level. The grammar also admits the forms
-below, and neojac refuses each of them for now with E5090: an archetype or an
+below, and exojac refuses each of them for now with E5090: an archetype or an
 enum inside an archetype's body or inside a function, a `with entry` block or
 any other statement in an archetype's body, a declaration without a body
 (`obj Point;`), and `async` before an archetype.

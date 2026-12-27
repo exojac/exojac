@@ -455,7 +455,9 @@ enum Level {
 
 with entry {
     l = Level.LOW;
-    print(l.weight(), l.next(), l.next().next(), l.label(), Level.HIGH.label(prefix="is"));
+    print(
+        l.weight(), l.next(), l.next().next(), l.label(), Level.HIGH.label(prefix="is")
+    );
     print(Level.parsed("high"), Level.parsed("x").weight());
 }
 ```
@@ -591,17 +593,18 @@ guarantee.
   member, and its fields are read through it (`s.r`). A nested sum pattern
   also narrows the matched field. In `case Pair.Both(Label.Mark(_), _):`,
   the guard and body can read `pair.left.name` directly from the original
-  `pair`. The field must keep that member throughout the case. Assigning
-  to `pair` or `pair.left` prevents this narrowing, as does an alternative
-  that can match a different member. Outside such a case a
+  `pair`. Assigning to `pair` or `pair.left` ends this narrowing (see
+  [Types](types.md#unions)), and an alternative that can match a different
+  member prevents it. Outside such a case a
   member's field is not read (E1030). Over an `any` or a union, a value that
   is no instance of the sum matches none of its cases.
 - **A `match` whose subject is a sum covers every member, or ends with a case
   that takes what is left** (`case _:` or a capture); one that does not is
   E1292, which names the members left out. A case covers its member when it
   has no guard and its sub-patterns take every value. Several unguarded
-  cases can also cover a member together. For fields that hold sums, the
-  checker considers each combination of their members. Matching both
+  cases can also cover a member together. For fields that hold sums, closed
+  enums, `bool`s, optionals, tuples or structs, the checker considers each
+  combination of their values. Matching both
   `Pair.Both(Label.Blank, _)` and `Pair.Both(_, Label.Blank)` still leaves
   `Pair.Both(Label.Mark(_), Label.Mark(_))` uncovered.
 - `==` and `!=` compare the member and then its fields, as a struct's equality
@@ -717,6 +720,36 @@ Moving the increment before the match would change the gauge while
 `other` still borrows it (E1303). Assigning through `other.item.n` would
 write through a shared borrow (E1320). Returning a selection that borrows
 a local gauge would let its reference escape (E1306).
+
+### Frozen values in members
+
+A member can hold a frozen object, through a field written `row: imm Row` or
+through an immutable type argument. Every copy of the sum refers to the same
+object, and writing through any of them is E1309.
+
+```jac
+obj Row {
+    has cells: list[int];
+}
+
+enum Found[T] {
+    Nothing,
+    One(item: T),
+}
+
+with entry {
+    row: imm Row = Row([1, 2]);
+    match Found[imm Row].One(row) {
+        case Found.One(item):
+            print(item.cells, item is row);  # [1, 2] True
+        case _:
+            print("nothing");
+    }
+}
+```
+
+A field that holds a struct is written without `imm` (E1507), since the
+member holds the struct itself.
 
 E5090 rules out a compile-time value parameter on a sum, a `Callable` or
 `&mut` field of a member, and a sum in a [kernel](../accel/kernels.md).

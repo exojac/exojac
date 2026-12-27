@@ -6,7 +6,7 @@ keywords: threading, threading.Shared, threading.Transfer, threading.ConcurrentL
 
 These six native modules follow the interfaces of CPython 3.15, with
 ownership checks and synchronization for native Jac workers. See
-[The library](index.md) or run `neojac docs library`.
+[The library](index.md) or run `exojac docs library`.
 
 | Module | What it has |
 |---|---|
@@ -31,7 +31,9 @@ def work(n: int) -> None {
     results.append(n * n);
 }
 
-def consume(jobs: queue.Queue[int | None], totals: threading.ConcurrentList[int]) -> None {
+def consume(
+    jobs: queue.Queue[int | None], totals: threading.ConcurrentList[int]
+) -> None {
     total = 0;
     while True {
         job = jobs.get();
@@ -49,7 +51,10 @@ def cube(n: int) -> int {
 }
 
 with entry {
-    threads = [threading.Thread(target=work, args=(i,), name=f"square-{i}") for i in range(4)];
+    threads = [
+        threading.Thread(target=work, args=(i,), name=f"square-{i}")
+        for i in range(4)
+    ];
     for t in threads {
         t.start();
     }
@@ -75,7 +80,9 @@ with entry {
     done = threading.Event();
     timer = threading.Timer(0.01, done.set);
     timer.start();
-    print(done.wait(5.0), threading.current_thread().name, threading.main_thread().name);
+    print(
+        done.wait(5.0), threading.current_thread().name, threading.main_thread().name
+    );
     timer.join();
     print(threading.active_count());
 }
@@ -173,6 +180,12 @@ cannot be verified may suspend, so move it outside the block.
 To update two counters together, request both handles in one block.
 
 ```jac
+import from threading { Shared }
+
+obj Counter {
+    has n: int = 0;
+}
+
 def transfer(source: Shared[Counter], destination: Shared[Counter]) {
     with source as src, destination as dst {
         src.n -= 1;
@@ -292,8 +305,10 @@ is set after cancellation or when the callback exits, including on error.
 On native Jac, `threading.enumerate()` and `threading.active_count()` include
 scheduler workers while they execute user work. Idle workers stay available
 for reuse and disappear from both views before their task reports completion.
-Explicit threads remain visible throughout their lifetime. Use `wait` for a
-task and `join()` for a thread you started.
+The same rule applies to `_thread._count()`, which counts started workers
+and excludes the main thread. It counts both daemon and non-daemon threads
+until they finish, including threads started directly through `_thread`.
+Use `wait` for a task and `join()` for a thread you started.
 
 A thread starts in an empty `contextvars.Context` unless `context=` gives it one, as in CPython.
 
@@ -369,7 +384,9 @@ import queue;
 import sched;
 import threading;
 
-glob request: contextvars.ContextVar[str] = contextvars.ContextVar("request", default="none"),
+glob request: contextvars.ContextVar[str] = contextvars.ContextVar(
+         "request", default="none"
+     ),
      clock: float = 0.0;
 
 def show(label: str) -> None {
@@ -510,17 +527,17 @@ for shared integers.
 | Form | What it does | Page |
 |---|---|---|
 | `flow for` | Splits independent iterations into up to `JAC_THREADS` chunks (default 4). The caller and native task workers run the chunks and join before the loop ends. | [Control flow](../language/control-flow.md), [Parallel loops over tensors](../accel/parallel-loops.md) |
-| `atomics.Atomic[T]` | An integer that threads change in one step | [Atomics](../language/numbers-atomics.md) (`neojac docs atomics`) |
+| `atomics.Atomic[T]` | An integer that threads change in one step | [Atomics](../language/numbers-atomics.md) (`exojac docs atomics`) |
 
 `JAC_THREADS` is described with the other environment variables in
-[Environment](../reference/environment.md) (`neojac docs JAC_THREADS`).
+[Environment](../reference/environment.md) (`exojac docs JAC_THREADS`).
 
 ## Python's threads
 
 `importlib.import_module("threading")` is CPython's `threading`, in a program that embeds
 CPython. Its threads may call Jac functions. They follow the same rules for sharing the
 runtime and computing independently. See [Python values](../interop/python-values.md)
-(`neojac docs interop/python-values`).
+(`exojac docs interop/python-values`).
 
 ## Where to go next
 

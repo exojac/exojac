@@ -5,17 +5,17 @@ keywords: page, pages, route, routes, layout, JsxPage, JsxLayout, @jac/runtime, 
 # Pages
 
 A browser space is a set of modules compiled to JavaScript, bundled, and handed to a browser by the
-app that serves it ([the archwire](archwire.md), `neojac docs graph spaces`). Its **pages** are its
+app that serves it ([the archwire](archwire.md), `exojac docs graph spaces`). Its **pages** are its
 modules under `pages/`: each one is a URL, and its `page` function is what that URL shows.
 
 This page covers what makes a page and how the pages fit together. What a page returns, JSX,
-state and effects, is on [Components and JSX](components.md) (`neojac docs component`). File
+state and effects, is on [Components and JSX](components.md) (`exojac docs component`). File
 routes need the `react` plugin, the standard `ui` plugin of a browser space, or `dom`: a page in a
 space built with another is E1279 ([UI plugins and bundlers](ui-bindings.md)).
 
 ## The shortest site
 
-A project with a server space and a browser space, as on [Apps](index.md) (`neojac docs apps`):
+A project with a server space and a browser space, as on [Apps](index.md) (`exojac docs apps`):
 
 ```text
 site/
@@ -66,7 +66,7 @@ def:pub page -> JsxPage {
 }
 ```
 
-`neojac install` once, then `neojac run web`, and `http://127.0.0.1:8000/` shows `hello jac`.
+`exojac install` once, then `exojac run web`, and `http://127.0.0.1:8000/` shows `hello jac`.
 
 ## Routes
 
@@ -207,10 +207,14 @@ the space's routes, and the router picks the page in the browser. One that match
 is 404, with `index.html` as its body, so the page can still say what is not there. A space with
 no file routes, whose routes the compiler does not know, answers every such path with
 `index.html`. A path that names a missing file of a kind it serves (`/x.js`, `/logo.png`) is 404,
+as is any that is neither a file nor one of the space's routes when a script of the page fetches it
+(`Sec-Fetch-Mode` says it is no visit),
 and one that leads out of the bundle, by `..`, is 403. Only
 the files under the bundle's own `assets/` are served as cached for a year, since the bundler
 names them by their content; `index.html` is sent with `Cache-Control: no-cache`, so a browser
-asks for the document of a new build. Every file is sent with `X-Content-Type-Options: nosniff`,
+asks for the document of a new build. Every file has an `ETag` of its content, so a file the browser
+keeps and that did not change is answered 304 with no body, and a text or WebAssembly file is sent
+compressed with gzip to a browser that takes it. Every file is sent with `X-Content-Type-Options: nosniff`,
 and with the headers `jac.toml` gives the space, `[spaces.<space>.headers]`: its
 Content-Security-Policy, frame denial and referrer policy
 ([jac.toml](../reference/jac-toml.md#a-spaces-headers)). `static_file`, from `stdjac`, answers the
@@ -249,7 +253,7 @@ Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'sel
 
 ## @jac/runtime
 
-`"@jac/runtime"` is the module a browser space imports what neojac's runtime gives it from. Import
+`"@jac/runtime"` is the module a browser space imports what exojac's runtime gives it from. Import
 names from it as from any npm package: `import from "@jac/runtime" { Link, navigate }`. Under the
 `react` plugin it has:
 
@@ -272,7 +276,7 @@ names from it as from any npm package: `import from "@jac/runtime" { Link, navig
 Under `dom` it has `Link`, `navigate`, `Navigate`, `Outlet` and `unsafe_html` as above (a page's
 route parameters are its `page` function's parameters, and React's hooks are not there), `mount`
 ([UI plugins and bundlers](ui-bindings.md#dom)), and the sign-in, arrangement and storage
-functions, `reach` and the `RemoteError` classes. Under any other `ui` plugin neojac ships,
+functions, `reach` and the `RemoteError` classes. Under any other `ui` plugin exojac ships,
 `@jac/runtime` has the sign-in and arrangement functions, `reach`, the storage functions and the
 `RemoteError` classes, and none of the routing names.
 A name it does not have under the space's `ui` plugin is E1145, as a package's is.
@@ -291,7 +295,7 @@ the result, since every crossing is asynchronous in a browser:
 
 The call goes to the app that served the page, at the page's own origin. What the page may call is
 what the archwire wires to its modules, and each function or walker it calls must be `:pub` or
-`:prot` (E1210). [Crossings](crossings.md) has the rules (`neojac docs crossings`).
+`:prot` (E1210). [Crossings](crossings.md) has the rules (`exojac docs crossings`).
 
 A page can make crossings in an effect (`async can with entry`, as above) or in an event handler.
 A wasm space the app serves is called the same way: its module is loaded into the page, and a call
@@ -424,14 +428,14 @@ with the plugin's reason (`RemoteUnavailable` where the app cannot be reached).
 
 | Function | Does |
 |---|---|
-| `await sign_in_asks()` | What signing in asks for: `{fields, actions, redirect, forgot}`. Each field has `name`, `label`, `secret` and `choices`; each action (a way of signing in) `name`, `label`, the fields it `needs`, and, for a way done at another service, its `redirect`; `redirect` is where to sign in for a plugin that asks nothing here; `forgot` names the field that names an account for `forgot_password`, `""` where the plugin mails no links. `None` when the plugin signs the caller in at once, without asking (a desktop app's own window), the session kept |
+| `await sign_in_asks()` | What signing in asks for: `{fields, actions, redirect, forgot}`. Each field has `name`, `label`, `secret`, `choices` and `optional`; each action (a way of signing in) `name`, `label`, the fields it `needs`, and, for a way done at another service, its `redirect`; `redirect` is where to sign in for a plugin that asks nothing here; `forgot` names the field that names an account for `forgot_password`, `""` where the plugin mails no links. `None` when the plugin signs the caller in at once, without asking (a desktop app's own window), the session kept |
 | `await sign_in_with(action, given)` | Signs the caller in by `action`, one of `sign_in_asks()`'s, with `given`, a dict of each field it needs to what the caller wrote. An action done at another service leaves for it, and nothing after the call runs: the caller comes back signed in, to the page they left |
 | `await finish_sign_in()` | On the page another service sends the caller back to (the app's `/__jac/auth/<way>`): signs them in by what the service sent, in the address's query, with what the way kept as they left, and goes back to the page they left, a path of the page's own origin and no other. Nothing after it runs once it succeeds |
 | `await forgot_password(name)` | Asks for a link that sets a new password, mailed to the account `name` (a username or an address) names. Whether there is one is not said |
 | `await mail_check(address)` | Mails the signed-in caller a link that checks their account's address: to the one it has, or to `address` for an account with none (`""` otherwise) |
 | `await check_address(token)` | Checks an address by the token of the link mailed to it |
 | `await reset_password(token, password)` | Sets the password by the token of the mailed link: the account's other sessions end, and the caller is signed in to it |
-| `await device_sign_in(code, allow)` | Signs in the program showing `code` (`neojac login`) as the signed-in caller where `allow` is `True`, else turns it away |
+| `await device_sign_in(code, allow)` | Signs in the program showing `code` (`exojac login`) as the signed-in caller where `allow` is `True`, else turns it away |
 
 A mailed link carries its token in its fragment, `/__jac/auth/check#<token>`, which a browser sends
 to no server, so no log holds it; the page reads it from `location.hash` and passes it on.
@@ -560,6 +564,15 @@ the page's code name one by that address:
 }
 ```
 
+`exclude` leaves out what a listed directory holds and the page has no use for: fnmatch patterns
+of paths from the project's top, where `*` also matches `/`.
+
+```toml
+[spaces.web]
+files = ["assets"]
+exclude = ["*.blend", "assets/drafts/*"]
+```
+
 A file that is not listed is not served. A path that names nothing, or leads out of the project,
 is E5158. A policy the space's headers give says where such a file may come from, as it does for
 scripts and styles: `font-src 'self'` for a font, `img-src 'self'` for a picture. The program of
@@ -577,11 +590,11 @@ A browser space imports from npm with a string module name and names in braces:
   (E5090).
 
 The packages are those of the space's npm tree, `[npm."<directory>"]` in `jac.toml`, installed with
-`neojac install` (by the npm of neojac's own Node) into the tree's directory
+`exojac install` (by the npm of exojac's own Node) into the tree's directory
 ([Packages](../toolchain/packages.md)).
 
 What a space imports from npm is checked against the package's TypeScript declarations, read by
-a TypeScript that neojac runs on its own Node: the package's own `.d.ts` files, or its `@types`
+the TypeScript compiler exojac is built with: the package's own `.d.ts` files, or its `@types`
 package, and the host's globals (`lib.dom.d.ts` in a browser, so `document` and `window` are
 typed; in a hermes space, React Native's own declarations, as the space's npm tree has them, so
 `setTimeout`, `fetch` and `console` are typed and `document` is not). Under those checks:
@@ -611,7 +624,7 @@ installed after a build that failed for want of it is seen by the next build.
 | W1100 | An import of an npm package that is not installed |
 | W2001 | A name that is neither the program's nor a declared host global |
 
-`neojac check --space site` checks a browser space's modules as its build does, and reports each
+`exojac check --space site` checks a browser space's modules as its build does, and reports each
 of these with its file and line:
 
 ```text

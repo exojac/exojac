@@ -6,7 +6,7 @@ keywords: csv, csv.reader, csv.writer, csv.DictReader, csv.DictWriter, csv.Diale
 
 `csv` reads and writes comma-separated values as CPython's `csv` does: the same readers,
 writers, dialects, quoting, output text, exceptions and messages. It is native (see
-[The library](index.md), `neojac docs library`).
+[The library](index.md), `exojac docs library`).
 
 ```jac
 import csv;

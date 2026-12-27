@@ -1,7 +1,7 @@
 ---
 description: Decorators, compile-time calls that record facts on the declaration they precede; the facts jaclang.comptime provides (inline, noinline, cold, align, packed, fast_math, reads and what the compiler holds it to, thread_local, weak, visibility, open_enum), writing your own and noting what it marks (note, noted), and what replaces a run-time wrapper, @staticmethod and @property.
 keywords: decorator, decorators, @, inline, noinline, cold, align, packed, fast_math, fast-math, reads, only_reads, thread_local, weak, @visibility, open_enum
-grammar: decorators, decorated
+grammar: decorators, decorated, decorated_local
 ---
 # Decorators
 
@@ -55,6 +55,8 @@ decorated ::=
     | impl_def
     | archetype
 
+decorated_local ::= decorators NAME assignment
+
 global_vars ::= decorators "glob" ("*" | access_tag global_var ("," global_var)*) ";"
 ```
 
@@ -90,7 +92,7 @@ A decorator is `@` and a name, optionally called with arguments
 
 `jaclang.comptime` provides these. Each is of a function with a body, a
 method among them, but `packed`, which is of a [struct](structs.md),
-`align`, which is of either or of a global held in place, `thread_local`, `visibility` and
+`align`, which is of either or of a global or a local variable held in place, `thread_local`, `visibility` and
 `weak`, which are of globals, and `open_enum`, which is of an enum.
 
 | Decorator | Fact |
@@ -98,7 +100,7 @@ method among them, but `packed`, which is of a [struct](structs.md),
 | `@inline` | The function is inlined at every call, whatever its size, in every module that calls it: in a plain build as in a `--release` one. A function on a cycle of calls (one that calls itself, directly or through others) cannot be: E1493. |
 | `@noinline` | Every call of it stays a call, in a [kernel](../accel/kernels.md)'s code too. |
 | `@cold` | It runs rarely: a slow path kept out of line (it is `noinline` too), so the fast path that calls it stays small. |
-| `@align(n)` | Its code starts at a multiple of `n` bytes, `n` a power of two up to 4096 (E1495). Of a struct and of a global, see below. |
+| `@align(n)` | Its code starts at a multiple of `n` bytes, `n` a power of two up to 4096 (E1495). Of a struct, of a global and of a local variable, see below. |
 | `@packed`, `@packed(n)` | Of a struct: its fields are laid out with no padding, or each at most `n`-aligned. See below. |
 | `@fast_math(*flags)` | Its float operations may be computed as LLVM's fast-math flags allow. See below. |
 | `@reads` | Calls of it may run at the same time as one another: it changes nothing but what it makes. The compiler holds it to that in the program's own code (E1643, [below](#reads)), and every override of a method declared so; a [parallel loop](flow-for.md) calls such a method on an object it shares; and a tool made of it is one a model's round runs with its other reads. See [By and sem](by-and-sem.md#tools-that-only-read-reads). `only_reads(f)` asks whether `f` was declared so. |
@@ -108,7 +110,7 @@ method among them, but `packed`, which is of a [struct](structs.md),
 | `@link_section(name)` | Places a native global with a constant initializer in the named object-file section. See [Placing global data](#placing-global-data). |
 | `@visibility(mode)` | Sets a [C global](../interop/c-libraries.md) definition’s native symbol visibility to `"default"`, `"hidden"` or, on Linux, `"protected"`. |
 | `@weak` | A native definition of a [C global](../interop/c-libraries.md) that a strong definition can replace when the program links. |
-| `@interior` | Lets a method update a struct's private scalar through a shared borrow. See [Interior mutability](ownership-borrows.md#interior-mutability). |
+| `@interior` | Lets a method replace a struct's private value through a shared borrow. See [Interior mutability](ownership-borrows.md#interior-mutability). |
 | `@thread_local` | Of a `glob` of C plain data with a constant value: each thread has its own, made from the value. See below. |
 | `@open_enum` | Of an enum whose value type is an integer type: it holds every value of that type, a value no member names among them. See [Open enums](enums.md#open-enums). |
 
@@ -219,8 +221,9 @@ with entry {
 
 `@align(n)` before a `glob` holds each global it declares at a multiple of `n` bytes: what an
 aligned load of a vector, a page or a cache line asks of the data it reads. The global is one
-held in place, an `array`, a struct or a 64-bit number, and `n` is no less than its type aligns
-to (E1561). A reference such as a `list`, a `str` or an `obj` has no such alignment (E1492).
+held in place, an `array`, a struct, a number, a `bool` or a pointer, and `n` is no less than
+its type aligns to (E1561). A reference such as a `list`, a `str` or an `obj` has no such
+alignment, nor has a [`@thread_local`](#thread_local) global (E1492).
 
 ```jac
 import from jaclang.comptime { align }
@@ -237,6 +240,43 @@ with entry {
 ```output
 0 0 0.5
 ```
+
+### align of a local variable
+
+`@align(n)` before the statement that declares a local variable holds the variable at a multiple
+of `n` bytes, as C's `alignas` does. What may be aligned, and to what, is as of a global. The
+decorator is of the variable for as long as it lives: where a closure captures it, and in a
+generator's frame.
+
+```jac
+import from jaclang.comptime { align }
+
+def total(xs: list[float]) -> float {
+    @align(64)
+    lanes: array[float, 8] = array[float, 8]();
+    for (i, x) in enumerate(xs) {
+        lanes[i % 8] += x;
+    }
+    @align(32)
+    count = len(xs);
+    print(int(addressof(lanes)) % 64, int(addressof(count)) % 32);
+    return sum([lanes[i] for i in range(8)]);
+}
+
+with entry {
+    print(total([0.5, 1.5, 2.0]));
+}
+```
+
+```output
+0 0
+4.0
+```
+
+It stands before a name alone, with its type, its value or both. A variable declared before is
+not declared again, so an assignment to one takes no decorator (E1492). On a JavaScript or
+CPython host, whose memory is not laid out as C's, an aligned variable, global or local, is
+refused (E5090).
 
 ### packed
 
@@ -305,7 +345,7 @@ as C's `_Thread_local` is, so the glob is C plain data (a sized number, `int`, `
 `bool`, a pointer, a C record, a plain struct, a union or an array of those) and its value a
 constant: literals, constant records, structs and arrays of them, a C string, `addressof()`
 of a glob that is no thread-local, a function. A value each thread makes by running code at its
-first use is no `@thread_local` glob; `neojac port` writes Rust's lazy `thread_local!` of one as
+first use is no `@thread_local` glob; `exojac port` writes Rust's lazy `thread_local!` of one as
 a glob of the `rust` module's `LocalKey[T]` ([Porting Rust](../interop/port-rust.md)).
 
 ```jac
@@ -315,7 +355,7 @@ import from jaclang.comptime { thread_local }
 @thread_local
 glob depth: i32 = i32(0);
 
-glob seen: list[int] = [];
+glob seen: threading.ConcurrentList[int] = threading.ConcurrentList[int]();
 
 def nest(n: int) {
     for _ in range(n) {
@@ -329,7 +369,7 @@ with entry {
     t = threading.Thread(target=nest, args=(2,));
     t.start();
     t.join();
-    print(seen, depth, addressof(depth)[0]);
+    print(seen.snapshot(), depth, addressof(depth)[0]);
 }
 ```
 
@@ -368,7 +408,7 @@ with entry {
   it defines one under the C name, as a `glob` there defines C data
   ([C libraries](../interop/c-libraries.md#globals)).
 - **On a glob a wire gives C** (a [C module](../interop/c-modules.md#c-data-a-jac-module-gives-c)
-  reads it), the header neojac writes for C says it, `extern _Thread_local int64_t count;`. That
+  reads it), the header exojac writes for C says it, `extern _Thread_local int64_t count;`. That
   header is written before the program is checked, from the declaration as written, so the fact
   stands there as itself: a decorator of the program's own that makes it thread-local
   (`@per_thread`) is E2347 on a declaration a wire gives C.
@@ -730,12 +770,12 @@ with entry {
 | E1490 | The decorator is not a `comptime` function (a run-time wrapper, a C function). Call a wrapper instead. |
 | E5174 | Outside a `cpython` space, the decorator is a Python callable (`@dataclass`). |
 | E1491 | A fact is recorded outside a decorator's evaluation, or on a declaration other than the one the decorator was given. |
-| E1492 | A fact is applied to a declaration it is not of: a class (but `align` or `packed` of a struct), a C function, a `comptime` function, an abstract method; `packed` of anything but a struct; `thread_local` of anything but a `glob` of C plain data, `align` of a global that is not held in place, and any other fact of a `glob`; `open_enum` of anything but an enum whose value type is an integer type. |
+| E1492 | A fact is applied to a declaration it is not of: a class (but `align` or `packed` of a struct), a C function, a `comptime` function, an abstract method; `packed` of anything but a struct; `thread_local` of anything but a `glob` of C plain data, `align` of a global or a local variable that is not held in place, or of an assignment to a variable declared before, and any other fact of a `glob` or a local variable; `open_enum` of anything but an enum whose value type is an integer type. |
 | E1493 | `@inline` of a function on a cycle of calls. |
 | E1494 | Two facts that disagree (`@inline` and `@cold`, two different `@align`s or `@packed`s). |
 | E1495 | An alignment that is not a power of two up to 4096, `@packed(n)`'s among them. |
 | E1496 | A decorator before an `impl` or a `test`. Write it before the declaration the `impl` is of. |
-| E1561 | `@align(n)` of a struct with `n` less than its fields' alignment, or of a global with `n` less than its type's. |
+| E1561 | `@align(n)` of a struct with `n` less than its fields' alignment, or of a global or a local variable with `n` less than its type's. |
 | E1572 | `fast_math` given a name that is not one of its flags. |
 | E2382 | A `@thread_local` glob with no value, or with a value that is no constant: code a call runs, the address of another thread-local. |
 | E1643 | A `@reads` function that assigns a name outside itself, changes an object it did not make, or changes a graph. |

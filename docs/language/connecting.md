@@ -356,7 +356,7 @@ The grammar has a `graph { ... }` expression:
 graph_expr ::= "graph" "{" (expression ";")* "}"
 ```
 
-neojac parses it and refuses it (E5090). Build a graph with connect
+exojac parses it and refuses it (E5090). Build a graph with connect
 expressions in ordinary statements.
 
 ```jac

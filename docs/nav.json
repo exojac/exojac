@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "site_name": "neojac",
+  "site_name": "exojac",
   "nav": [
     {
       "title": "Start here",
       "items": [
         {
-          "title": "What neojac is",
+          "title": "What exojac is",
           "page": "start/index.md"
         },
         {
@@ -201,6 +201,10 @@
             {
               "title": "Asking a model: llm",
               "page": "language/llm.md"
+            },
+            {
+              "title": "A coding agent's answer: Agent",
+              "page": "language/agent.md"
             },
             {
               "title": "Answerers of your own",
@@ -510,10 +514,6 @@
               "page": "library/random.md"
             },
             {
-              "title": "raylib",
-              "page": "library/raylib.md"
-            },
-            {
               "title": "re",
               "page": "library/re.md"
             },
@@ -809,6 +809,59 @@
       ]
     },
     {
+      "title": "Games",
+      "items": [
+        {
+          "title": "Making games",
+          "page": "games/index.md"
+        },
+        {
+          "title": "Sculpting models",
+          "page": "games/sculpting.md"
+        },
+        {
+          "title": "Music and sound",
+          "page": "games/sound.md"
+        },
+        {
+          "title": "An open world",
+          "page": "games/worlds.md"
+        },
+        {
+          "title": "Characters",
+          "page": "games/characters.md"
+        },
+        {
+          "title": "The scene file",
+          "page": "games/scene.md"
+        },
+        {
+          "title": "2D games",
+          "page": "games/canvas.md"
+        },
+        {
+          "title": "Physics, animation and sound",
+          "page": "games/simulation.md"
+        },
+        {
+          "title": "Shaders",
+          "page": "games/shaders.md"
+        },
+        {
+          "title": "Drawing with your own frame graph",
+          "page": "games/rendering.md"
+        },
+        {
+          "title": "Joining a program to Studio",
+          "page": "games/studio-link.md"
+        },
+        {
+          "title": "Checking what a game draws",
+          "page": "games/checking.md"
+        }
+      ]
+    },
+    {
       "title": "Toolchain",
       "items": [
         {
@@ -936,7 +989,7 @@
               "page": "reference/diagnostics/e01-1.md"
             },
             {
-              "title": "E0120 to E0182: parameters, assignments, patterns, spellings, layers, connects, defaults, defer, bit-fields and access tags",
+              "title": "E0120 to E0183: parameters, assignments, patterns, spellings, layers, connects, defaults, defer, bit-fields, access tags and misplaced edge rules",
               "page": "reference/diagnostics/e01-2.md"
             },
             {
@@ -972,7 +1025,7 @@
               "page": "reference/diagnostics/e12-3.md"
             },
             {
-              "title": "E1263-E1293: archwire rules, reports, coroutines, interfaces, apps, Rust and sums",
+              "title": "E1263-E1296: archwire rules, reports, coroutines, interfaces, apps, Rust and sums",
               "page": "reference/diagnostics/e12-4.md"
             },
             {
@@ -980,7 +1033,7 @@
               "page": "reference/diagnostics/e13-1.md"
             },
             {
-              "title": "E1313-E1341: parallel loops, views, borrowed places and C++ lifetimes",
+              "title": "E1313-E1346: parallel loops, views, borrowed places and C++ lifetimes",
               "page": "reference/diagnostics/e13-2.md"
             },
             {
@@ -1044,7 +1097,7 @@
               "page": "reference/diagnostics/e22-4.md"
             },
             {
-              "title": "E2373 to E2392: project structure, thread-local globals, definitions, startup and private names",
+              "title": "E2373 to E2408: project structure, thread-local globals, definitions, startup, private names, native packages, assembly, language services, runtime compatibility and ported JavaScript",
               "page": "reference/diagnostics/e23.md"
             },
             {
@@ -1064,7 +1117,7 @@
               "page": "reference/diagnostics/e51.md"
             },
             {
-              "title": "E5173 to E5281: host restrictions, runtime modules and crossing language boundaries",
+              "title": "E5173 to E5282: host restrictions, runtime modules and crossing language boundaries",
               "page": "reference/diagnostics/e51-2.md"
             },
             {
@@ -1091,15 +1144,15 @@
       "title": "Skills",
       "items": [
         {
-          "title": "Writing Jac with neojac",
+          "title": "Writing Jac with exojac",
           "page": "skills/writing-jac/SKILL.md"
         },
         {
-          "title": "Resolving neojac diagnostics",
+          "title": "Resolving exojac diagnostics",
           "page": "skills/resolving-diagnostics/SKILL.md"
         },
         {
-          "title": "Starting a neojac project",
+          "title": "Starting an exojac project",
           "page": "skills/starting-a-project/SKILL.md"
         },
         {
@@ -1155,7 +1208,7 @@
           "page": "skills/memory-and-ownership/SKILL.md"
         },
         {
-          "title": "Porting a jac program to neojac",
+          "title": "Porting a jac program to exojac",
           "page": "skills/porting-from-the-reference-design/SKILL.md"
         },
         {

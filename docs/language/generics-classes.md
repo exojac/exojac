@@ -1,6 +1,6 @@
 ---
-description: Generic archetypes (obj Box[T], struct Duo[T]): how they are checked, what a construction infers, type parameters' defaults, how the type keeps its arguments, value-type arguments held in place, generic bases, and classes bounded by interfaces.
-keywords: generic class, generic classes, Box[T], generic struct, generic base, type parameter default, defaulted type parameter
+description: Generic archetypes (obj Box[T], struct Duo[T]): how they are checked, what a construction infers, type parameters' defaults, how the type keeps its arguments, value-type arguments held in place, classes that hold a list, dict or set of a parameter, generic bases, classes bounded by interfaces, and methods an impl adds under a bound.
+keywords: generic class, generic classes, Box[T], generic struct, generic base, conditional method, methods under a bound, type parameter default, defaulted type parameter
 ---
 # Generic classes
 
@@ -8,7 +8,7 @@ An archetype with type parameters in brackets after its name is a generic
 class: `obj Box[T]`, `struct Duo[T]`. Its fields and methods use `T` as a
 type, and each use of the class gives `T` a type. Type parameters, their
 bounds and what a `T` provides in a body are as for a generic function: see
-[Generics](generics.md) (`neojac docs type parameter`). An archetype whose
+[Generics](generics.md) (`exojac docs type parameter`). An archetype whose
 brackets hold values (`obj Vec[comptime N: int]`) is described on
 [Compile-time parameters](comptime-parameters.md).
 
@@ -77,14 +77,16 @@ with entry {
 ```output
 7 Box(item=4, seen=[3]) Box True
 A 2.5
-[3, 9] [3]
+[3, 9] [3, 9]
 Box(item=P(x=2.0), seen=[P(x=1.0)]) True
 Box(item='now a str', seen=[]) Duo(a=1, b=2) Duo(a='x', b='y')
 ```
 
 - **A construction finds the type arguments from what it is given**
   (`Box(item=3)` is a `Box[int]`), or takes them as written
-  (`Box[str](item="a")`). Fields that give one parameter two types are an
+  (`Box[str](item="a")`), or from the type wanted of it: in
+  `b: Box[int] = Box(item=3)` `T` is `int`, and an argument that is not one
+  is E1053. Fields that give one parameter two types are an
   error (E1053), as a generic function's call giving `T` two types is.
 - **The type keeps its arguments.** `Box[int]` is not `Box[str]`: assigning
   one to the other is E1001, and passing one for the other E1053. Through a
@@ -93,7 +95,10 @@ Box(item='now a str', seen=[]) Duo(a=1, b=2) Duo(a='x', b='y')
 - **An argument outside the bound** is an error where it is written or found
   (E1053 for a class bound, E1283 for an interface).
 - **The name alone is the class with `any` arguments**: `Box` is `Box[any]`,
-  and holds a value of any type. A generic class of another module is
+  and holds a value of any type. A construction where one is wanted makes
+  one (`anything: Box = Box(item=1)`). A `Box[int]` is not a `Box[any]`
+  where the class is made for each type (below), since its `list[int]` could
+  not take the `str` that a `list[any]` may be given: E1001. A generic class of another module is
   named through the module in a type, as any class is (`shapes.Crate[int]`).
 - **Every instance is its class** to `isinstance(b, Box)`, `repr` and
   `type(b).__name__`, which name `Box` whatever the arguments.
@@ -105,13 +110,36 @@ Box(item='now a str', seen=[]) Duo(a=1, b=2) Duo(a='x', b='y')
 
 ### How its instances hold their values
 
-A class can usually share its compiled code across reference types.
-It then holds each value of `T` as an `any`. Inside another type the class gives
-(a `list[T]` field read through a `Box[int]`, a `dict[K, V]`), what the
-class holds is seen as it holds it: a `list[any]`, since the one class makes
-its lists of `any`s, and a `list[int]` view of one would read them as ints.
-Assigning it to a `list[int]` converts it, which makes a copy, so
-`xs.append(9)` above leaves `b.seen` as it was.
+A class that holds only plain values of `T` (`has item: T`) shares its
+compiled code across reference types, and holds each value of `T` as an
+`any`.
+
+A class whose fields, bases or methods' signatures name a `list`, `dict`,
+`set` or `frozenset` of a parameter is made for each type it is given, on
+every host. So is one that comes to such a container or class by what it
+holds, makes or calls in a method's body. An interface is not one of them:
+it has no values of its own, and `Source[int]` names one interface at one
+type ([a generic interface](interfaces.md#generic-interfaces-conformed-to-at-an-argument)). The `seen` of a `Box[int]` is a `list[int]`: `xs` above is that
+list and not a copy, so `xs.append(9)` is seen through `b.seen`. In the same
+way a list given to a construction is the list the instance holds:
+
+```jac
+obj Shelf[T] {
+    has items: list[T];
+}
+
+with entry {
+    mine: list[int] = [1, 2];
+    s = Shelf(items=mine);
+    mine.append(3);
+    s.items.append(4);
+    print(mine, s.items is mine);
+}
+```
+
+```output
+[1, 2, 3, 4] True
+```
 
 A type argument that is a value type (a [struct](structs.md), an
 [array or a vector](../accel/vectors.md), a 128-bit int) makes an instance
@@ -130,6 +158,13 @@ The same applies when erasing the argument could lose a callback or
 iterator's ownership contract. A box holding an `Iterator[imm Buffer]`
 can return the iterator to you. You can advance it and read the buffers
 it yields. Writing through any of those buffers is E1309.
+
+In a `cpython` or JavaScript space an unbounded generic `class` is the
+host's own class, one for every type argument (`type(a) is type(b)` for a
+`Raw[int]` and a `Raw[str]`), as Python's and TypeScript's are. A list it
+holds is not made for each type there: assigning it to a `list[int]` makes a
+copy. An `obj`, and a `class` bounded by an interface, is made for each type
+on every host.
 
 ### Reflection and sending
 
@@ -306,7 +341,8 @@ can refer to another parameter of the same class.
 
 ```jac
 obj MappedBy[T, F: Callable[[T], T]] {
-    has x: T, op: F;
+    has x: T,
+        op: F;
 
     def apply -> T {
         return self.op(self.x);
@@ -342,7 +378,9 @@ own (`<` of an int, `+` and the literals of an `f32`, a class's methods).
 Each instance is its class to `isinstance`, `repr` and `type(c).__name__`.
 
 - The type given must conform (E1283), where it is written or found from a
-  construction.
+  construction. So must one given to a generic interface with a bounded
+  parameter, wherever the interface is written: as a base, a parameter's
+  type, a bound or a `dyn`.
 - A bound can use the class's other type parameters. In
   `struct Envelope[T, V: Value[T]]`, a method can call operations from
   `Value[T]` on a field of type `V`. At `Envelope[int, Entry]`, the
@@ -391,11 +429,91 @@ with entry {
 Tally(total=1.6) Tally [1, 3]
 ```
 
+## Methods under a bound
+
+An impl that names a generic class, bounds its type parameters and names no
+interface adds methods to the class. The instances whose type arguments meet
+the bounds have them, and no other instance does.
+
+```jac
+obj Sized {
+    def size -> int abst;
+}
+
+struct Small(Sized) {
+    has n: int;
+
+    def size -> int {
+        return self.n;
+    }
+}
+
+struct Holder[T] {
+    has item: T;
+
+    def taken -> T {
+        return self.item;
+    }
+}
+
+impl Holder[T: Sized] {
+    static def twice(item: T) -> tuple[Holder[T], Holder[T]] {
+        return (Holder[T](item), Holder[T](item));
+    }
+
+    def total -> int {
+        return self.item.size() * 2;
+    }
+}
+
+def told[T: Sized](h: Holder[T]) -> str {
+    return f"total {h.total()}";
+}
+
+with entry {
+    print(Holder("any type").taken());
+    (one, two) = Holder[Small].twice(Small(n=4));
+    print(one.total(), told(two));
+}
+```
+
+```output
+any type
+8 total 8
+```
+
+- **They are methods of the class.** Inside them `self` is the instance and
+  the class's own fields and methods are at hand, as are those of every impl
+  whose bounds these bounds meet. They may be static and have type parameters
+  of their own.
+- **A [special method](methods-special.md) among them is the operator of the
+  same instances.** With `impl Holder[T: Sized] { def __str__ -> str { ... } }`
+  a `Holder[Small]` prints as that method says, held in an `any` too, and a
+  `Holder[int]` as every struct does.
+- **Their bodies are checked once, where they are declared,** against the
+  class's bounds and the impl's (E1284).
+- **A call on an instance outside the bounds is E1294**, which names the
+  bounds.
+- **A name belongs to one of them.** A member of the class, of its bases, of
+  another such impl or of a subclass with the same name is E0077. A call is
+  therefore decided by the class alone and never dispatches to a subclass.
+- **The impl restates the class's type parameters** by the same names, in the
+  same order (W3010), stands in the class's module (E2401), bounds at least
+  one of them (E2402) and holds methods with bodies and nothing else (E2403).
+
+To promise an [interface](interfaces.md) under a bound, name it:
+`impl Holder[T: Sized](Sized)`.
+
 ## What is rejected
 
 | Code | When |
 |---|---|
-| E1053 | Fields give `T` two types; a `Box[int]` passed where a `Box[str]` is wanted; a type argument outside a class bound |
+| E0077 | A method added under a bound whose name the class, a base, a subclass or another impl has |
+| E1294 | A method called on an instance whose type arguments do not meet the bounds it is declared under |
+| E2401 | Methods added to a class of another module |
+| E2402 | An impl of a class that names no interface and bounds no type parameter |
+| E2403 | An impl that adds methods and holds something else |
+| E1053 | Fields give `T` two types; a field's value is not of the type wanted or written for `T`; a `Box[int]` passed where a `Box[str]` is wanted; a type argument outside a class bound |
 | E1001 | A `Box[int]` assigned where a `Box[str]` is wanted; a field of type `T` assigned another type |
 | E1283 | A type argument that does not conform to an interface bound |
 | E1284 | A body bounded by interfaces uses what its bounds do not provide |
@@ -407,7 +525,7 @@ Tally(total=1.6) Tally [1, 3]
 | E5090 | An override of a generic base's method taking or giving `T`, in a class giving `T` a type |
 
 ```jac
-# expect: E1053 x3, E1001 x2, E1560, E1164, E1283
+# expect: E1053 x5, E1001 x2, E1560, E1164, E1283
 obj Pair[T] {
     has a: T,
         b: T;
@@ -438,6 +556,7 @@ with entry {
     q: Pair[int] = Pair(a="s", b="t");
     r = Pair[int](a=1, b=2);
     r.a = "s";
+    named: Pair[str] = r;
     take(r);
     print(isinstance(q, Pair[int]));
     w: Pair[int, str] = Pair(a=1, b=2);
@@ -478,6 +597,8 @@ obj Ints(Pair[int]) {
   `Box[int]` holds. Here they are different types**, and a `Box[int]`'s
   field of type `T` is checked as an `int`. A type argument that is a value
   type makes an instance of its own that holds it in place.
+- **Python has no methods under a bound.** There every instance has every
+  method, and one whose item lacks what the method uses fails when it runs.
 - **In Python `isinstance(x, Box[int])` raises `TypeError` when it runs;
   here it is a compile-time error** (E1560).
 

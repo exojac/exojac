@@ -16,7 +16,7 @@ endpoint that code outside the space may call.
 access_tag ::= (":" ("prot" | "pub" | "priv"))?
 ```
 
-The tag follows the keyword and comes before the name. `neojac fmt` writes
+The tag follows the keyword and comes before the name. `exojac fmt` writes
 it against the keyword (`obj:pub`). It is optional everywhere, and a
 declaration without one is untagged.
 
@@ -107,18 +107,18 @@ A `node` space serves `:pub` functions; `:prot` and walker endpoints
 there are refused for now (E5090).
 
 Spaces are declared in the project's [archwire](../apps/archwire.md)
-(`neojac docs spaces`); endpoints and who may call them are described in
-[Crossings](../apps/crossings.md) (`neojac docs endpoint`).
+(`exojac docs spaces`); endpoints and who may call them are described in
+[Crossings](../apps/crossings.md) (`exojac docs endpoint`).
 
 ### A library's functions and globals
 
-`neojac build --lib` makes a shared library with a C interface. It exports
+`exojac build --lib` makes a shared library with a C interface. It exports
 the main module's `:pub` functions and `:pub` globals under their own
-names. See [build](../toolchain/build.md) (`neojac docs build`).
+names. See [build](../toolchain/build.md) (`exojac docs build`).
 
 ### Inside one program
 
-Within a program, tags record intent. `neojac check` does not report a use
+Within a program, tags record intent. `exojac check` does not report a use
 that crosses one: reading a `:priv` field from another module compiles.
 Write code as though the tags were checked, so that it keeps compiling when
 they are:
@@ -156,7 +156,7 @@ def:protect origin -> Point {
 - **In Python every module-level name can be imported from outside; the
   same is true here**, tagged or not.
 - **In the reference design reading a `:priv` member from outside its archetype is a warning
-  (W2034); neojac reports nothing.**
+  (W2034); exojac reports nothing.**
 - **The reference design spells the middle tag `:protect`; here it is `:prot`**, clipped as
   `:pub` and `:priv` are. `:protect` is E0182, as any other word after the `:` is, and `protect`
   is a name like any other.

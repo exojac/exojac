@@ -1,414 +1,116 @@
 ---
 name: building-a-game
-description: Use when making a game or anything that draws in a window of its own - a platformer, a shooter, a puzzle, a simulation, a visualiser - with raylib, as a neojac project that is one desktop program and one page in the browser from the same main.jac, laid out in layers, tested without a window, and run from neojac code's Apps card. Also covers connecting a browser game or a native Vulkan frame graph to Game Studio.
+description: Use for any game, simulation, 3D world or level editor, in 2D or 3D, for the browser or the desktop: JacGame is exojac's game engine, started with exojac create --game, played and edited in JacGame Studio. Never add three.js, Babylon, raw WebGL or another engine.
 ---
 # Building a game
 
 ## When to use this
 
-Use it when what is asked for is played or watched in a window: "a game like ...", "an
-animation", "a simulation I can see", "a level editor". The game is a neojac project whose one
-`main.jac` is a desktop program and a page in the browser, drawn with
-[raylib](../../library/raylib.md) (`neojac docs raylib`).
+Use it for every game, and for anything that shows a 3D world. **JacGame is the engine.** It comes with exojac, so nothing is installed. A game is one program, which a desktop runs as native code and a page as WebAssembly, and it is what JacGame Studio can show, edit, pause and replay.
 
-For a page of forms, lists and buttons use `pages-and-components` instead, and for a server use
-`building-an-app`.
+**Never bring another engine or draw 3D yourself:** no three.js, Babylon, PlayCanvas, Phaser, raw WebGL, no shader loop of your own on a canvas. In exojac's editor the `app` tool does not start a project that has just taken one in. If something seems missing from JacGame, look in the pages below, then say what is missing.
 
-## For a Game Studio project
-
-For browser games, target WebGPU. Use the **greywake** time trial to check
-adapter diagnostics, input, captures and replay in Studio. Test key release after moving focus,
-simultaneous touch inputs and gamepad disconnects. Verify on HTTPS or
-localhost. Report unsupported devices and software adapters separately. Use
-the [same portable Jac shader](../../toolchain/code.md#sharing-jac-shaders-between-vulkan-and-webgpu)
-for WGSL and SPIR-V when targeting both. Compare buffer results and captures
-at a fixed tick with the same starting data and viewport. In Perihelion,
-**observatory** runs the [WebGPU player](../../toolchain/code.md#playing-a-frame-plan-with-webgpu)
-and **perihelion** runs the same frame plan on Vulkan. Check the bindings
-in World, then verify pause, step, camera changes and capture in Playtest.
-If the adapter lacks timestamp queries, keep frame timing visible.
-
-For a WebGPU camera sequence, follow the [Beacon Sound tour](https://github.com/jaseci-labs/neojac/blob/main/examples/greywake/README.md#beacon-sound-tour).
-Reuse the native scene builder with a `WebGraph`. For a fixed scene,
-follow the `WebScene` service in `film.jac` and check that two clients
-receive the same file. Use `SequenceClock.position` to sample between ticks.
-Set `WebGraph.linear_channels` and `linear_slots` for continuous inputs.
-Keep visibility and page addresses discrete. For a deferred camera,
-pack the native `Temporal.pattern` and advance `webgpu.ViewHistory`
-once per submitted frame. Check a high-refresh display for repeated
-poses and compare stills at exact ticks. Update the texture
-clipmap and skeletal pose before recording each keyframe. Check the
-compressed file size and decoded size separately. Set `max_plan_bytes`
-before opening the plan when targeting a smaller device. Seek away from
-a saved frame and render it again with history reset. Check that the
-images match and that comparison preserves the current playhead.
-Compare native and browser stills at the same resolution, with matching
-camera history and subpixel sample positions. In Builds,
-record requested buffer and texture bytes, frame interval p95, completion
-p95 and GPU p95 separately. Restart the tour for a fresh timing window.
-The [Greywake example](https://github.com/jaseci-labs/neojac/blob/main/examples/greywake/README.md#beacon-sound-tour)
-gives the 720p reference shots and budgets.
-
-For a native GPU game, start with `examples/perihelion` and
-[Connecting a native viewport](../../toolchain/code.md#connecting-a-native-viewport).
-On macOS verify the Vulkan loader and MoltenVK are installed before testing.
-Keep simulation buffers on the device across compute and draw passes. Inspect the
-bindings and per-pass timings in Studio. Advertise only commands the game can
-execute. Verify both standalone play and the desktop viewport, including pause,
-resize, selection and stopping. Test shader output against known data before
-measuring a release build on the target GPU.
-
-For an indexed 3D scene, use the native **beacon** app in
-[`examples/greywake`](https://github.com/jaseci-labs/neojac/blob/main/examples/greywake/README.md#beacon-sound).
-Build a mesh with linear colors and normals. Decode PNG or JPEG textures
-with `engine.image.decode` and specify a decoded byte budget. Bind color
-textures as sRGB and data textures with `srgb=False`. For a painted model
-beside a streamed landscape, give the terrain `SurfaceMap` coverage on
-the landscape alone. Check the model when a tile is evicted. Use `PointLight` for local
-illumination. Inspect **Point lights** in World for the unshadowed batch.
-Use `shadow_size=256` for a light that needs shadows. Inspect the six
-**Lamp 1 shadow** passes and check their cost in Builds. Verify light reach and color transfer with bloom disabled first.
-Schedule deformation kernels in
-`deferred` before the shadow and surface passes. Include each deformation’s
-maximum displacement so culling covers the animated geometry. For a rigged
-mesh, follow the [skeletal animation guide](../../toolchain/code.md#skeletal-animation).
-Expose the local pose with `engine.studio.joint_state`. Compare the inspector
-with the rendered mesh after seeking between keys and returning to the
-original frame. Check that parent indices, clip time and weights match.
-Inspect the attachment formats in World. Check **Near shadows** against **Sun shadows**
-as a caster crosses the inner map boundary. Test small camera moves with
-a fixed light to catch shimmer. With `shadow_page` enabled, inspect
-**Shadow page 1** and the other eight layers in Builds. Move the camera
-across a grid line under a fixed sun. Check for seams and measure the
-additional passes with the actual animated scene.
-For sunlit mist use `fog=Fog(distance=105.0, density=0.0038)` in
-`deferred`. Check the air in a shadow, then hide the caster without
-moving the camera. Compare distant silhouettes and nearby objects. Read
-fog timings under **Builds**. For a local light check **Fog point lights**
-or **Fog lamp 1** in World. With the sun off, place a blocker between
-the lamp and mist, then hide it and compare the same camera. Decrease `Sun.haze` if the
-combined extinction washes out distant landmarks.
-
-For dense opaque scenes, try `occlusion=True` in `deferred`. Inspect
-`batch_counts` for **Frustum visibility** and **Camera visibility** on
-the same frame. Hide a blocker, move the camera past an edge and compare
-each capture with culling disabled. Include all depth passes when deciding
-if the saved shading work justifies the cost. For **Contact shadows**, check that a
-small raised object darkens the floor opposite the sun, that turning
-the sun moves the shadow and that hiding the object clears it. Use `Camera.bloom = 0.0` when testing
-whether a material change stays within a particular surface. Restore the
-lens settings for the final capture. To verify diffuse bounce, place an
-emissive panel beside a neutral floor. Hide the panel and check that
-the color cast disappears. To check **Screen reflections**, set
-`reflection_length` to the desired reach in world units. Use a smooth
-metallic plane, then a rougher one. Check that a hidden object leaves
-the original sky reflection and that a visible reflected edge softens
-with roughness. A source outside the viewport cannot contribute
-to this screen-space pass. To test **World bounce**, enable
-`reflective_size` and put a colored wall in sunlight just beyond the
-camera frame. Check **Reflected sunlight** in World, then hide the wall
-and verify that the floor loses its tint. Check saved views from more than one camera position and capture the
-same poses on each device with the built program's `--capture` option.
-Use `engine.play.Clock` to advance simulation independently of rendering
-and `Tape` to replay inputs. Verify the final state after rewinding through
-a checkpoint. Render comparisons offscreen with `present=False`.
-For [rigid bodies](../../toolchain/code.md#simulating-rigid-bodies), use
-`engine.dynamics.World` in the native game or simulation service. Advance
-it once per fixed tick, drive rigid mesh transforms from body poses and
-check a fast impact against thin geometry with continuous collision.
-When rendering between ticks, use `Motion.blend` for the displayed pose.
-Record the exact sample position with the camera and check that replaying
-a take between ticks reproduces its pixels without moving the playhead.
-For temporal rendering, give each camera its own `Temporal()` and advance
-it once per submission. Reset the history on both the camera and the GPU
-at a cut. Compare fixed sample counts at the same simulation tick. Move
-a foreground object away and check the exposed background for trails.
-For [cooked meshes](../../toolchain/code.md#cooking-and-loading-meshes),
-capture matching frames from generated and packed assets. Compare them on
-each target. Inspect mesh sizes and swatches in Assets, and budget for the
-largest decoded entry and any caller-held references. Partition opaque
-parts before creating detail ranges. Inspect batches per level in Assets
-and reserve two batches per index page, including the last partial page
-of each mesh. Leave order-sensitive triangles in their authored order.
-For [multiple levels of detail](../../toolchain/code.md#selecting-detail-on-the-gpu),
-check the geometry and shadow at the exact transition and from both sides.
-For adaptive static geometry, partition with a positive `max_error`
-before cooking. Inspect **Adaptive geometry** in Assets. Compare patch
-edges at different zoom levels and match the cooked and source views.
-Verify that the combined buffer cost fits the device budget. For
-[hierarchical detail](../../toolchain/code.md#combining-distant-objects),
-check both zoom and distance. Verify that parent geometry never overlaps
-active child draws in the main view or the shadows.
-For a [streamed landscape](../../toolchain/code.md#streaming-a-landscape),
-inspect the queue and both page counts in Builds while crossing cells.
-Check the proxy before a load, after eviction and when the pool fills.
-Wait for residency before offline captures and compare them to the fully
-loaded scene. Include staging memory in the device measurement.
-For a [moving mesh](../../toolchain/code.md#moving-a-mesh-along-a-route),
-verify the route against the actual terrain, include hull clearance, and
-check cinematic camera clearance throughout the shot.
-For a [network race](../../toolchain/code.md#hosting-a-native-race), run
-a headless server and two clients on loopback. Compare authoritative
-checkpoint ticks with both clients. Check the lobby, disconnect during a
-run and use **Leave race** to replay confirmed input. Hide absent actors
-in both the camera and shadow passes and check the cockpit at close range.
-For a [skinned model](../../toolchain/code.md#skeletal-animation), load the
-selected glTF skin with `engine.assets.import_actor`. Inspect the parent
-order, then check a pose between keys against the source animation.
-Compare positions, normals and the previous pose on Vulkan and WebGPU.
-For painted meshes, supply sidecar images by URI or embed them in the
-GLB. Compare the **Base color maps** previews with the layer numbers
-on the materials in **Assets**. Inspect UV seams, check a plain triangle alongside
-two different layers and verify the cooked appearance on both targets.
-Pass the pose data to `deferred` with `attributes=` to keep UVs intact.
-For [sequences](../../toolchain/code.md#scrubbing-a-native-sequence), use
-`engine.animation.Track` with an independent clock. Check that a frame
-exported offline matches its Studio take at the same tick.
-For [spatial audio](../../toolchain/code.md#playing-spatial-audio), update
-the listener from the active camera. Reset the mixer on seek and keep
-offscreen comparisons silent. Test placement with offline stereo samples.
-
-For live scene inspection in a browser space, follow
-[Connecting a game](../../toolchain/code.md#connecting-a-game) and the Greywake
-example in `examples/greywake`. Add the `libraries/gameview` path package to the
-project. Derive object ids, positions, events and tracks from the simulation.
-Keep the simulation on a fixed tick, record input per tick and replay from a
-known starting state. Keep renderer measurements separate from simulation time.
-Use the viewer's discovered Studio controls when Follow is on. Verify an actual
-run, rewind to a known tick and compare a saved take after making a change.
-
-For multiplayer, keep the clock on the server. Advertise the operations that
-are currently available and reject time changes while connected. Keep room
-credentials out of snapshots. Include the participants' input histories in a
-capture and verify that replay still works after closing the room. See the
-Greywake race service and the `network`, `crew`, `physics` and `streaming`
-fields in its inspection snapshot.
-
-The following steps cover a shared raylib desktop and browser game.
+For a page of forms and lists use `pages-and-components`. For a server use `building-an-app`.
 
 ## Before you start
 
-- **Make an original game.** "Like" a known game means its genre and feel: your own name,
-  characters, art and levels.
-- **raylib is already there.** `import from raylib { InitWindow }` needs no install, no
-  declaration and no line in `jac.toml`. Its functions, records and constants are raylib 6.0's
-  own names.
-- **Draw in code unless the game has art.** Shapes, text and images made in code
-  (`GenImageColor`, `LoadTextureFromImage`) need no file. A game that opens files (images,
-  sounds, levels) keeps them in a directory of the project and lists it for the wasm space, so
-  the page has them as the desktop program does: `[spaces.web]` with `files = ["assets"]` in
-  `jac.toml`. A file that is not listed is not in the page.
-- **Three rules of the language that a game meets at once:**
-  1. A record's `float` fields and raylib's results are `f32`; Jac's `float` is 64 bits.
-     Keep the game's own numbers `float` and write no conversion: an `f32` widens to meet a
-     `float` (`self.x += self.speed * GetFrameTime();`), and a `float` given to a raylib
-     function or to a record's field is rounded to it (`Vector2(x=x, y=y)`). Only a variable
-     you annotate `f32` wants `f32(...)` of a `float` (E1001), so do not annotate one unless
-     you lend it to C: `level: f32 = 0.5; SetShaderValue(shader, at, &level, kind);`.
-  2. Many natural names are reserved (E0013), for a variable, a parameter or a field: `edge`,
-     `node`, `walker`, `root`, `entry`, `exit`, `here`, `spawn`, `visit`, `wait`, `skip`,
-     `flow`, `match`, `case`, `switch`, `default`, `report`, `test`, `type`, `set`, `by`. Say
-     `brink`, `tile`, `hero`, `start`, `gate`, `born`, `pause`, `kind`; and for two points
-     `x1, y1, x2, y2`, since `bx, by` ends in one.
-  3. Tests go in a `test/` folder beside their module, `play/test/game.test.jac` for
-     `play/game.jac` (one at the project's top is `cannot read game.jac`); bodies go in the
-     impl annex (`writing-jac`, step 2). `neojac fmt --fix .` moves what is misplaced.
+Read the first two whole. Read the others when you come to them. Each is short.
+
+```sh
+exojac docs games/index        # the project, the level, components, the stage, input, the display, tests
+exojac docs games/sculpting    # .clay: models, characters with clips, and land with caves, from text
+exojac docs games/worlds       # an open world: ground, water, forests, areas, light, what it costs
+exojac docs games/sound        # .tune: music for each place, surf and wind, jingles, from text
+exojac docs games/characters   # hero, camera, abilities, striking, creatures, bosses, saving, animation
+```
+
+The engine's source is not needed. If a page does not say how something is done, that is a fault of the page: say so in your last message.
 
 ## Steps
 
-### 1. Lay the project out in layers
-
-Keep what the game *is* apart from how it is drawn. Only the top layer imports raylib, so the
-rules can be tested with no window.
-
-| Layer | Holds | Imports raylib |
-|---|---|---|
-| `world` | The level: tiles, the stages' maps, what is solid | No |
-| `play` | The rules: the hero, enemies, physics, score, the game's state and its one `advance(input, dt)` | No |
-| `screen` | Drawing each thing, the HUD, and `main`: the window, the keys, the loop | Yes |
-
-`jac.toml`:
-
-```toml
-[project]
-name = "lantern-run"
-
-[test]
-directories = ["."]
-```
-
-`archwire.jac`. Write the spaces and apps first, then place and wire each module as you write it
-(`starting-a-project`, "Wire the modules").
-
-<!-- example: not checked: an archwire is one file of a project -->
-```jac
-graph layers {
-    """The level: its tiles, the stages' maps, and what is solid."""
-    layer world { world.tiles | world.stages; }
-    """The rules: the hero, the physics and the game's state, stepped by its advance(input, dt)."""
-    layer play { play.hero | play.physics | play.game; }
-    """The window: each thing drawn, the HUD, and main, which reads the keys and runs the loop."""
-    layer screen { screen.draw | screen.hud | main; }
-}
-
-graph spaces {
-    space desktop: native { entry main; }
-    space web: wasm { entry main; }
-
-    app game { run desktop; }
-    app page { serve web; }
-}
-
-graph import {
-    edge Terrain: world --> play;
-    edge State: play --> screen;
-
-    world.tiles ++> play.physics { Level, is_solid }
-    play.game ++> main { Game, Pad }
-}
-```
-
-`space desktop` and `space web` name the same `main`: one source, two programs.
-
-### 2. Write the loop once
-
-`main.jac`:
-
-<!-- example: not checked: it opens a window, and needs the project's own modules -->
-```jac
-"""The window and its loop: the keys read into a Pad, the game stepped by the frame's time, and the frame drawn."""
-
-import from raylib {
-    BLACK,
-    BeginDrawing,
-    ClearBackground,
-    CloseWindow,
-    EndDrawing,
-    GetFrameTime,
-    InitWindow,
-    IsKeyDown,
-    IsKeyPressed,
-    KEY_LEFT,
-    KEY_RIGHT,
-    KEY_SPACE,
-    LOG_WARNING,
-    SetTargetFPS,
-    SetTraceLogLevel,
-    WindowShouldClose,
-}
-
-with entry:__main__ {
-    SetTraceLogLevel(LOG_WARNING);
-    InitWindow(800, 480, "Lantern Run");
-    SetTargetFPS(60);
-    game = Game();
-    while not WindowShouldClose() {
-        pad = Pad(
-            left=IsKeyDown(KEY_LEFT), right=IsKeyDown(KEY_RIGHT), jump_now=IsKeyPressed(KEY_SPACE)
-        );
-        game.advance(pad, GetFrameTime());
-        BeginDrawing();
-        ClearBackground(BLACK);
-        draw_frame(game);
-        EndDrawing();
-    }
-    CloseWindow();
-}
-```
-
-- This loop runs as it is in the page: `EndDrawing` waits there for the page's next frame.
-  Never write a second loop, a frame callback or a different entry for the browser. A page of
-  your own around the game (HTML beside the canvas, files the player gives) is a browser space
-  that starts this same program with `run_program`: `neojac docs hosts`, under "A program in a
-  page".
-- What the program writes in the page (a save, a best score) is in the page's memory, and gone
-  when the page loads again: the "Files" row under "A program in a page" in `neojac docs hosts`.
-  To keep it, a page of your own keeps it (in `localStorage`, say) and gives it back in
-  `run_program`'s `files`.
-- Read the keys in `main` into a small record of the game's own (`Pad`), so that `play` never
-  imports raylib and a test can press keys by making one.
-- Step the rules by time (`dt`), in fixed small steps if they are physics, so the game plays
-  the same at any frame rate.
-- Start on a key a page receives without a click being lost: say on the title screen which key
-  starts, and take Enter or Space.
-
-### 3. Check, test, then look
-
-Run these after each layer, not only at the end:
+### 1. Start from the game that works
 
 ```sh
-neojac fmt --fix .       # the one layout; moves bodies and tests where they belong
-neojac check             # every error of the project, with its code
-neojac test              # the rules, with no window
-neojac build             # both apps, into dist/
+exojac create isles --game
 ```
 
-Test the rules through `play`: make a `Game`, feed it `Pad`s and steps, and assert where the
-hero is, what was collected, that a stage can be crossed. That is where a game's mistakes are,
-and it needs no screen.
+That makes a small island to explore in `isles/`. In a project that was just made and still holds only its first `main.jac`, run `exojac create --game` with no name. Read its files before you change anything: `rules.jac` and its annex, `world.scene`, and one or two `.clay` files of `assets/`. They show how each thing below is done.
 
-To see a frame without putting a window on the user's screen, look at the page:
+**Source files hold no comments and no docstrings**, except the one a module's `.jac` file may open with. Bodies go in the `impl/` annex. `exojac check` refuses anything else. `exojac fmt --fix .` lays the files out.
 
-```sh
-neojac dev page --listen 127.0.0.1:8123 &          # serves the page, rebuilding as you edit
-neojac browse open http://127.0.0.1:8123/
-neojac browse press Enter
-neojac browse keydown ArrowRight
-neojac browse screenshot /tmp/frame.png
-neojac browse keyup ArrowRight
-neojac browse close
-```
+Keep the shape: what is where in the scene file, what it looks like in `assets/`, what an entity can be in `parts.jac`, and the game in the rules. When the rules pass 300 lines, give each part of the game an `obj` in a module of its own (`foes.jac`, `boss.jac`) that `rules` calls.
 
-- After an edit, `neojac dev` builds again, which takes some seconds, and prints `starting page
-  again`, then `listening on` once the new page is served. The browser still shows the old one:
-  `neojac browse reload` after `listening on`, then look.
-- The browser session is your own: an agent `neojac code` started has one of its own, which
-  these commands use and `close` ends, and it cannot reach another's. Stop the server you
-  started by its own process id, not by a pattern that matches others.
-- A key reaches the game while the canvas has the focus, which it takes when the page opens and
-  at a click. Hold a key across frames (`keydown`, then `keyup`): one pressed and released
-  inside a single frame is never seen held.
-- Running `neojac run game` opens a real window on the user's desktop. Do it once, at the end,
-  if at all.
+### 2. Run it where the person sees it
 
-### 4. Hand it over
+In exojac code, start it with the tool `app` (`do=start`). Studio opens on it. `look` at it, and check with `observe` that `studio.connected` is true and `studio.notice` is empty. Do this before you change anything, so that you know a later failure is yours.
 
-The user is looking at the project in `neojac code`. Tell them what the game is and its
-controls, and that it is in the **App** card at the top right of the picture: **Run** on `page`
-plays it there, and **Run** on `game` opens it in a window. Give `neojac dev page` and `neojac
-run game` as the same two from a terminal. Say plainly what you did not verify.
+With no exojac code open, run `exojac dev` and open the address it prints with `exojac browse open <url> --webgpu`. `exojac browse screenshot` then shows the game.
 
-## What a correct result looks like
+**The person watches the game being built, so build it in the project they have open.** A saved `.clay`, `.scene`, `.moves` or any other asset shows in the running game a second later, with no build and no restart. Saved code is built while the last version goes on running. A file with a mistake in it leaves what was there and says what is wrong. So nothing is spared by working in a copy: **never draft a land, a model or the rules in another folder**, where the person sees nothing for as long as it takes. Work in small steps that each show something, and leave the build passing after each:
 
-- `neojac check` prints nothing, `neojac fmt --check .` passes, `neojac test` passes, and
-  `neojac build` writes `dist/game-<platform>` and `dist/page-<platform>`, each one program
-  (`.exe` on Windows); the page's files are inside `page`'s.
-- The page shows the game, a held arrow key moves the hero, and no error is in
-  `neojac browse errors`.
-- `archwire.jac` has the three layers, the two spaces on one `main`, the two apps, and a wire
-  for each name a module takes from another. Nothing below `screen` imports raylib.
-- No file outside the source is needed to run it.
+1. **Change the ground under the hero first, within your first few minutes:** a new land with its colors, sky and sea, saved over the starter's. Then the hero on it, then what it finds there. Each new thing with its place in the scene, saved together, models before the scene that names them.
+2. Say in a sentence what comes next before you do it. It is the caption the person reads.
+3. `look` after each piece, and fix what looks wrong before you add more.
 
-## Mistakes to expect
+### 3. Make the world
 
-| Seen | Cause |
-|---|---|
-| E1001 `expected f32, found float` | A variable annotated `f32` was given a `float`: drop the annotation, or write `f32(...)` |
-| E1328 `borrows mutably; lend it with &mut` | `&x` given to a raylib function that writes through the pointer: `UpdateCamera(&mut camera, mode)` |
-| E0013 `'edge' is a keyword` | A reserved word as a name: rename it |
-| E1145 `module 'raylib' has no ...` | Not a name of raylib 6.0: `neojac docs raylib` |
-| E1452 `'s' is Spark, ... and is bound here to Shot` | One local name for two types, often a loop variable used again: a local has one type, so name each (`spark`, `shot`) |
-| The page stays on its title screen | The start key was pressed and released inside one frame, or the canvas has no focus: click it, then hold the key |
-| The game works in the window and the page is blank or stops | It opens a file the page does not have: list it in `jac.toml`'s `[spaces.<space>] files` |
+- **Sculpt models as `.clay` files.** They are text, smooth, and show as soon as they are saved. Never build models from boxes and cones in code. A `.glb` the person has goes in `assets/` as it is.
+- **The ground is a `land` in a `.clay` file:** hills, terraces, a shore, and caves and arches cut out of it or added. Paint it with `top` and `color`. Set the height of its `steps` by what the hero can jump.
+- **Give the ground a `Body`, and whatever stands on it a `Stand`.** Place things well above the ground at the x and z you want. Never guess a height, and never compute one.
+- **Look at the map** before you place things and after you change the land: `exojac run window -- --map map.png` draws the ground, the water, a grid in metres and every id. Read the picture.
+- **Water is the component `Water`**, grass and trees are `Scatter` with a `sway` for the wind, light in the dark is `Light` and `glow`, sparks and smoke are `.effect` files, the surf and a waterfall's roar are `Speaker`s with a [`.tune`](../../games/sound.md). `exojac docs games/index#what-an-entity-can-be` lists them all. Use them before you write your own.
+- **A large world is several kingdoms.** Each is a scene of its own in `assets/areas/`, placed by an `Instance` with a `reach` and a `far` model for the horizon, with its own land, three colors, light, creatures and landmark. Finish one before you start the next.
+- What is placed more than once with the same parts is a scene too: a lamp post, a camp.
+- The person can move things while you work. Read the scene file again before you write it whole, and look at `studio.yours` from `observe`. A field the person set while you worked stays as they set it.
+- While the game runs, `studio.edit` places things at once, each edit with a `label` and a `why`. Finish with `studio.save`. `studio.asset` with `mesh:<name>` opens a model by itself, where the person sees it too: use it to judge what you sculpt.
 
-## Where to look things up
+### 4. Write the rules
 
-- `neojac docs raylib`: the module, its types in Jac, a window and a page from one source.
-- `neojac query hover main.jac:<line>:<column>` on a raylib name you have imported: its
-  parameters and result, as Jac has them. There is no need to find raylib's header.
-- `neojac docs wasm`: a program in a page, and what raylib's window is there.
-- `neojac docs archwire`: layers, wires, spaces and apps.
-- `neojac skills starting-a-project`, `neojac skills testing-and-formatting`,
-  `neojac skills resolving-diagnostics`.
-- raylib's own [cheatsheet](https://www.raylib.com/cheatsheet/cheatsheet.html) for what each
-  function does.
+- **Move the hero with `stage.runner`** and the camera with a `Follower`. Never write collision, gravity or a jump yourself. Tune `speed`, `jump` and `gravity` until running about is fun with nothing else there.
+- **An ability is a word in a set** and one more thing `tick` allows. `exojac docs games/characters#abilities` has a second jump, a dash, a leap and a slide on walls.
+- `begin(stage)` sets **everything** play changes. `tick(stage, pad)` advances one sixtieth of a second. Neither reads the clock, a random number without a seed, or the page. The same input then always gives the same game, which is what makes pause, scrub, replay and compare work in Studio.
+- Keep what the player earned with `stage.keep`, and read `stage.saved` in `begin`.
+- Give a character a `.moves` file, and tell it only what is so: `perform(id).values["speed"]`, a `cue` for a blow. Never write a blend yourself.
+- Draw the display in `hud(panel)`, placed from the panel's edges. Name a font of the assets in `Game(..., font="fonts/name")`.
+- With areas, `arrive(stage, actors)` and `leave(stage, ids)` add and drop what the rules keep for an entity.
+- The world is metres, y up. Yaw 0 looks along +z, and yaw grows toward +x.
+
+### 5. Prove that it can be won
+
+Write tests in `trial.test.jac` and run `exojac test`. A `Trial` plays the real scene file by the real rules, with no screen, in a moment. **Never write a harness of your own.**
+
+`trial.play(ticks, held, move)` holds keys (`["jump"]`) and a stick (`(right, ahead)`, turned by the camera). `trial.until(done, ticks, ...)` plays until something is true. Put the hero where the test begins with `hero.place(...)`. Write one test for each ability and the way it opens, one for each boss, one for losing, one that saves and comes back, and one that plays seeded random keys and checks that the hero is never under the ground. `print` shows in the report of a test that fails.
+
+**Prove that everything can be reached.** `trial.reach(hero, leaps, dash, climbs, springs)` finds every place the hero can get to, in seconds. Test with it that each thing to find is reached with the abilities the hero has by then, and that what an ability opens is not reached without it (`exojac docs games/worlds#can-it-be-reached`). Putting the hero beside a moon proves nothing about the way to it.
+
+### 6. Play it before you say it is done
+
+With the tools of exojac code:
+
+1. Use `observe` with `of=app` and `read=console`, then `read=errors`. Check both for errors.
+2. Use `input` with `of=exojac`, `do=click`, `on=Play`. Once the game fills the view, use `input` with `of=app`, `do=hold`, `keys=w`, `ms=1500`, then `keys=w+Space`. Use `look` to verify movement and jumping.
+3. Reach each new thing: find it, land on it, lose to it, win.
+4. `observe`: `studio.notice` is empty and `studio.scene.problems` is too.
+5. `exojac check` and `exojac test` pass.
+
+**Look at the picture and judge it as a player would.** Is the hero in view and easy to see, does the camera show where to go, does each kingdom look like no other, is there always something in the distance worth walking to? Fix what is not good, then look again.
+
+### 7. Publish it, when the person asks
+
+Save a picture of the game as `cover.png` at the top of the project, and write the listing with `exojac draft <app> --title ... --about ... --tags ...`: it appears in the person's Publish form. They press the button. Read `exojac docs toolchain/publish` first.
+
+## Making it good
+
+- **Moving comes first.** If crossing an empty field is fun, the rest will be.
+- **Always something to see and something to find.** A landmark on each horizon, and a thing to gather every ten seconds of walking: beside the path, above it, behind it.
+- **Show the locked way before the key.** A ledge just out of reach is a promise.
+- **Answer every action** at once, with a sound, a squash, a puff, a flash.
+- **A world without music is half a world.** Write a `.tune` for each kingdom, one for the boss and a jingle for what is found, put a `Speaker` with surf, wind or a stream where they belong, and call `stage.music` with the kingdom the hero is in. `exojac docs games/sound` has the notes, the instruments and chords for each mood.
+- **The sky is half of every picture.** Write a `.sky` for each kingdom, with its colors and clouds, and call `stage.sky` as the hero crosses into one. `exojac docs games/worlds#the-sky` has the keys.
+- **Teach by placing.** What is gathered marks the way; the first creature stands where there is room.
+- **Large shapes, few colors, soft edges.** A strong silhouette with three colors beats detail.
+- **Original characters, names and places.** Make the kind of game that was asked for, never someone else's characters.
+
+## A 2D game, or one for the desktop
+
+2D games draw on JacGame's `Canvas`: `exojac docs games/canvas`. The same project runs on the desktop: `exojac dev window` opens the starter's program in a window of its own.

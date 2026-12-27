@@ -41,8 +41,8 @@ An `obj` is an interface when it has at least one required member:
   ([below](#static-functions)), or
 - a compile-time member with no value, `comptime BYTES: int;`,
 
-and no fields, no bases but other interfaces, no `init` or `postinit`, no
-static method with a body and no ability. Its other methods, those with a body, are its
+and no fields, no bases but other interfaces, no `init` or `postinit` and no
+ability. Its other methods and static functions, those with a body, are its
 [defaults](#defaults). Anything else is an ordinary class: an `obj` with
 abstract methods and a field, for example, which the compiler does not check
 its subclasses against.
@@ -63,10 +63,44 @@ interface stands for the conforming class itself, so `-> Self` is satisfied
 by `-> Self` or by the class's own name. A method a base class gives counts,
 and is checked the same way.
 
-In a static requirement, `Self` can also appear inside a parameter or
-return type. If `Shape` implements `Factory[int]`, a requirement returning
-`tuple[Self, T]` promises `tuple[Shape, int]`. Naming the interface explicitly
-as `tuple[Factory[T], T]` keeps the first item an interface type.
+`Self` can also appear inside a parameter or return type, in a method and in a
+static function. If `Shape` implements `Factory[int]`, a requirement returning
+`tuple[Self, T]` promises `tuple[Shape, int]`, and one taking `list[Self]` takes
+a `list[Shape]`. Naming the interface explicitly as `tuple[Factory[T], T]` keeps
+the first item an interface type.
+
+```jac
+obj Interval {
+    def shrink(self: &Self, into: list[Self]) abst;
+}
+
+struct Span {
+    has low: int,
+        high: int;
+}
+
+impl Span(Interval) {
+    def shrink(self: &Self, into: list[Span]) {
+        into.append(Span(low=self.low + 1, high=self.high - 1));
+    }
+}
+
+def shrunk[I: Interval](rows: list[I]) {
+    first = rows[0];
+    first.shrink(rows);
+}
+
+with entry {
+    rows = [Span(low=0, high=9)];
+    shrunk(rows);
+    print(rows[1].low, rows[1].high);
+}
+```
+
+A bound names one conformer, so such a method is called through it. A `dyn`
+does not say which class its value is, and two values of one `dyn` type may be of
+two classes: calling through it a method that takes `Self`, or that returns it
+inside another type, is E1295. One that returns `Self` itself gives the `dyn`.
 
 A method left out is E1281, and one given with other parameters or another
 return type is E1282, both reported at the class. A class may conform to
@@ -149,7 +183,8 @@ the interfaces it extends give, and an error in it is reported there. It is
 compiled for each conformer that takes it, so its calls are the conformer's
 own. A conformer may give its own method in a default's place, in its body
 or in an [impl](#conforming-apart-from-the-type), and reach the default by
-`super`; a subclass of a conformer takes what its base took. A default is
+`super`; a subclass of a conformer takes what its base took, and may
+override it as any method of its base. A default is
 reached as any method is: `x.told()`, through a bound, through `dyn`, and as
 `Measured.told(x)`.
 
@@ -219,8 +254,10 @@ one that takes no `self`, which each conformer gives, static too, in its
 body or in its [impl](#conforming-apart-from-the-type). It is called through
 a type, as a [compile-time member](#compile-time-members) is read through
 one: `T.zero()` where `T` is bounded by the interface, `Self.zero()` in the
-interface's default, `Weight.zero()` through the conformer's name, and
-`int.zero()` for a builtin type that conforms. A `dyn` holds a value and no
+interface's default, `Weight.zero()` through the conformer's name,
+`int.zero()` or `u8.zero()` for a builtin type that conforms, and
+`Self.Bound.zero()` or `T.Bound.zero()` through a
+[type member](#types-as-members) whose bound requires it. A `dyn` holds a value and no
 type to call it through, so `d.zero()` of a `dyn Zeroed` is E1188, as is
 `Zeroed.zero()` through the interface itself; and a `dyn` of an interface
 that requires static functions alone has nothing to call (E1189).
@@ -274,6 +311,46 @@ with entry {
 ```output
 3.5 0ab
 1.5 x0 0.5 0
+```
+
+A static function with a body is a default, as a method with one is: a
+conformer that gives none takes it, compiled for that conformer, and `Self` in
+it is the conformer.
+
+```jac
+obj Interval(Ordered) {
+    def low -> int abst;
+    static def of(low: int, high: int) -> Self abst;
+
+    static def between(a: int, b: int) -> Self {
+        return Self.of(a, b) if a <= b else Self.of(b, a);
+    }
+}
+
+struct Lines(Interval) {
+    has first: int = 0,
+        last: int = 0;
+
+    def low -> int {
+        return self.first;
+    }
+
+    static def of(low: int, high: int) -> Self {
+        return Lines(first=low, last=high);
+    }
+
+    def __lt__(o: Lines) -> bool {
+        return self.first < o.first;
+    }
+}
+
+with entry {
+    print(Lines.between(9, 3), Lines.between(1, 2) < Lines.between(4, 3));
+}
+```
+
+```output
+Lines(first=3, last=9) True
 ```
 
 ## Conforming apart from the type
@@ -388,6 +465,14 @@ with entry {
   runs, among those the calling module sees: one standing in the type's
   module, or one standing in the interface's module where the calling module
   imports that one. Where several do, the call names the interface (E1186).
+- **An operator it gives is the type's.** A [special method](methods-special.md)
+  the impl gives, or takes from the interface's defaults, is what `str(x)`,
+  `print`, `x == y`, `len(x)`, `x[k]`, `for v in x` and the other operators
+  call, for a value typed as the type and for one held in an `any`, unless the
+  type declares its own. An operator is asked for without naming an interface
+  or importing one, so the impl that gives it stands in the type's module
+  (E2405), and two impls of one type that give the same operator through
+  different interfaces are E1186.
 - **What it may hold.** Its body holds methods and compile-time members
   (E2112), each of them one the interface requires (E1187).
 - A subclass of a class that conforms conforms too, as it would through a
@@ -485,7 +570,7 @@ with entry {
 - **A bounded conformance is checked where it is declared**, against its
   bounds and those of the type's own parameters, as a bounded generic class is
   (E1284 at the impl); an instance whose arguments do not meet them does not
-  conform, so `Duo(a=1, b=2)` has no `show` (E1030) and is no value of a bound
+  conform, so `Duo(a=1, b=2)` has no `show` (E1294) and is no value of a bound
   `T: Shown` (E1283). A type that has a bounded conformance is copied for every
   argument it is given.
 - **An interface bound can use the type's own parameters.** In
@@ -496,10 +581,10 @@ with entry {
 - **The impl restates every parameter, in order, by its own name**, and with
   nothing but a bound: `impl Duo[U: Shown](Shown)` is W3010. A list that bounds
   none (`impl Pair[T](Shown)`) says what `impl Pair(Shown)` says, W3057, and
-  `neojac fmt --fix` leaves it out.
+  `exojac fmt --fix` leaves it out.
 
 ```jac
-# expect: E1030, E1283
+# expect: E1294, E1283
 obj Shown {
     def show -> str abst;
 }
@@ -658,6 +743,52 @@ with entry {
 ```output
 151.0 [150.0, 150.0] ['a!', 'a!']
 ['b!', 'c'] ['#7', 'x'] [150.0, 2.5]
+```
+
+The parameter may have a bound of its own, `obj Shelving[T: Titled]`. The
+argument must conform to it wherever the interface is written (E1283), and a
+default uses what the bound gives:
+
+```jac
+obj Titled {
+    def title -> str abst;
+}
+
+obj Shelving[T: Titled] {
+    def every -> list[T] abst;
+
+    def titles -> list[str] {
+        return [x.title() for x in self.every()];
+    }
+}
+
+obj Booklet(Titled) {
+    has name: str;
+
+    def title -> str {
+        return self.name;
+    }
+}
+
+obj Crate[T: Titled](Shelving[T]) {
+    has kept: list[T];
+
+    def every -> list[T] {
+        return self.kept;
+    }
+}
+
+def shown(s: dyn Shelving[Booklet]) -> list[str] {
+    return s.titles();
+}
+
+with entry {
+    print(shown(Crate[Booklet](kept=[Booklet(name="one"), Booklet(name="two")])));
+}
+```
+
+```output
+['one', 'two']
 ```
 
 A concrete type can implement a static interface for a family of inputs.
@@ -1168,6 +1299,9 @@ wrapper gets the methods of that implementation only when its input
 satisfies the bound. The method signatures and the interface's defaults
 use the same concrete item type.
 
+An impl with bounds and no interface adds methods of the type's own under those
+bounds; see [Methods under a bound](generics-classes.md#methods-under-a-bound).
+
 A class that leaves the member out is E1281, one that gives it what is no type
 E1053, and a method whose signature differs once the member is the class's
 type E1282. Where a declaration is checked, each type parameter's member is a
@@ -1426,8 +1560,9 @@ one said only in its impl of the other leaves the one it lists without it
 ## `dyn` references
 
 An interface is not a type of its own: a value is always of a class, so
-`s: Shape` is an error (E1482). `dyn Shape` is the type of a reference to a
-value of any class that conforms to `Shape`.
+`s: Shape` is an error (E1482), and so is `b: Box[int]` of a generic
+interface. `dyn Shape` is the type of a reference to a value of any class that
+conforms to `Shape`, and `dyn Box[int]` to one that conforms to `Box[int]`.
 
 - A value of a conforming class converts to `dyn Shape` without being
   asked, as a subclass converts to its base.
@@ -1436,6 +1571,9 @@ value of any class that conforms to `Shape`.
 - A method called through a `dyn` runs the method of the value's class,
   chosen as the program runs.
 - `list[dyn Shape]` holds values of several conforming classes.
+- `dyn` follows the word that says who owns the value, where a type may say
+  so: `-> own dyn Shape` gives the caller a value of its own, and
+  `-> &dyn Shape` lends one.
 - An `isinstance` test or a `match` class pattern narrows a `dyn` to a class,
   whose own fields and methods it then reaches.
 - `s as Circle` asserts the class of a `dyn`'s value, and raises `TypeError`
@@ -1554,6 +1692,7 @@ the interface requires as `Self.zero()` is refused (E5090).
 | E1126 | A compile-time member's value does not fit its sized integer type |
 | E1283 | A call or a construction gives a type parameter a type that does not conform to its bound, or whose type member is another than the bound names, or a class gives a bounded type member one |
 | E1030 | A bound names a type member its interface does not declare |
+| E1294 | A method an impl gives under a bound, called on an instance whose type arguments do not meet it |
 | E0065 | A bound names one type member twice |
 | E1052 | Type members are named outside a type parameter's bound |
 | E1284 | A body uses what its bounds do not provide (with the error naming the use) |
@@ -1561,13 +1700,14 @@ the interface requires as `Self.zero()` is refused (E5090).
 | E1483 | `dyn` of a class that is not an interface |
 | E1484 | `dyn` of an interface builtin values conform to |
 | E1185 | An impl names a class that is not an interface |
-| E1186 | `x.m()` that several conformances of `x`'s type give, and the type does not |
+| E1186 | `x.m()` that several conformances of `x`'s type give, and the type does not; an operator that two of them give |
 | E1187 | An impl gives a method or compile-time member its interface does not declare |
 | E1188 | A static function an interface requires, called through a `dyn` or through the interface itself |
 | E1189 | `dyn` of an interface that requires static functions alone |
 | E1293 | A call of a method that several conformances of one interface at different arguments give, which nothing decides |
 | E2108 | The module does not declare the type, the interface or an eligible sole argument |
 | E2109 | A second conformance of a type to an interface at one argument |
+| E2405 | An impl outside the type's module gives it an operator the type does not declare |
 | E2110 | An impl that names several interfaces |
 | E2112 | An impl conforming a type holds what is neither a method nor a compile-time member |
 | W3010 | An impl conforming a generic type restates its type parameters other than in order by their own names, or with more than a bound |

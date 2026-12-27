@@ -6,9 +6,9 @@ keywords: struct module, struct.pack, struct.unpack, struct.calcsize, struct.Str
 
 The `struct` module packs values into bytes and unpacks them by format strings, as CPython's
 `struct` does: the same format characters, sizes, alignment, byte orders, errors and messages.
-It is native (see [The library](index.md), `neojac docs library`). It is unrelated to Jac's
+It is native (see [The library](index.md), `exojac docs library`). It is unrelated to Jac's
 `struct` declarations, which define value types: see [Structs](../language/structs.md)
-(`neojac docs struct`).
+(`exojac docs struct`).
 
 ```jac
 import struct;
@@ -56,7 +56,7 @@ struct.error: 'B' format requires 0 <= number <= 255
 | `error` | What a bad format or a value that does not fit raises |
 
 A format starts with its byte order: `@` (the default) native sizes and alignment, `=` native
-order with standard sizes, `<` little-endian, `>` and `!` big-endian. Every target neojac builds
+order with standard sizes, `<` little-endian, `>` and `!` big-endian. Every target exojac builds
 for is little-endian. A C `long` (`l`, `L`) is 8 bytes except on Windows and WASI, where it is
 4; a pointer and a `size_t` (`P`, `n`, `N`) are 8 bytes except on WASI. The functions keep each
 format they compile, as CPython keeps its `Struct` objects, so a repeated format is not

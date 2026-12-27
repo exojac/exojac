@@ -6,7 +6,7 @@ keywords: any, dynamic value, unboxing
 
 `any` is the type of a value whose type is known only when the program runs. It is a keyword,
 written in lower case; Python's `typing.Any` is this. For the other types, see
-[Types](types.md) (`neojac docs types`).
+[Types](types.md) (`exojac docs types`).
 
 - Any value converts to `any`.
 - Every operation on an `any` is allowed by the checker and resolved by what the value holds as
@@ -154,7 +154,12 @@ def scaled(n: int, factor: float = 2.0) -> float {
 }
 
 def held(name: str) -> any {
-    return {"scaled": scaled, "Point": Point, "five": 5, "words": iter(["a", "b"])}[name];
+    return {
+        "scaled": scaled,
+        "Point": Point,
+        "five": 5,
+        "words": iter(["a", "b"]),
+    }[name];
 }
 
 with entry {

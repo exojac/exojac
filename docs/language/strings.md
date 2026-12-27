@@ -72,7 +72,7 @@ f-strings may take part. The parts are all strings or all bytes; mixing them is 
 literals are joined when the program is read, into one literal: `len("x" "y" "z")` is `3`, the
 joined string is the same object each time it is evaluated, and it stands wherever a single
 literal does, a name given to `getattr` among them. Only the parts next to an f-string are joined
-as the program runs. [`neojac fmt`](../toolchain/fmt.md#a-string-that-runs-past-the-line) writes a
+as the program runs. [`exojac fmt`](../toolchain/fmt.md#a-string-that-runs-past-the-line) writes a
 string that runs past the line this way.
 
 ```jac
@@ -111,7 +111,9 @@ to right, when the f-string is; its value is formatted and placed in the text. T
 - **`{expr!r}`**, **`!s`**, **`!a`** apply `repr`, `str` or `ascii` first. Any other conversion
   letter is E0143.
 - **`{expr:spec}`** formats with a format spec (below). The spec may itself contain fields:
-  `{x:{width}.2f}`.
+  `{x:{width}.2f}`. A `:` outside every bracket always starts the spec, so `f"{x:=5}"` pads `x`
+  to five places, its sign first. An assignment in a field is written in parentheses:
+  `f"{(x := 5)}"`.
 - **`{{`** and **`}}`** are literal braces.
 - The expression is any expression. It may contain quotes of the same kind as the f-string's and
   nested f-strings: `f"{d["k"]}"`.
@@ -240,6 +242,20 @@ with entry {
 3 items, ok, 2.5
 ```
 
+`format` takes a dict's items as its keywords with `**`, and is a function when it is read
+without a call:
+
+```jac
+with entry {
+    line = "{} {unit}".format;
+    print(line(3, unit="kg"), "{} {unit}".format(4, **{"unit": "m"}));
+}
+```
+
+```output
+3 kg 4 m
+```
+
 ## `str`
 
 A `str` is a sequence of Unicode code points. `len(s)` counts code points, not bytes; `s[i]` is a
@@ -304,7 +320,13 @@ with entry {
     print(len(s), s[0], s[-1], s[0:5], s[7:], s[::-1]);
     print("ell" in s, "z" not in s, s + "!", "ab" * 3, "a" < "b");
     print(s.upper(), s.split(", "), "-".join(["a", "b"]), s.replace("l", "L"));
-    print(s.find("World"), s.startswith("He"), s.count("l"), "  pad ".strip(), "7".zfill(3));
+    print(
+        s.find("World"),
+        s.startswith("He"),
+        s.count("l"),
+        "  pad ".strip(),
+        "7".zfill(3),
+    );
     print(len("é"), len("é".encode()), ord("a"), chr(98));
 }
 ```
@@ -338,7 +360,7 @@ A `bytes` value is a sequence of integers from 0 to 255. Indexing gives an `int`
 | `b[a:b]`, `b + c`, `b * n` | `bytes` |
 | `x in b` | `x` is an `int` (one byte) or a `bytes` (a run of bytes) |
 | `for x in b` | Each byte as an `int` |
-| `s.encode()`, `b.decode()` | Between `str` and `bytes`, as UTF-8 by default |
+| `s.encode()`, `b.decode()` | Between `str` and `bytes`, as UTF-8 by default. `s.encode()` of a `str` the program made shares its storage instead of copying it |
 | `bytes([65, 66])`, `bytes(3)` | From a list of ints; `n` zero bytes |
 | `b.hex()`, `int.from_bytes(b, "big")`, `n.to_bytes(2, "big")` | Hex text; integers to and from bytes |
 | `ba[i] = x`, `ba.append(x)`, `ba.extend(b)` | Change a `bytearray` in place |

@@ -60,7 +60,7 @@ there, reachable from every function without being passed.
 
 ## A native program: nothing persists
 
-In a program built from a file (`neojac build prog.jac -o prog`), `root` is a
+In a program built from a file (`exojac build prog.jac -o prog`), `root` is a
 new, empty `Root` every time the program starts. The graph lives in memory for
 the run and is gone when the program ends. There is no file behind it, and
 nothing to clear between runs.
@@ -102,7 +102,7 @@ Root False True
 ## A served app: a root for each user, kept between runs
 
 An app's served space (a `space` on the `native` or `cpython` host that an
-`app` runs, see [Apps](../apps/index.md), `neojac docs apps`) keeps its graph:
+`app` runs, see [Apps](../apps/index.md), `exojac docs apps`) keeps its graph:
 
 - **The graph is stored.** After each call the space answers, the nodes and
   edges reachable from its roots are written to the app's data directory
@@ -152,7 +152,7 @@ Spawned by an anonymous client twice, with the app stopped and started in
 between, `add_note` reports `["first"]` and then `["first", "second"]`: the
 note made before the restart is still under the shared root.
 
-[An app's data](../apps/data.md) (`neojac docs root.shared`) has the rest:
+[An app's data](../apps/data.md) (`exojac docs root.shared`) has the rest:
 when the graph is written, the data directory, `jobj` and `remove`, starting
 with no data, and what happens when stored nodes no longer fit the program's
 types. Signing in is in [Serving a space](../apps/server.md).

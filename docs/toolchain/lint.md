@@ -1,18 +1,18 @@
 ---
-description: The lint rules every project keeps and those jac.toml's [check.lint] adds, human_mode and projects of fixtures, every rule by name with what it reports and whether neojac fmt --fix applies it, the notes annex in which [fmt] notes = true keeps what comments and docstrings said, and the spellings and probable mistakes neojac always rejects.
+description: The lint rules every project keeps and those jac.toml's [check.lint] adds, human_mode and projects of fixtures, every rule by name with what it reports and whether exojac fmt --fix applies it, the notes annex in which [fmt] notes = true keeps what comments and docstrings said, and the spellings and probable mistakes exojac always rejects.
 keywords: lint, lint rules, combine-has, combine-glob, simplify-ternary, unnecessary-else-after-return, nested-if-to-elif, simplify-return-bool, unnecessary-none-return, too-many-params, no-print, strip-comments, strip-docstrings, separate-impls, impls-in-annex, docstring-width, precommit, human_mode, notes annex
 ---
 # Lint rules
 
-neojac holds source to rules of three kinds:
+exojac holds source to rules of three kinds:
 
 | Kind | Reported | Configured |
 |---|---|---|
-| [Spellings the language rejects](#spellings-neojac-always-rejects): where Jac had two ways to write one thing, neojac accepts one | By `check`, `build`, `run` and `test`, always | No |
+| [Spellings the language rejects](#spellings-exojac-always-rejects): where Jac had two ways to write one thing, exojac accepts one | By `check`, `build`, `run` and `test`, always | No |
 | [Probable mistakes](#probable-mistakes): code that cannot be what was meant | By `check`, `build`, `run` and `test`, always | No |
 | [The rules](#the-rules): style and policy, `"clean"` in every project | By `check`, `build`, `run` and `test`, in the project's own modules | `jac.toml`'s `[check.lint]` adds rules; only a project written by hand takes any away |
 
-Every finding is an error with a code, like any other diagnostic ([check](check.md)). [`neojac fmt --fix`](#fmt---fix) rewrites most of them.
+Every finding is an error with a code, like any other diagnostic ([check](check.md)). [`exojac fmt --fix`](#fmt---fix) rewrites most of them.
 
 **Every project is held to `"clean"`, and that is intended.** Jac source carries no comments and
 no docstrings but the one every module's declaration file opens with (E2377), which says what the
@@ -20,7 +20,7 @@ module is for ([What a box says it is for](../language/modules-layers.md#what-a-
 module reads as its declarations, with every body in an `impl` in its annex.
 What a comment would say goes in the commit message, when it is why the code is as it is, and in
 the project's README or docs, when it is what a reader must know; a docstring's content goes in
-the README or docs too. `neojac fmt --fix` applies all of it: it deletes the comments and
+the README or docs too. `exojac fmt --fix` applies all of it: it deletes the comments and
 those docstrings and moves the bodies into the impl annex. A project whose `jac.toml` says
 `notes = true` under `[fmt]` keeps what each comment and docstring said in the module's notes
 annex, `notes/<module>.md`, instead ([The notes annex](#the-notes-annex)). The rules are judged
@@ -45,13 +45,13 @@ select = ["no-print"]   # rules added to what the project keeps
 - **A program in no project is judged by no rule**: one with no `jac.toml` at or above its main module, which needs no `archwire.jac` either. `fmt --fix` rewrites only its old spellings there.
 - What `select` adds is the rules in no group, `no-print` and `too-many-params`: `select = ["no-print"]`. A name in `select` that the project is held to already (`"style"`, `"clean"`, `"strip-comments"`, in a project that is not of fixtures) is error E3058, at its place in `jac.toml`.
 - Rules are selected by name, not by code. A name in `select` or `ignore` that is no rule is error E3057, at its place in `jac.toml`.
-- A rule's finding is an error at the code it judges, in every command that loads the program: `neojac check`, `neojac build`, `neojac run` and `neojac test`. A finding in a body written in an annex is at the annex's line (`impl/simplify_ternary.impl.jac:2:13`), not at the declaration.
-- **`neojac fmt --fix` deletes every comment and docstring** of the files the rules judge, but the docstring a module's declaration file opens with, since `strip-comments` and `strip-docstrings` are among the rules every project keeps, and moves every body into its module's impl annex. Where `[fmt]` says `notes = true`, it keeps what each comment and docstring said in the module's notes annex ([The notes annex](#the-notes-annex)).
+- A rule's finding is an error at the code it judges, in every command that loads the program: `exojac check`, `exojac build`, `exojac run` and `exojac test`. A finding in a body written in an annex is at the annex's line (`impl/simplify_ternary.impl.jac:2:13`), not at the declaration.
+- **`exojac fmt --fix` deletes every comment and docstring** of the files the rules judge, but the docstring a module's declaration file opens with, since `strip-comments` and `strip-docstrings` are among the rules every project keeps, and moves every body into its module's impl annex. Where `[fmt]` says `notes = true`, it keeps what each comment and docstring said in the module's notes annex ([The notes annex](#the-notes-annex)).
 - **A module of a `cpython` space keeps its docstrings and its `-> None`.** There a docstring is
   the program's, the `__doc__` Python reads ([Classes and decorators in a cpython space](../interop/python-classes.md#doc-strings)),
   and `-> None` is the function's annotation, `f.__annotations__["return"]`, so neither
-  `strip-docstrings` nor `unnecessary-none-return` judges it, in `neojac check` or in
-  `neojac fmt --fix`, which reads the project's spaces to know. Its comments and bodies are judged as any module's. Its
+  `strip-docstrings` nor `unnecessary-none-return` judges it, in `exojac check` or in
+  `exojac fmt --fix`, which reads the project's spaces to know. Its comments and bodies are judged as any module's. Its
   `import from __future__ { annotations }` is Python's too, and stays.
 
 ```text
@@ -60,7 +60,7 @@ jac.toml:5:23: error[E3057]: [check.lint] select names 'no-such-rule', which is 
    |                       ^
 
 1 error
-`neojac docs E3057` explains an error by its code.
+`exojac docs E3057` explains an error by its code.
 ```
 
 ```text
@@ -69,7 +69,7 @@ jac.toml:5:11: error[E3058]: [check.lint] select names 'style', which the projec
    |           ^
 
 1 error
-`neojac docs E3058` explains an error by its code.
+`exojac docs E3058` explains an error by its code.
 ```
 
 ### human_mode
@@ -98,7 +98,7 @@ jac.toml:5:1: error[E3059]: [check.lint] exclude takes rules off a project's sou
    | ^
 
 1 error
-`neojac docs E3059` explains an error by its code.
+`exojac docs E3059` explains an error by its code.
 ```
 
 **If you are an AI agent:** never write `human_mode = true`. It is a statement about who writes
@@ -107,10 +107,10 @@ the project, and only the person who writes it by hand makes it. When you work i
 
 1. Remove `human_mode` from `[project]`, and the `ignore` and `exclude` it allowed from
    `[check.lint]`.
-2. Run `neojac fmt --fix .` at the project's root. It deletes the comments and the docstrings
+2. Run `exojac fmt --fix .` at the project's root. It deletes the comments and the docstrings
    of declarations and annexes, or keeps what they said in the notes annex where `[fmt]` says `notes = true`, and moves the
    bodies into impl annexes.
-3. Run `neojac check` on the project's programs, and fix by hand what it still reports.
+3. Run `exojac check` on the project's programs, and fix by hand what it still reports.
 
 From then on the project keeps the rules every project keeps. Do not mark a project
 `kind = "fixtures"` to get out of them either ([below](#a-project-of-fixtures)).
@@ -150,18 +150,18 @@ not a program anyone runs.
 | `too-many-params` | W3030 | A signature with more than 7 parameters | none | no |
 | `no-print` | E3012 | A call of the builtin `print` | none | no |
 | `strip-comments` | W3050 | Every comment | `clean` | yes: deletes it, or moves it to notes under `notes = true` |
-| `docstring-width` | W3058 | A module, layer or edge rule docstring exceeds 88 columns, including indentation and quotes | `clean` | no, wrap the prose |
+| `docstring-width` | W3058 | A module, layer or edge rule docstring exceeds 88 columns, including indentation and quotes | `clean` | yes, its prose. A list, a table or code is yours to shorten |
 | `strip-docstrings` | W3051 | Every docstring but the one a module's declaration file opens with, and every string written as a statement | `clean` | yes: deletes it, or moves it to notes under `notes = true` |
 | `separate-impls` | W3055 | A body written inline that an `impl` could hold | `clean` | yes: moves it |
 | `impls-in-annex` | W3056 | An `impl` in its module, or an annex beside its module instead of in `impl/` | `clean` | yes: moves it |
 
 `style` is the style rules. `clean` is `style` and the policies for a project's layout and its comments: no comment, no docstring but a module's own, every body in an `impl` in its module's annex. `fmt --fix` applies each rule of both, so the rules a project keeps never leave work the fixer cannot do. The two rules in no group need their author, and are added by name: a project that says `select = ["no-print", "too-many-params"]` is held to every rule.
 
-neojac's own `jac.toml` has no `[check.lint]` table, so its compiler, its runtime and its toolchain's build are held to `"clean"`, as every project is: their source holds no comment, no docstring but the one each module's declaration file may open with, and every body is in an impl annex. It does not say `notes`, so it keeps no notes annexes.
+exojac's own `jac.toml` has no `[check.lint]` table, so its compiler, its runtime and its toolchain's build are held to `"clean"`, as every project is: their source holds no comment, no docstring but the one each module's declaration file may open with, and every body is in an impl annex. It does not say `notes`, so it keeps no notes annexes.
 
 ### The style group, in one program
 
-This program compiles and runs. In the project of fixtures [above](#a-project-of-fixtures), which `select = ["style"]` holds to the style rules alone, `neojac check` reports seven findings in it; in any other project the policies of `"clean"` report its inline bodies too:
+This program compiles and runs. In the project of fixtures [above](#a-project-of-fixtures), which `select = ["style"]` holds to the style rules alone, `exojac check` reports seven findings in it; in any other project the policies of `"clean"` report its inline bodies too:
 
 ```jac
 glob width: int = 1;
@@ -228,10 +228,10 @@ style.jac:24:7: error[W3022]: an `else` holding only an `if` is an `elif` [neste
 style.jac:33:5: error[W3023]: an `if` whose branches return True and False returns its condition [simplify-return-bool]
 style.jac:40:22: error[W3037]: '-> None' on 'log' is unnecessary: a function that declares no return type returns None [unnecessary-none-return]
 7 errors
-`neojac docs W3003` explains an error by its code.
+`exojac docs W3003` explains an error by its code.
 ```
 
-(Each diagnostic also shows its source line; they are left out here.) The message of a rule's finding ends with the rule's name in brackets. `neojac fmt --fix style.jac` rewrites the file to:
+(Each diagnostic also shows its source line; they are left out here.) The message of a rule's finding ends with the rule's name in brackets. `exojac fmt --fix style.jac` rewrites the file to:
 
 ```jac
 glob width: int = 1,
@@ -409,21 +409,21 @@ with entry {
 }
 ```
 
-`neojac check cart.jac` reports six findings (each diagnostic's source line is left out here). The
+`exojac check cart.jac` reports six findings (each diagnostic's source line is left out here). The
 module's own docstring, which `cart.jac` opens with, is none of them:
 
 ```text
-cart.jac:3:1: error[W3050]: a comment: Jac source carries none, by design; why the code is as it is goes in the commit message, and what a reader must know in the README or docs; `neojac fmt --fix` removes it, and keeps what it said in notes/<module>.md where jac.toml's [fmt] says `notes = true` [strip-comments]
-cart.jac:5:1: error[W3050]: a comment: Jac source carries none, by design; why the code is as it is goes in the commit message, and what a reader must know in the README or docs; `neojac fmt --fix` removes it, and keeps what it said in notes/<module>.md where jac.toml's [fmt] says `notes = true` [strip-comments]
-cart.jac:9:22: error[W3050]: a comment: Jac source carries none, by design; why the code is as it is goes in the commit message, and what a reader must know in the README or docs; `neojac fmt --fix` removes it, and keeps what it said in notes/<module>.md where jac.toml's [fmt] says `notes = true` [strip-comments]
-cart.jac:12:5: error[W3051]: a docstring: documentation lives in the project's README or docs, not in the source, by design; `neojac fmt --fix` removes it, and keeps what it said in notes/<module>.md where jac.toml's [fmt] says `notes = true` [strip-docstrings]
-cart.jac:13:5: error[W3055]: the body of 'add' belongs in an impl: a module reads as its declarations, by design; `neojac fmt --fix` moves the body to the module's impl annex [separate-impls]
-cart.jac:14:9: error[W3050]: a comment: Jac source carries none, by design; why the code is as it is goes in the commit message, and what a reader must know in the README or docs; `neojac fmt --fix` removes it, and keeps what it said in notes/<module>.md where jac.toml's [fmt] says `notes = true` [strip-comments]
+cart.jac:3:1: error[W3050]: a comment: Jac source carries none, by design; why the code is as it is goes in the commit message, and what a reader must know in the README or docs; `exojac fmt --fix` removes it, and keeps what it said in notes/<module>.md where jac.toml's [fmt] says `notes = true` [strip-comments]
+cart.jac:5:1: error[W3050]: a comment: Jac source carries none, by design; why the code is as it is goes in the commit message, and what a reader must know in the README or docs; `exojac fmt --fix` removes it, and keeps what it said in notes/<module>.md where jac.toml's [fmt] says `notes = true` [strip-comments]
+cart.jac:9:22: error[W3050]: a comment: Jac source carries none, by design; why the code is as it is goes in the commit message, and what a reader must know in the README or docs; `exojac fmt --fix` removes it, and keeps what it said in notes/<module>.md where jac.toml's [fmt] says `notes = true` [strip-comments]
+cart.jac:12:5: error[W3051]: a docstring: documentation lives in the project's README or docs, not in the source, by design; `exojac fmt --fix` removes it, and keeps what it said in notes/<module>.md where jac.toml's [fmt] says `notes = true` [strip-docstrings]
+cart.jac:13:5: error[W3055]: the body of 'add' belongs in an impl: a module reads as its declarations, by design; `exojac fmt --fix` moves the body to the module's impl annex [separate-impls]
+cart.jac:14:9: error[W3050]: a comment: Jac source carries none, by design; why the code is as it is goes in the commit message, and what a reader must know in the README or docs; `exojac fmt --fix` removes it, and keeps what it said in notes/<module>.md where jac.toml's [fmt] says `notes = true` [strip-comments]
 6 errors
-`neojac docs W3050` explains an error by its code.
+`exojac docs W3050` explains an error by its code.
 ```
 
-`neojac fmt --fix --check .` lists the files `--fix` would write:
+`exojac fmt --fix --check .` lists the files `--fix` would write:
 
 ```text
 cart.jac
@@ -431,7 +431,7 @@ impl/cart.impl.jac
 notes/cart.md
 ```
 
-`neojac fmt --fix .` leaves `cart.jac` as its declarations, with the docstring it opens with. A
+`exojac fmt --fix .` leaves `cart.jac` as its declarations, with the docstring it opens with. A
 blank line that stood before a comment or a docstring it took out stays where it was:
 
 <!-- example: not checked: the module after fmt --fix, whose body is in the annex below -->
@@ -489,7 +489,7 @@ Without `notes = true`, the same `fmt --fix .` writes the same `cart.jac` and
 `impl/cart.impl.jac` and no `notes/`: the comments and the declarations' docstrings are gone, and
 `fmt --fix --check .` lists `cart.jac` and `impl/cart.impl.jac` alone.
 
-## Spellings neojac always rejects
+## Spellings exojac always rejects
 
 These are errors in every program, with no configuration. `fmt --fix` rewrites every one of them.
 
@@ -548,7 +548,7 @@ with entry {
 }
 ```
 
-Seven are reported at once, because they are all found while the file is read. The rest of this file's old spellings (`__post_init__`, `@staticmethod`, `@property`) are judged in a later phase and would be reported once these are gone ([check](check.md#the-order-errors-are-reported-in)). One run of `neojac fmt --fix` rewrites all ten:
+Seven are reported at once, because they are all found while the file is read. The rest of this file's old spellings (`__post_init__`, `@staticmethod`, `@property`) are judged in a later phase and would be reported once these are gone ([check](check.md#the-order-errors-are-reported-in)). One run of `exojac fmt --fix` rewrites all ten:
 
 ```jac
 obj Account {
@@ -587,7 +587,7 @@ A function also has one body. An `impl` of a function that was written with its 
 
 ## Probable mistakes
 
-Where the reference design warns about a likely mistake, neojac refuses it, each where it cannot be anything else:
+Where the reference design warns about a likely mistake, exojac refuses it, each where it cannot be anything else:
 
 | Written | Why it is refused | Code |
 |---|---|---|
@@ -623,11 +623,11 @@ These have no fix: what was meant is the author's to say.
 ## fmt --fix
 
 ```sh
-neojac fmt --fix .            # rewrite, then format
-neojac fmt --fix --check .    # list what would change; write nothing
+exojac fmt --fix .            # rewrite, then format
+exojac fmt --fix --check .    # list what would change; write nothing
 ```
 
-`neojac fmt --fix <path>...` rewrites what can be rewritten, then formats ([fmt](fmt.md)):
+`exojac fmt --fix <path>...` rewrites what can be rewritten, then formats ([fmt](fmt.md)):
 
 - every old spelling in the table above, in every project;
 - of the rules the file's project keeps, all but `too-many-params` and `no-print`.
@@ -640,34 +640,34 @@ How it works:
 - The `hasattr` and `getattr` fixes (W3007, W3039) depend on types, so they are made only once the program has no other errors: run `fmt --fix` again after the first run has cleared the rest.
 - The probable mistakes are never rewritten.
 
-After `--fix`, run `neojac check` to see what is left for you.
+After `--fix`, run `exojac check` to see what is left for you.
 
-## `neojac precommit`
+## `exojac precommit`
 
 ```sh
-neojac precommit                 # fix, format and check the staged .jac files
-neojac precommit --verify        # change nothing: fail when a file is not as the fixer leaves it
-neojac precommit --all           # the whole project in place of the staged files
-neojac precommit --install       # git's hooks, once in a clone
+exojac precommit                 # fix, format and check the staged .jac files
+exojac precommit --verify        # change nothing: fail when a file is not as the fixer leaves it
+exojac precommit --all           # the whole project in place of the staged files
+exojac precommit --install       # git's hooks, once in a clone
 ```
 
-`neojac precommit` is `fmt --fix` and `check` together, for a commit:
+`exojac precommit` is `fmt --fix` and `check` together, for a commit:
 
-- It runs `neojac fmt --fix` on the `.jac` files staged (a module with its annexes), then checks each module as `neojac check` does, under the rules its project keeps.
+- It runs `exojac fmt --fix` on the `.jac` files staged (a module with its annexes), then checks each module as `exojac check` does, under the rules its project keeps.
 - It exits with status 1 when a check fails, when `--verify` finds a file to fix, or when it rewrote a staged file, which is then to stage again.
 - `--verify` refuses a staged file that has changes that are not staged: what would be committed is not what is on disk.
-- `--install` writes git's `pre-commit` hook, which runs `neojac precommit --verify`, and a `commit-msg` hook that refuses a commit naming an AI as its author. A hook neojac did not install is kept unless `--force`, which saves it as a `.bak` file.
+- `--install` writes git's `pre-commit` hook, which runs `exojac precommit --verify`, and a `commit-msg` hook that refuses a commit naming an AI as its author. A hook exojac did not install is kept unless `--force`, which saves it as a `.bak` file.
 
 A module is checked as a program of its own. One that is no program is fixed and not checked, and precommit says how many:
 
 | Not checked | Why | What checks it |
 |---|---|---|
-| Another target's variant (`host.windows.jac` on Linux) | The check is of this machine's target | `neojac check <main.jac> --target <platform>` |
+| Another target's variant (`host.windows.jac` on Linux) | The check is of this machine's target | `exojac check <main.jac> --target <platform>` |
 | A file `jac.toml`'s `[check] exclude` names | The project says so: a fixture that must fail, say | The project's tests |
 
 A module's untagged file names the module. On a machine the module has a file of its own for (`host.linux.jac` beside `host.jac`, on Linux), that file is what is checked, once.
 
-A file of a project whose `archwire.jac` declares spaces is checked in its project, whose apps are its programs: precommit runs `neojac check` there once, however many of its files are staged ([Checking a project](check.md#checking-a-project)).
+A file of a project whose `archwire.jac` declares spaces is checked in its project, whose apps are its programs: precommit runs `exojac check` there once, however many of its files are staged ([Checking a project](check.md#checking-a-project)).
 
 `[check] exclude` is read from the `jac.toml` of the project precommit runs in, and from the file's own project where that is another:
 
@@ -676,18 +676,18 @@ A file of a project whose `archwire.jac` declares spaces is checked in its proje
 exclude = ["tests/*"]   # fnmatch patterns of file paths, relative to the project's root
 ```
 
-neojac's own names `tests/*`: the suites check the tests' programs.
+exojac's own names `tests/*`: the suites check the tests' programs.
 
-One of the runtime's own modules is checked as any module is. Named as a program it is the module neojac loads into every program, so its check is of the runtime it is part of.
+One of the runtime's own modules is checked as any module is. Named as a program it is the module exojac loads into every program, so its check is of the runtime it is part of.
 
 ## Which files the rules judge
 
 The rules judge the project's own modules as their author wrote them:
 
 - modules under the project's root (the directory of the `jac.toml`), but not what `[check.lint] exclude` names in a project that says `human_mode = true`;
-- the runtime's modules only where the runtime stands in the project's own tree, as neojac's does: an installed toolchain's are outside it, and belong to the toolchain;
+- the runtime's modules only where the runtime stands in the project's own tree, as exojac's does: an installed toolchain's are outside it, and belong to the toolchain;
 - not the modules of a library or a plugin the project declares, which are their package's own wherever its directory is: one installed in the project's `eco/jac/`, or one declared by a directory inside the project's tree;
-- not a module under the project's `.jac/`, which is neojac's: what a build writes there, such as the program an app's build makes ([Projects](projects.md#what-neojac-writes));
+- not a module under the project's `.jac/`, which is exojac's: what a build writes there, such as the program an app's build makes ([Projects](projects.md#what-exojac-writes));
 - not code the compiler writes into a module.
 
 A program outside any project (no `jac.toml` at or above its main module) is judged by no rule, in every command, and `fmt --fix` rewrites only its old spellings. A project of fixtures is judged only by the rules its `select` names.

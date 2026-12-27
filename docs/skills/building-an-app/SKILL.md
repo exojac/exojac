@@ -1,14 +1,16 @@
 ---
 name: building-an-app
-description: Use when creating or changing a neojac app made of spaces - an archwire.jac with graph spaces, a server whose functions and walkers are HTTP endpoints, a command-line app that calls it, neojac run, the app's kept data and --fresh, and deploying with environment variables.
+description: Use when creating or changing an exojac app made of spaces - an archwire.jac with graph spaces, a server whose functions and walkers are HTTP endpoints, a command-line app that calls it, exojac run, the app's kept data and --fresh, and deploying with environment variables.
 ---
 # Building an app from spaces
 
 ## When to use this
 
 Use it when a project should become a server, or a program that calls one: anything that touches
-`graph spaces` in `archwire.jac`, `neojac run <app>`, endpoints, access tags (`:pub`,
+`graph spaces` in `archwire.jac`, `exojac run <app>`, endpoints, access tags (`:pub`,
 `:prot`), `.jac/data`, or `dist/`.
+
+A game, in a page or on the desktop, is `building-a-game`.
 
 Load `writing-jac` first. Pages on top of the server: then `pages-and-components`. A language
 model, an agent or a chat that streams: `language-models-and-agents`. A project of one program,
@@ -19,16 +21,16 @@ before you declare its nodes, whether the app serves or is a command-line progra
 ## Before you start
 
 ```sh
-neojac docs apps/index        # the terms: space, host, app, crossing
-neojac docs graph spaces      # the archwire's spaces block
-neojac docs crossings         # access tags, what crosses, remote spaces
+exojac docs apps/index        # the terms: space, host, app, crossing
+exojac docs graph spaces      # the archwire's spaces block
+exojac docs crossings         # access tags, what crosses, remote spaces
 ```
 
 `jac.toml` marks the project's root; `archwire.jac` beside it holds the spaces. Read an existing
-archwire before adding to it: `neojac build` with no app builds every app it declares.
+archwire before adding to it. `exojac build` with no names builds every app and package it declares.
 
 Never write `human_mode = true` (`writing-jac`, step 1). The steps below write bodies inline to
-be short, which a project's `check` reports (W3055): run `neojac fmt --fix .` before `check`
+be short, which a project's `check` reports (W3055): run `exojac fmt --fix .` before `check`
 (`writing-jac`, step 2).
 
 ## Steps
@@ -36,7 +38,7 @@ be short, which a project's `check` reports (W3055): run `neojac fmt --fix .` be
 1. **Place the module, and declare a space and an app** in `archwire.jac` at the root.
    `graph layers` places each module as a box, by its name (`notes;`); a space holds modules on
    a host; an app whose spaces have no `entry` serves them, and one with an `entry` serves when
-   that code calls `serve()` (`neojac docs hosts`). Placing and wiring modules, and the errors
+   that code calls `serve()` (`exojac docs hosts`). Placing and wiring modules, and the errors
    for each, are `starting-a-project`, Wire the modules.
 
 <!-- example: not checked: an archwire is one file of a project -->
@@ -116,19 +118,21 @@ walker:prot MyNotes {
      It gives every match, takes several conditions, and works after a typed edge:
      `[here --> [?:Tag, name == self.tag]]`, `[project ->:Holds:-> [?:Task, done == False, hours > 1]]`.
 
-3. **Check, then run it.** `neojac check api` prints nothing when the app is right.
-   `neojac run api` builds what changed and starts it. Pick a free port:
+3. **Check, then run it.** `exojac check api` prints nothing when the app is right.
+   Use `exojac build api --explain` to build and see what was reused.
+
+   `exojac run api` builds what changed and starts it. Pick a free port.
 
 ```sh
-JAC_API_LISTEN=127.0.0.1:8301 neojac run api      # prints: listening on http://127.0.0.1:8301/
+JAC_API_LISTEN=127.0.0.1:8301 exojac run api      # prints: listening on http://127.0.0.1:8301/
 ```
 
-Ctrl-C stops it. In the background, `neojac run` becomes the app's program, with the same
-process id: keep `$!` and stop it by that id, never by a name (`neojac docs apps/building`,
+Ctrl-C stops it. In the background, `exojac run` becomes the app's program, with the same
+process id: keep `$!` and stop it by that id, never by a name (`exojac docs apps/building`,
 "Stopping an app"):
 
 ```sh
-JAC_API_LISTEN=127.0.0.1:8301 neojac run api > api.log 2>&1 &
+JAC_API_LISTEN=127.0.0.1:8301 exojac run api > api.log 2>&1 &
 API_PID=$!
 until grep -q "listening on" api.log; do kill -0 $API_PID || break; sleep 1; done
 kill $API_PID           # SIGTERM: the server stops at once; what it kept stays kept
@@ -221,17 +225,17 @@ api = "http://127.0.0.1:8000"
    is the built program itself, kept and stopped by its process id as in step 3:
 
 ```sh
-neojac build            # prints each artifact's path: dist/api-<platform>, dist/cli-<platform>
+exojac build            # prints each artifact's path: dist/api-<platform>, dist/cli-<platform>
 JAC_DEPLOY_KEY=s3cret JAC_API_LISTEN=127.0.0.1:8301 dist/api-macos-aarch64 &   # your platform's name
 API_PID=$!
-JAC_DEPLOY_KEY=s3cret JAC_REMOTE_API=http://127.0.0.1:8301 neojac run cli
+JAC_DEPLOY_KEY=s3cret JAC_REMOTE_API=http://127.0.0.1:8301 exojac run cli
 kill $API_PID
 ```
 
 7. **Mind the data.** A serving app keeps every node reachable from a root in
    `.jac/data/<app>/` (`graph.db`, `accounts.db`), committed after each call. A field added
    without a default makes the next start refuse the kept data; give it a default, or start
-   empty with `neojac run api --fresh` (the old data is moved aside, not deleted).
+   empty with `exojac run api --fresh` (the old data is moved aside, not deleted).
 
    The server answers its calls at once, each on a thread of its own, on one graph and the
    module's globals. Guard state that a call reads and then writes with a
@@ -247,13 +251,13 @@ kill $API_PID
    `JAC_<APP>_LISTEN`, `JAC_<APP>_DATA`, `JAC_REMOTE_<SPACE>` (names uppercased), `JAC_DEPLOY_KEY`.
    An app of native spaces alone is one file, its sign-in pages at `/__jac/auth/` inside it. A
    desktop app (one that runs a browser space, or whose program calls `show()`) builds an
-   installer instead: `neojac docs installing`. One with menus of its own, several windows or
+   installer instead: `exojac docs installing`. One with menus of its own, several windows or
    files dropped on them opens `webwindow` windows from its own `entry`, and so keeps no graph:
-   `neojac docs hosts`, "Desktop apps".
+   `exojac docs hosts`, "Desktop apps".
 
 ## What a correct result looks like
 
-- `neojac check api` prints nothing; `neojac run api` prints `listening on http://127.0.0.1:8301/`.
+- `exojac check api` prints nothing; `exojac run api` prints `listening on http://127.0.0.1:8301/`.
 - The `greet` call answers `{"ok": true, "data": "hello jac!"}`; the spawn answers
   `{"ok": true, "data": {"fields": {"text": "milk", "tag": "inbox"}, "reports": [["milk"]]}}`.
 - `MyNotes` without a token answers `{"ok": false, "kind": "rejected", "detail": "This needs a signed-in caller."}`.
@@ -279,12 +283,12 @@ kill $API_PID
 
 ## Where to look things up
 
-- `neojac docs apps/server`: endpoints, replies, streams, calls at once, signing in, `@restspec`,
+- `exojac docs apps/server`: endpoints, replies, streams, calls at once, signing in, `@restspec`,
   `@limit`, `@schedule`, `@job`.
-- `neojac docs plugins`: what carries the graph, the callers, the requests and the model.
-- `neojac docs apps/data`: whose `root`, `root.shared`, `allroots()`, `jobj`, `commit()`, `--fresh`.
-- `neojac docs apps/building`: commands, artifacts, several arrangements of an app in one
+- `exojac docs plugins`: what carries the graph, the callers, the requests and the model.
+- `exojac docs apps/data`: whose `root`, `root.shared`, `allroots()`, `jobj`, `commit()`, `--fresh`.
+- `exojac docs apps/building`: commands, artifacts, several arrangements of an app in one
   artifact, deployment values, `jac.toml` for apps.
-- `neojac docs graph import`: wires and edge rules.
-- `neojac docs host`: native, node, cpython spaces in one app.
-- `neojac docs E1212` (any code): its message and fix.
+- `exojac docs graph import`: wires and edge rules.
+- `exojac docs host`: native, node, cpython spaces in one app.
+- `exojac docs E1212` (any code): its message and fix.

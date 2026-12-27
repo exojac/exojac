@@ -468,7 +468,7 @@ with E5090.
 A method with one of Python's special names (`__add__`, `__eq__`,
 `__getitem__`, `__iter__`, ...) is what an operator or a builtin calls for
 the class's instances. They are described, with what each is asked for, on
-[Special methods](methods-special.md) (`neojac docs dunder`).
+[Special methods](methods-special.md) (`exojac docs dunder`).
 
 ## `def` or `can`
 
@@ -487,7 +487,7 @@ obj Greeter {
 ```
 
 Abilities, `here`, `visitor` and the order they run in are described in
-[Abilities](abilities.md) (`neojac docs abilities`).
+[Abilities](abilities.md) (`exojac docs abilities`).
 
 ## What is rejected
 

@@ -9,7 +9,7 @@ ones, the bytes-to-bytes codecs (`hex`, `base64`, `zlib`, `bz2`, `quopri`, `uu`)
 every error handler, and the incremental and stream classes built on them. `str.encode`,
 `bytes.decode`, `open(..., encoding=...)` and `io.TextIOWrapper` reach the same codecs.
 `unicodedata` is CPython's character database, built from CPython's own tables for Unicode
-17.0.0. Both are native (see [The library](index.md), `neojac docs library`).
+17.0.0. Both are native (see [The library](index.md), `exojac docs library`).
 
 ```jac
 import codecs;
@@ -25,13 +25,17 @@ with entry {
         codecs.decode(b"68656c6c6f", "hex"),
         codecs.encode(b"hi", "base64"),
     );
-    print("bücher.de".encode("idna"), codecs.decode(b"Hello\\nWorld", "unicode_escape"));
+    print(
+        "bücher.de".encode("idna"), codecs.decode(b"Hello\\nWorld", "unicode_escape")
+    );
     try {
         codecs.lookup("euc_jp");
     } except LookupError as e {
         print("LookupError:", e);
     }
-    print(unicodedata.name("é"), unicodedata.lookup("SNOWMAN"), unicodedata.category("A"));
+    print(
+        unicodedata.name("é"), unicodedata.lookup("SNOWMAN"), unicodedata.category("A")
+    );
     print(
         unicodedata.normalize("NFD", "é") == "é",
         unicodedata.numeric("½"),
@@ -86,8 +90,9 @@ that finds codecs of a program's own.
 ```jac
 import codecs;
 
-def stars(err: UnicodeEncodeError | UnicodeDecodeError | UnicodeTranslateError) -> tuple[str
-    | bytes, int] {
+def stars(
+    err: UnicodeEncodeError | UnicodeDecodeError | UnicodeTranslateError
+) -> tuple[str | bytes, int] {
     return ("*" * (err.end - err.start), err.end);
 }
 

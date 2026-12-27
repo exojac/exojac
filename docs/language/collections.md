@@ -46,7 +46,7 @@ item's own value: `[1.5, -2.0, True]` holds the bool `True`, not `1.0`.
   make `(a, 1) < (b, 2)` `False`, while `(a, 1) < (a, 2)` is `True`. A number is not an object,
   and a NaN equals nothing, itself included: two lists of a NaN are neither equal nor ordered.
 (The other bracket forms, filters and edge references, belong to the object-spatial part of the
-language: `neojac docs object-spatial`.)
+language: `exojac docs object-spatial`.)
 
 ```jac
 with entry {
@@ -436,4 +436,4 @@ with entry {
   as `[nan] == [nan]` is. Python takes the one float object as equal to itself there.
 
 The methods of each type follow Python's. For the complete list of builtins and methods, see the
-library reference: `neojac docs builtins`.
+library reference: `exojac docs builtins`.

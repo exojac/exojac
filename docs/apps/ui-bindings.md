@@ -16,7 +16,7 @@ carried out by a [plugin](plugins.md):
 Both are picked as the space is built, in `jac.toml`: a space is built with one plugin of each,
 and nothing where the program runs chooses another.
 
-## The `ui` plugins neojac ships
+## The `ui` plugins exojac ships
 
 | Plugin | Library | Model | JSX | Hosts | Packages it owns | Its bundler |
 |---|---|---|---|---|---|---|
@@ -24,7 +24,7 @@ and nothing where the program runs chooses another.
 | `preact` | Preact | rerender | calls of `preact/jsx-runtime` | browser | `preact` | `vite` |
 | `solid` | Solid | fine-grained | JSX text, for Solid's compiler | browser | `solid-js` | `vite` |
 | `react_native` | React Native | rerender | calls of `react/jsx-runtime` | hermes | `react`, `react-native` | `expo` |
-| `dom` | none: neojac's own runtime | fine-grained | the DOM's own calls, against its runtime | browser | | none |
+| `dom` | none: exojac's own runtime | fine-grained | the DOM's own calls, against its runtime | browser | | none |
 | `none` | none | none | refused (E5178) | browser, hermes, node | | |
 
 The standard plugin, which a space has when `jac.toml` names none, is its host's:
@@ -92,7 +92,7 @@ document.getElementById("root"));`.
 ### dom
 
 `dom` is a `ui` plugin with no library: the compiler makes each element with the DOM's own calls,
-against neojac's runtime (`abstractions/ui/dom/runtime.js`). Its state is fine-grained, as Solid's
+against exojac's runtime (`abstractions/ui/dom/runtime.js`). Its state is fine-grained, as Solid's
 is: a component runs once, and only what reads state follows it. It needs no npm package and no
 bundler, so a `dom` space is served as the compiler writes it
 ([Pages](pages.md#a-space-with-no-bundler)), and its pages run under a Content-Security-Policy of
@@ -168,8 +168,8 @@ config = "demos/solid.vite.config.ts"
 
 | Key | Default | Meaning |
 |---|---|---|
-| `[spaces.<space>.ui]` `plugin` | The host's standard `ui` plugin | The `ui` plugin the space's components are compiled for: one neojac ships, or one `[packages]` declares |
-| `[spaces.<space>.bundler]` `plugin` | The bundler the space's `ui` plugin names | The `bundler` plugin that bundles the space: one neojac ships (`vite`, `expo`), or one `[packages]` declares |
+| `[spaces.<space>.ui]` `plugin` | The host's standard `ui` plugin | The `ui` plugin the space's components are compiled for: one exojac ships, or one `[packages]` declares |
+| `[spaces.<space>.bundler]` `plugin` | The bundler the space's `ui` plugin names | The `bundler` plugin that bundles the space: one exojac ships (`vite`, `expo`), or one `[packages]` declares |
 | `[spaces.<space>.bundler.<plugin>]` | none | The settings of the space's bundler, under its name. `vite` has one, `config`: its configuration file, from the project's root, which Vite takes as `--config` |
 | `[spaces.<space>]` `base` | `/` | The URL path the app serves the space's bundle at; also the base the bundler writes its URLs for, and the path its pages' routes are under ([Pages](pages.md#routes)). A base with no `/` before it is relative, for a page a host puts at any path, which an app serves at `/` ([Building apps](building.md#a-page-its-host-puts-anywhere)) |
 
@@ -187,7 +187,7 @@ config = "demos/solid.vite.config.ts"
 
 | Mistake | Code |
 |---|---|
-| `plugin` names a plugin that neojac does not ship and `[packages]` does not declare | E2214, at its line of `jac.toml` |
+| `plugin` names a plugin that exojac does not ship and `[packages]` does not declare | E2214, at its line of `jac.toml` |
 | `plugin` names a plugin that fills another abstraction (`vite` under `ui`) | E2215 |
 | The `ui` plugin does not run on the space's host (`react_native` for a browser space) | E1214 |
 | A table of a plugin the space is not built with, or a setting its bundler does not have | E5158 |
@@ -196,7 +196,7 @@ config = "demos/solid.vite.config.ts"
 | A space with no bundler imports an npm package | E5272 |
 
 A package owned by a `ui` plugin is that plugin's alone, under `none` too: `react` in a `none`
-space is E1219.
+space is E1219. The project's own package is not: an npm tree named `preact` imports `"preact"`.
 
 **The forms `jac.toml` had before are refused, never ignored.** `ui` and `bundler` written as
 strings under `[spaces.<space>]`, and `bundler_config`, are each E5158 at their line:
@@ -322,7 +322,7 @@ impl clicked {
 }
 ```
 
-Run `neojac check demo` and `neojac build demo --program -o demo-bin`. Running
+Run `exojac check demo` and `exojac build demo --program -o demo-bin`. Running
 `./demo-bin` prints `Save` and then `clicked`, each on its own line.
 
 The view calls the plugin's `button(onClick=increment, children="Save")` and passes the result
@@ -361,7 +361,7 @@ mylib = { path = "ui/mylib" }
 plugin = "mylib"
 ```
 
-`ui/mylib/jac.toml` has the keys the shipped plugins' have (neojac's
+`ui/mylib/jac.toml` has the keys the shipped plugins' have (exojac's
 `abstractions/ui/solid/jac.toml` is this one, under the name `solid`). The table is `ui`'s
 contract, which `abstractions/ui/jac.toml` states:
 
@@ -455,8 +455,8 @@ E2216.
 
 ## Bundlers
 
-A bundler runs on neojac's own Node, given a job file that says what to bundle and where to write
-it. The ones neojac ships are the `bundler` plugins `vite` and `expo`:
+A bundler runs on exojac's own Node, given a job file that says what to bundle and where to write
+it. The ones exojac ships are the `bundler` plugins `vite` and `expo`:
 
 | Plugin | For | Does |
 |---|---|---|
@@ -464,7 +464,7 @@ it. The ones neojac ships are the `bundler` plugins `vite` and `expo`:
 | `expo` | Hermes spaces | Runs the project's Expo to export the app's bundles for Android and iOS |
 
 The bundlers' packages are the project's, those of the space's npm tree in `jac.toml`, installed
-with `neojac install`, and they are what the space is checked against. neojac pins none of them.
+with `exojac install`, and they are what the space is checked against. exojac pins none of them.
 
 ### Vite
 
@@ -486,7 +486,7 @@ export default defineConfig({
 The library's Vite plugin is `@vitejs/plugin-react` for React, `@preact/preset-vite` for Preact and
 `vite-plugin-solid` for Solid, each among the tree's `devDependencies`.
 
-`@jac/vite` is neojac's half. The build writes it into the tree's `node_modules/@jac/vite`
+`@jac/vite` is exojac's half. The build writes it into the tree's `node_modules/@jac/vite`
 each time it bundles, so it is never among the tree's packages. It:
 
 - gives Vite the space's compiled modules, and answers the shell's `/@jac/entry` with the space's
@@ -500,8 +500,8 @@ each time it bundles, so it is never among the tree's packages. It:
   ([Building apps](building.md));
 - resolves a project file's import of one of the space's Jac modules: a `.ts` or `.js` file of
   the project that writes `import { tone } from "../tone.js";`, where `tone.jac` is a module of
-  the space, is given the module's forwarder in the compiled space, which `@jac/bundle.json`'s
-  `jac_modules` names (`{"tone.js": "tone.js"}`: the place in the project, the forwarder in the
+  the space, is given the module's file in the compiled space, which `@jac/bundle.json`'s
+  `jac_modules` names (`{"tone.js": "tone.js"}`: the place in the project, the file in the
   space), with or without its `.js` ([A project's own JavaScript](../interop/npm.md#a-projects-own-javascript)).
 
 A Vite configuration may set its own `root` when the space's `index.html` is not at the top of
@@ -513,7 +513,7 @@ project's root.
 ### Expo
 
 A hermes space's packages are its npm tree's (`[spaces.<space>] npm` in `jac.toml`), with `expo`,
-`react` and `react-native` among them, installed with `neojac install`. The build stops with a
+`react` and `react-native` among them, installed with `exojac install`. The build stops with a
 message when the space has no tree or its packages are not installed.
 
 The entry module's `app` function is the phone app's root component. The bundler writes the
@@ -526,27 +526,27 @@ written into the bundle from `[apps.<app>.remote]`. See [Hosts](hosts.md).
 directory's `android/`) built by Gradle with the bundle inside, so it needs no development
 server, and signed with the project's development key.
 
-- **The SDK** is the one `ANDROID_HOME` names, or the one neojac fetched: `neojac install`
-  fetches it into neojac's [store](../toolchain/store.md) once `jac.toml` accepts its licenses, and the build fetches the
+- **The SDK** is the one `ANDROID_HOME` names, or the one exojac fetched: `exojac install`
+  fetches it into exojac's [store](../toolchain/store.md) once `jac.toml` accepts its licenses, and the build fetches the
   platform, build tools and NDK the app asks for. It is built with a JDK: the one `JAVA_HOME`
-  names, or the one `neojac install` fetches with the SDK (Eclipse Temurin 21). Both are pinned
+  names, or the one `exojac install` fetches with the SDK (Eclipse Temurin 21). Both are pinned
   releases, checked against their digests. With no SDK the build makes the bundles alone, and
   says how to get the rest. Google publishes the SDK for Linux on x86_64 and for macOS.
 
   ```toml
   [android]
   licenses = "accepted"   # https://developer.android.com/studio/terms
-  emulator = true         # also fetch an emulator, for `neojac run`
+  emulator = true         # also fetch an emulator, for `exojac run`
 
   [apps.mobile]
   name = "diffwalker"                    # under its icon
   identifier = "dev.diffwalker.mobile"   # what Android installs it as
   ```
 
-- **`neojac run <app>`** installs the app on the Android phone or emulator that is connected
-  (starting the emulator neojac fetched when none is), and starts it. A space the app reaches at
+- **`exojac run <app>`** installs the app on the Android phone or emulator that is connected
+  (starting the emulator exojac fetched when none is), and starts it. A space the app reaches at
   `http://127.0.0.1:<port>` is this machine's port from the phone too (`adb reverse`), so the app
-  and a server run with `neojac run` on the same machine find each other.
+  and a server run with `exojac run` on the same machine find each other.
 - **Plain HTTP is allowed to an app whose remotes use it** (`http://...`): Android refuses
   cleartext to an installed app otherwise. A deployed app's remotes are `https://`, and it is not.
 - **The first build takes minutes**: Gradle fetches itself, the NDK and React Native's Android
@@ -554,7 +554,7 @@ server, and signed with the project's development key.
   changed runs nothing. Gradle is run without its daemon, so no build leaves a process behind.
 - **An `.ipa`** needs macOS and Xcode: run `expo run:ios` in the work directory.
 
-**The app as a page.** Under `neojac dev`, Expo's dev server serves the app to a browser too, at
+**The app as a page.** Under `exojac dev`, Expo's dev server serves the app to a browser too, at
 the address it serves a phone at, once the space's npm tree has the two packages Expo's web
 form is made of: `react-dom`, at the version of the tree's `react`, and `react-native-web`, at
 the version Expo's release goes with (`~0.21.0` with Expo 54).
@@ -568,7 +568,7 @@ react-dom = "19.1.0"
 react-native-web = "~0.21.0"
 ```
 
-[`neojac code`](../toolchain/code.md#a-phone-app) draws the app so, at a phone's size. It is the
+[`exojac code`](../toolchain/code.md#a-phone-app) draws the app so, at a phone's size. It is the
 app's web form: `sys.platform` and React Native's `Platform.OS` are `web`, each element is drawn
 by `react-native-web`, and a package that is native code alone has nothing behind it there. The
 two packages are no part of the app a phone installs.
@@ -590,7 +590,7 @@ interface_ver = 1
 
 [bundler]
 build = "bundle.mjs"           # the script that bundles a space
-serve = "bundle.serve.mjs"     # the one that serves it under `neojac dev`; may be left out
+serve = "bundle.serve.mjs"     # the one that serves it under `exojac dev`; may be left out
 settings = ["minify"]          # the settings a project may give it
 ```
 
@@ -606,7 +606,7 @@ plugin = "bundle"
 minify = true
 ```
 
-The build runs `build` as `neojac node tools/bundle/bundle.mjs <job>`. The job is a JSON file:
+The build runs `build` as `exojac node tools/bundle/bundle.mjs <job>`. The job is a JSON file:
 
 | Field | Is |
 |---|---|
@@ -614,8 +614,8 @@ The build runs `build` as `neojac node tools/bundle/bundle.mjs <job>`. The job i
 | `top` | The project's root |
 | `tree` | The directory of the space's npm tree (`eco/web`), where its packages are installed and a bundler runs; `""` when the project has none |
 | `work` | The space's work directory |
-| `src` | The space's compiled modules, with `@jac/bundle.json` (its entry, the aliases of its imports, the spaces it reaches, and `jac_modules`, the forwarder of each Jac module a project file imports, by the place it stands at) |
-| `dist` | Where to write the bundle |
+| `src` | The space's compiled modules, with `@jac/bundle.json` (its entry, the aliases of its imports, the spaces it reaches, and `jac_modules`, the emitted file of each Jac module a project file imports, by the place it stands at) |
+| `dist` | A staging directory for the complete bundle. Create it and write the files to deliver there. |
 | `public` | Files to serve beside it (the space's wasm modules) |
 | `base` | The space's `base` |
 | `bundler` | The plugin's name |
@@ -624,15 +624,26 @@ The build runs `build` as `neojac node tools/bundle/bundle.mjs <job>`. The job i
 | `entry` | The entry module's path from the project's root, without `.jac` |
 | `remotes` | Where each space it calls is, from `[apps.<app>.remote]` |
 
-A bundler that exits with a status other than 0 fails the build. One that writes
-`bundle-read.json` in `work` is run again only when what it read changes; one that does not is
-run on every build ([Building apps](building.md)).
+The compiler stages each selected WebAssembly module in `public/static` as
+`<space>.wasm`, along with `<space>.pausing.wasm` when needed. A declared file
+group uses `<space>.files/` and its `<space>.files.json` index. Keep plugin
+assets at distinct paths. When a space or file leaves the build, the compiler
+removes only matching files from its previous verified inventory. It leaves
+other plugin files in place.
+
+A bundler that exits with a status other than 0 fails the build. The compiler places the
+completed directory after the bundler succeeds. Use paths relative to the bundle in
+generated files so they keep working after placement.
+
+Write [`bundle-read.json`](building.md#rebuilds) in `work` to describe every input.
+The compiler can then reuse a verified bundle for those inputs. A bundler that omits
+the report runs on every build.
 
 A setting that is not among the plugin's `settings` is E5158, at its line of `jac.toml`.
 
 A bundler can also serve its space while the app is worked on
-([`neojac dev`](building.md#working-on-an-app)), with the script its `serve` names.
-`neojac dev` starts it once, as `neojac node tools/bundle/bundle.serve.mjs <job>`, and stops it
+([`exojac dev`](building.md#working-on-an-app)), with the script its `serve` names.
+`exojac dev` starts it once, as `exojac node tools/bundle/bundle.serve.mjs <job>`, and stops it
 with SIGTERM. Its job is the bundler's,
 with three more fields:
 
@@ -642,14 +653,14 @@ with three more fields:
 | `listen` | The address to serve the page at |
 | `app` | The URL of the app's program, to pass on what is not the page's; `""` when the app has no program |
 
-It serves the compiled modules in `src`, which neojac writes again as their sources change. A
-bundler with no `serve` bundles under `neojac dev` as it does in a build.
+It serves the compiled modules in `src`, which exojac writes again as their sources change. A
+bundler with no `serve` bundles under `exojac dev` as it does in a build.
 
 A bundler of a space that is no browser's says when what it serves is a page a browser shows
 too, with `web`: the npm packages that takes of the space's tree, none (`web = []`) where it
-takes none. `neojac dev` then says whether the space has them
-([`NEOJAC_DEV_TO`](building.md#working-on-an-app)), and a tool that runs it shows the app as that
-page, as [`neojac code`](../toolchain/code.md#a-phone-app) does a phone app. Expo's is
+takes none. `exojac dev` then says whether the space has them
+([`EXOJAC_DEV_TO`](building.md#working-on-an-app)), and a tool that runs it shows the app as that
+page, as [`exojac code`](../toolchain/code.md#a-phone-app) does a phone app. Expo's is
 `web = ["react-dom", "react-native-web"]`.
 
 ## What is rejected

@@ -6,8 +6,8 @@ grammar: test_decl
 # Tests
 
 A `test` block is a declaration that holds checks of the module's code. A program built from the
-module leaves its tests out; `neojac test` builds and runs them. This page is the declaration; the
-command, its options and its output are in [test](../toolchain/test.md) (`neojac docs test`).
+module leaves its tests out; `exojac test` builds and runs them. This page is the declaration; the
+command, its options and its output are in [test](../toolchain/test.md) (`exojac docs test`).
 
 ## Syntax
 
@@ -36,7 +36,7 @@ test "doubling zero" {
   module's test annex (`X.test.jac` beside `X.jac`, or `test/X.test.jac`; see
   [Modules](modules.md#annexes)). It cannot be written inside a function (E0013) or an archetype
   (E0046).
-- **Its name is the string after `test`**, which `neojac test` reports and `-k` selects by. The name
+- **Its name is the string after `test`**, which `exojac test` reports and `-k` selects by. The name
   may be any text, and may be left out: a test without one has the empty name. Names need not be
   unique. A name may be written as several literals side by side, which are joined:
   `test "adds one " "and one" {` is the test `adds one and one`.
@@ -44,15 +44,15 @@ test "doubling zero" {
   its assignments make locals of its own, and it sees the module's globals, functions and imports.
   A test annex sees the module's names without importing them. Beside its tests an annex may
   declare what they use (functions, types, `impl`s, globals and imports of its own), which
-  `neojac check` and `neojac test` check with the module and `neojac build` leaves out. In a
+  `exojac check` and `exojac test` check with the module and `exojac build` leaves out. In a
   Rust crate an annex also names the crate's dev-dependencies ([Rust modules](../interop/rust-modules.md)).
 - **A test passes when its body ends.** It fails when an exception leaves it: a failed `assert`
-  (an `AssertionError`, whose message `neojac test` shows), or any other exception.
-- **A test is type-checked like the rest of the module** by `neojac check` and `neojac test`.
-  `neojac build`, which leaves tests out of the program, does not check them.
+  (an `AssertionError`, whose message `exojac test` shows), or any other exception.
+- **A test is type-checked like the rest of the module** by `exojac check` and `exojac test`.
+  `exojac build`, which leaves tests out of the program, does not check them.
 - A docstring may precede a test, as it may any declaration.
 
-`neojac test` runs each test in a process of its own: the module's code (its globals and plain
+`exojac test` runs each test in a process of its own: the module's code (its globals and plain
 `with entry` blocks, not `with entry:__main__`) runs first, then the one test. A global one test
 changes is as the module's code left it for every other test, so a test depends on no test before
 it, and the tests of a module run at the same time. Output a test prints is shown only when it
@@ -79,7 +79,7 @@ test "another test's calls are not counted" {
 ```
 
 ```sh
-neojac test calls.jac
+exojac test calls.jac
 ```
 
 ```text
@@ -91,12 +91,12 @@ calls.jac: 2 passed
 A program's main code belongs in `with entry:__main__` when its module has tests. The two kinds of
 entry block run at different times:
 
-| Block | Built as the program | Imported by another module | Under `neojac test` |
+| Block | Built as the program | Imported by another module | Under `exojac test` |
 |---|---|---|---|
 | `with entry` | runs | runs | runs, before the tests |
 | `with entry:__main__` | runs | does not run | does not run |
 
-A test annex's `with entry` runs under `neojac test` too, and its `with entry:__main__` never runs:
+A test annex's `with entry` runs under `exojac test` too, and its `with entry:__main__` never runs:
 a program built from the module leaves the annex out. So keep in a plain `with entry` only the
 setup the tests rely on, and put what the program does when it is run, its printing, its reading
 of arguments and input and its work, in `with entry:__main__`:
@@ -126,14 +126,14 @@ test "a pen and ink" {
 total: 700
 ```
 
-Built and run, the program fills `prices` and prints the total. `neojac test prices.jac` fills
+Built and run, the program fills `prices` and prints the total. `exojac test prices.jac` fills
 `prices` and runs the test, and prints nothing of the program's own:
 
 ```text
 prices.jac: 1 passed
 ```
 
-See [Modules](modules.md#module-code-with-entry) (`neojac docs modules`) for entry blocks.
+See [Modules](modules.md#module-code-with-entry) (`exojac docs modules`) for entry blocks.
 
 ## `assert` in tests
 
@@ -178,7 +178,7 @@ with entry {
 
 - A test is a language declaration, not a function found by its name, so it needs no `test_` prefix
   and no test framework. Its name is any string.
-- The test blocks of the program's main module are not part of the program `neojac build` makes.
+- The test blocks of the program's main module are not part of the program `exojac build` makes.
 - The reference design's form with a name written as an identifier, `test adds_up {`, is refused (E0001): a test's
-  name is a string, `test "adds up" {`. `neojac fmt --fix` does not
+  name is a string, `test "adds up" {`. `exojac fmt --fix` does not
   rewrite the old form; change it by hand.

@@ -5,7 +5,7 @@ keywords: host, hosts, native space, wasm, wasm space, node space, cpython space
 # Hosts
 
 A space's host, written after its name in the archwire (`space api: native { ... }`), says what
-its code is compiled to and where it runs ([the archwire](archwire.md), `neojac docs graph spaces`).
+its code is compiled to and where it runs ([the archwire](archwire.md), `exojac docs graph spaces`).
 The language is the same on every host; what a host provides around it, and what it cannot run
 yet, differs. A host is one of seven words; any other is E1226.
 
@@ -24,9 +24,9 @@ A program means the same on every host, but for the differences listed under
 
 ## native
 
-A native space is compiled as any neojac program is. It reaches C libraries, Python packages
+A native space is compiled as any exojac program is. It reaches C libraries, Python packages
 through CPython embedded in the program, and npm packages through Node embedded in the program
-(see the interop pages: `neojac docs search interop`).
+(see the interop pages: `exojac docs search interop`).
 
 An app's program is its native space's `entry`: that module's `with entry` code runs, and the
 program ends when it does. Serving the app and showing it in a window are things that code does,
@@ -79,7 +79,7 @@ functions of `svc`) and its page, and says where; `tool window` shows the page i
 
 | Call | Does | Returns |
 |---|---|---|
-| `serve(at: str = "", listening: Callable[[str], None] \| None = None)` | Serves the app as an app with no `entry` serves: its spaces' endpoints, its routes, its pages, signing in, its scheduled functions ([Serving a space](server.md)). `at` is where it listens, a host and a port (`127.0.0.1:0` for a free port); with none, the app's own address, `JAC_<APP>_LISTEN`, else `127.0.0.1:8000`. Under `neojac dev`, where `neojac dev` says, whatever `at` is. In the run that serves a window, where the window's is, whatever `at` is (below) | Once `stop_serving()` is called and the calls being answered are answered; until then the program serves. `listening` is called with the address it listens at, its port chosen (`127.0.0.1:52711`), once it listens and before it answers a call; with no `listening`, the program prints `listening on http://<address>/` there |
+| `serve(at: str = "", listening: Callable[[str], None] \| None = None)` | Serves the app as an app with no `entry` serves: its spaces' endpoints, its routes, its pages, signing in, its scheduled functions ([Serving a space](server.md)). `at` is where it listens, a host and a port (`127.0.0.1:0` for a free port); with none, the app's own address, `JAC_<APP>_LISTEN`, else `127.0.0.1:8000`. Under `exojac dev`, where `exojac dev` says, whatever `at` is. In the run that serves a window, where the window's is, whatever `at` is (below) | Once `stop_serving()` is called and the calls being answered are answered; until then the program serves. `listening` is called with the address it listens at, its port chosen (`127.0.0.1:52711`), once it listens and before it answers a call; with no `listening`, the program prints `listening on http://<address>/` there |
 | `stop_serving()` | Ends the serving: the app stops taking calls, and gives each call it is answering up to 10 seconds to be answered. It may be called from anywhere in the program: an endpoint, a scheduled function, another thread | At once. `RuntimeError` where nothing serves |
 | `show(path: str = "", args: list[str] \| None = None)` | Shows the app's page in a window ([Desktop apps](#desktop-apps)), served by a second run of the program, its server, with `args` for its arguments, else the window's own. `path` is the page's path from `/`, which may carry a query and a `#fragment`; with none, the page of the browser space the app runs, else of the first it serves | When the window is closed, its server ended |
 
@@ -132,7 +132,7 @@ WebAssembly for `wasm32-wasi`. It is one of two things, by whether it has an `en
 | The space | Is | Its page |
 |---|---|---|
 | `space calc: wasm { calc; }` | A library of its `:pub` functions | A browser space of the project's, whose pages call them |
-| `space web: wasm { entry main; }` | A program: its `with entry` code | A canvas, which is the program's window: in a page neojac makes, or in a page of a browser space the app serves beside it ([below](#a-program-in-a-page)) |
+| `space web: wasm { entry main; }` | A program that runs its `with entry` code | A [generated page or the app’s own browser space](#a-program-in-a-page) |
 
 A page loads a library and calls its functions as it calls any other space's, with `await`:
 
@@ -182,18 +182,22 @@ def:pub page(a: str, b: str) -> JsxPage {
 
 `/sum/2/3` shows `2 + 3 = 5`. The call runs in the browser: nothing goes to the server.
 
+- Calling an exported Wasm function from Jac in the browser returns a coroutine.
+  Use `await add(int(a), int(b))` to get its result or pass the call to
+  `asyncio.create_task` to schedule it. The module loads when the first
+  coroutine runs. Each call can be awaited once.
 - The app lists the wasm space under `serve`, beside the browser space whose pages call it. Its
   module is in the bundle as `static/<space>.wasm`, which the page loads from under its own
   space's `base` (`/game/static/<space>.wasm` for a page at `/game/`). A space whose module
   calls anything of its host has a second module beside it, `static/<space>.pausing.wasm`, for
   a browser that cannot suspend one
   ([below](#what-a-wasm-space-takes-from-its-page)).
-- An app may serve and run nothing: it is then neojac's server alone, serving its pages.
+- An app may serve and run nothing: it is then exojac's server alone, serving its pages.
 - A wasm space cannot be in `run` beside native spaces (E5090). A desktop app may run one beside
   its browser space.
 - A wasm space whose patterns name no module is E5090.
 - What the `wasm32-wasi` target cannot build is refused as it is for any program built with
-  `--target wasm32-wasi` (see `neojac docs build`).
+  `--target wasm32-wasi` (see `exojac docs build`).
 
 ### What a wasm space takes from its page
 
@@ -228,6 +232,7 @@ binds the host before its first call of the space, which is when the module is l
   | Its files | `host.files`, each file's path with its bytes. A page written in Jac gives a dict of `bytes`; the host holds it as a `Map` of `Uint8Array`s from when it is bound. Paths are from `/`, written without it: `/assets/pak0.pak` is `assets/pak0.pak` |
   | Its directories | Every directory a file's path passes through, and each path in `host.dirs`, a `Set`, for one that holds nothing yet |
   | `os.environ` | `host.env`, an object of strings |
+  | `sys.argv` | `wasm`, then the strings of `host.args`, an array |
 
   A file the module writes, renames or removes is written, renamed or removed in `host.files`,
   where the page reads it; nothing is kept when the page goes. With no host, or a host with no
@@ -236,10 +241,12 @@ binds the host before its first call of the space, which is when the module is l
   as `OSError`.
 - **A library the project provides is not the host's, and neither is a C module.** A
   [library the project provides](../interop/c-libraries-linking.md#a-library-the-project-provides)
-  is an archive built with [`neojac cc -target wasm32-wasi`](../interop/c-and-cpp.md), and a
+  is an archive built with [`exojac cc -target wasm32-wasi`](../interop/c-and-cpp.md), and a
   [C module](../interop/c-modules.md) is compiled with the program; both are linked into the
-  module. What they leave undefined, the host gives by name, as it gives an import block's
-  functions.
+  module. What they leave undefined in a library, the host gives by name, as it gives an import
+  block's functions. The C of a [program](#a-program-in-a-page) says which functions are the
+  host's, and any other name left undefined fails the link:
+  `__attribute__((import_module("env"), import_name("beep"))) void beep(int hz);`.
 - **An `async` function of the host answers later.** The module is suspended in the call until
   the function's promise settles, and the page goes on meanwhile: its events run, its frames are
   drawn. So a module can wait for its page, for the next frame, a time, a file still on its way:
@@ -252,18 +259,17 @@ binds the host before its first call of the space, which is when the module is l
   ```
 
   **Where the browser can suspend a module, it does**: WebAssembly's JavaScript Promise
-  Integration, which Chrome and Edge have. **Where it cannot, the module pauses itself.**
-  Safari has no Promise Integration, and neither has the web view a desktop app's window is on
-  macOS and Linux, [`neojac code --window`](../toolchain/code.md#in-a-window-of-its-own) and
-  the app Neojac among them. There the page loads the space's other module,
-  `static/<space>.pausing.wasm`, which an app's build writes beside the first: the same module,
+  Integration, which Chrome, Edge and the web view of macOS 27.2 have. **Where it cannot, the module pauses itself.**
+  Older versions of Safari have no Promise Integration, and neither has the web view a desktop app's window
+  is on Linux or an older macOS. There the page loads the space's other module,
+  `static/<space>.pausing.wasm`, which an app's build writes beside the first, and `exojac dev` makes when a browser first asks for it: the same module,
   rewritten so that at a call of its host it can unwind its own stack into its memory and
   return to the page, and rewind to that call when the answer has come. Nothing is asked of the
   program, and it is the same program in both. What differs in the module that pauses itself:
 
   | What | In the module that pauses itself |
   |---|---|
-  | Its size | Larger: about a seventh for a small raylib program |
+  | Its size | Includes the code that unwinds and restores calls around a suspension |
   | Its speed | The code on the way to a call of the host checks after each call whether the module is unwinding, so it is somewhat slower; code that calls nothing of the host is as it was |
   | A tail call (`return tail`) | A call and a return: each uses a frame of the stack, so recursion that leans on tail calls to go on without end runs out of stack there |
   | How deep it may be when it waits | Its unwound stack is kept in a mebibyte of its memory. A module more deeply in its calls than that stops, saying `the wasm space was too deep in its calls to pause for its host` |
@@ -273,18 +279,18 @@ binds the host before its first call of the space, which is when the module is l
   `one call of a space waits at a time`.
 
   A space whose module calls nothing of its host has nothing to wait for and one module, which
-  every browser loads. A module built by a neojac from before the second one was built says so
+  every browser loads. A module built by an exojac from before the second one was built says so
   in a browser that cannot suspend it (`nor was the space built to pause itself: build its app
-  again with this neojac`).
+  again with this exojac`).
 
 ### A program in a page
 
-A wasm space with an `entry` is a program. An app that serves it has a page for it, which
-neojac makes: one canvas, and the program's `with entry` code run on it. With
-[raylib](../library/raylib.md) (`neojac docs raylib`) one module is a desktop program and that
-page:
+A Wasm space with an entry runs as a program. If the app serves no browser space,
+exojac generates a page that loads the program’s files, runs its entry and reports
+completion or an error. The program’s `print` output goes to the browser console.
 
-`archwire.jac`:
+For example, these spaces in `archwire.jac` run the same `main.jac` on the desktop
+and in a page.
 
 <!-- example: not checked: an archwire is one file of a project -->
 ```jac
@@ -292,178 +298,49 @@ graph spaces {
     space desktop: native { entry main; }
     space web: wasm { entry main; }
 
-    app game { run desktop; }
+    app local { run desktop; }
     app page { serve web; }
 }
 ```
 
-`main.jac`:
+List any files that `main.jac` opens in `jac.toml`.
 
-<!-- example: not checked: it opens a window -->
+```toml
+[spaces.web]
+files = ["assets", "levels/one.txt"]
+```
+
+Each path starts at the project root. A directory includes all its contents. The build
+puts them under `static/web.files/` relative to the page’s base. The program opens
+them by the same paths it uses on the desktop. Paths outside the project, missing
+paths and lists on spaces other than browser spaces or Wasm programs produce E5158.
+See [files a browser page serves](pages.md#files-a-page-serves).
+
+If the app also serves a browser space, its page starts the program. Load the files
+with `program_files`, supply the [host](#what-a-wasm-space-takes-from-its-page) and
+await `run_program` once. Here the page adds a file and an environment variable.
+
+<!-- example: not checked: a browser space and a served Wasm program share an app -->
 ```jac
-"""The game's loop: a line of text drawn each frame until the window is closed."""
-
-import from raylib {
-    BeginDrawing,
-    ClearBackground,
-    CloseWindow,
-    DrawText,
-    EndDrawing,
-    InitWindow,
-    RAYWHITE,
-    DARKGRAY,
-    WindowShouldClose,
-}
+import from "@jac/wasm_host" { program_files, run_program }
 
 with entry {
-    InitWindow(800, 450, "hello");
-    while not WindowShouldClose() {
-        BeginDrawing();
-        ClearBackground(RAYWHITE);
-        DrawText("the same loop, in a window and in a page", 190, 200, 20, DARKGRAY);
-        EndDrawing();
-    }
-    CloseWindow();
-}
-```
-
-```sh
-neojac run game       # a window
-neojac dev page       # a page, rebuilt as the source changes
-```
-
-- **The loop is the one a desktop program writes.** `EndDrawing` waits for the page's next
-  frame, and `WaitTime` for its time, each as an async function of the host: the program never
-  hands its loop to the page as a callback. It does so in every browser: where one cannot
-  suspend a module, Safari for one, the page loads the module built to
-  [pause itself](#what-a-wasm-space-takes-from-its-page).
-- **The page is at the space's `base`** (`/` unless `[spaces.<name>] base` says another), with
-  the title `[spaces.<name>.document]` gives it until the program names its window. `neojac
-  code` shows it in the app's card as it shows any page.
-- **The page's keyboard is the program's.** The canvas has the focus whenever the page has it:
-  when the program opens its window, after a click beside the canvas, and when the page is
-  given the focus again, as a frame is by the page that holds it (`neojac code`'s app card,
-  made wide or narrow). No click on the canvas is needed for the program to hear a key.
-- **When the entry code ends, the page says so** (`The program ended.`), and a program that
-  stops on an error says the error.
-- **The page's files are the module's own `/`, which starts with what `jac.toml` lists for the
-  space.** A program that opens a file of the project (`LoadTexture("assets/hero.png")`,
-  `open("levels/one.txt")`) finds it beside the desktop program, and in the page where the
-  project says the space carries it:
-
-  ```toml
-  [spaces.web]
-  files = ["assets", "levels/one.txt"]
-  ```
-
-  Each is a file or a directory of the project, a path from its top, and a directory is carried
-  whole. The build puts them beside the page (`static/<space>.files/`, under the space's `base`),
-  and the page fetches every one before the program's entry runs, saying how many it has, so the
-  program opens them by the paths it uses on a desktop. A file that is not listed is not there. A path that names
-  nothing, or leads out of the project, and a list for a space that is neither a wasm space with
-  an entry nor a browser space, whose page serves its files at the same place
-  ([Pages](pages.md#files-a-page-serves)), are E5158. A page of the project's own takes them with `program_files`, and may add
-  its own (below).
-
-**A page of the project's own** hosts the program where it has more to show than a canvas, or
-more to give the program than the project's files. The program is written as it is for any
-page, `space web: wasm { entry main; }`. An app that serves a browser space beside it makes no
-page for the program: the browser space's page gives it a canvas and starts it.
-
-<!-- example: not checked: an archwire is one file of a project -->
-```jac
-graph spaces {
-    space desktop: native { entry main; }
-    space web: wasm { entry main; }
-    space front: browser { entry front; }
-
-    app game { run desktop; }
-    app site { serve front, web; }
-}
-```
-
-`front.jac`:
-
-<!-- example: not checked: a module of a browser space, in an app that serves a wasm space -->
-```jac
-"""The game's page: the canvas the program runs on, and what it says when the program ends."""
-
-import from "@jac/runtime" { mount }
-import from "@jac/wasm_host" { canvas_host, program_files, run_program }
-
-async def start {
     files = await program_files("web");
-    files["saves/last.txt"] = b"level 3";
-    host = canvas_host(
-        document.getElementById("game"), {"files": files, "env": {"PLAYER": "pip"}}
-    );
+    files["added.txt"] = b"radish";
+    host = {"files": files, "env": {"GIVEN": "hello"}};
     await run_program("web", host);
-    document.getElementById("said").textContent = "Thanks for playing.";
-}
-
-def Page -> JsxElement {
-    return <main><canvas id="game" /><p id="said" /></main>;
-}
-
-with entry {
-    mount(lambda -> any { return <Page />; }, document.getElementById("root"));
-    await start();
 }
 ```
 
-- **`run_program(space, host)` runs the space's entry code on the host**, once for a page. It
-  settles when that code has ended, and is refused with what stopped it when it did not end by
-  itself. The space is named as the archwire names it.
-- **`program_files(space)` fetches the files `jac.toml` lists for the space**, each path with
-  its bytes, as the page neojac makes does. The page adds what the project does not hold: a
-  file its user chose, or one a native space of the app serves.
-- **The same `main` is the desktop program.** A module of its own that holds the loop for the
-  page is not needed, and a function of a library space that loops still works as any function
-  does.
-
-`canvas_host(canvas, options)` is a host as above, with these options:
-
-| Option | Is |
-|---|---|
-| `files` | The module's files: each path with its bytes, a dict in Jac |
-| `env` | Its environment, an object of strings |
-| `sized(width, height)` | Told the size of a window that is not the page's to lay out, when the program opens it and when it changes it |
-| `titled(title)` | Told the window's title |
-
-`host.close()` stops telling the module what its user does, once its program has ended.
-
-**What raylib's window is in a page:**
-
-| In the program | In the page |
-|---|---|
-| `InitWindow(width, height, title)` | The canvas, `width` by `height` pixels. The page neojac makes scales it to fit, keeping its shape |
-| `FLAG_WINDOW_RESIZABLE` | The canvas is as large as the page lays it out, and `IsWindowResized` says when that changes |
-| `FLAG_WINDOW_HIGHDPI` | The canvas is drawn at the display's pixels, as many to each of the page's as the browser's device pixel ratio, and shown at the window's size. The window's size (`GetScreenWidth`), the pointer and the touches are in the page's pixels, `GetRenderWidth` is the canvas's, and `GetWindowScaleDPI` is the ratio, which follows the page as it is zoomed or moved to another screen: `IsWindowResized` says when it changes. A page in fullscreen keeps it, where a desktop's fullscreen drops it. Without the flag the canvas is the window's pixels, and `GetWindowScaleDPI` is 1 |
-| `SetWindowSize` | Resizes a canvas that is not resizable |
-| Keys, the pointer, its buttons and the wheel | The canvas's, while it has the focus: a click gives it |
-| Touches: `GetTouchPointCount`, `GetTouchPosition`, `GetTouchPointId`, and the gestures | The canvas's, and the page neither scrolls nor zooms under them. The first touch is also the pointer, with its left button down, as on raylib's Android, and the pointer is a touch to the gestures, as on a desktop |
-| `SetMouseCursor`, `HideCursor`, `ShowCursor` | The canvas's pointer, each of raylib's shapes as its CSS cursor |
-| `DisableCursor` | The pointer is hidden, captured at the user's next click, and let go by Escape |
-| `ToggleFullscreen` | The canvas fills the screen, where the browser allows it: soon after a key or a click |
-| `SetTargetFPS` | The program waits out the rest of each frame's time. With none, a frame is the display's |
-| Sound | The page's audio output, which a browser starts at the user's first key or click |
-| Files | The host's `files`, in the page's memory: what the program writes is there until the page is loaded again, and is kept nowhere else |
-| `SetClipboardText`, `GetClipboardText` | The browser's clipboard, which the program waits for. A browser writes it for a page that has the focus, and reads it for one whose user allows it, asking them first where they have not said; the program waits for their answer. Where the browser refuses, the log says why, and `GetClipboardText` answers `NULL` (`None`), as a window that finds no text does |
-| `OpenURL` | A tab or window of its own, where the browser allows it: soon after a key or a click. A URL with a `'` in it, as on a desktop, and one that is a script (`javascript:`) are not opened; the log says so, and says where the browser opened nothing |
-| `IsFileDropped`, `LoadDroppedFiles` | Files and folders dropped on the canvas, put in the host's `files` under `/dropped/<n>/`, a directory for each drop, where the program reads them at the paths it is given |
-| `GetKeyName` | The name the browser's map of the keyboard's layout gives the key (`navigator.keyboard`: Chrome and Edge have one), read as the window opens and when the page is given the focus again. In a browser that has none, Firefox and Safari, `""` |
-| Gamepads | The browser's, up to four: `IsGamepadAvailable`, the buttons, the sticks and the triggers answer for each, by raylib's own names where the browser knows the gamepad's layout (its `standard` mapping), and by the gamepad's own numbering where it does not. `GetGamepadName` is the name the browser gives. `SetGamepadVibration` shakes one that can be shaken |
-| Monitors, the window's place, icon and opacity | Not there: each answers as a window with none does |
-
-A browser shows a page a gamepad only once its user has pressed a button of it, so
-`IsGamepadAvailable` is false until then. A page shown in a frame of another site has the
-gamepads, the clipboard and the map of the keyboard's layout where the frame allows them
-(`allow="clipboard-read; clipboard-write; keyboard-map; gamepad"`), as the App card of
-[`neojac code`](../toolchain/code.md) does.
+An optional second argument to `program_files` receives the number loaded and
+the total after each download. `run_program` starts the program anew each time. It returns when the
+program ends and raises when the program exits with a failure or stops with an exception. A game is
+played by [`jacgame.player`](../games/index.md#in-a-page-jacgameplayer), which gives its program
+the page's canvas, input and sound.
 
 ## node
 
-A node space is Jac compiled to JavaScript and run on Node, the one neojac ships. Its imports
+A node space is Jac compiled to JavaScript and run on Node, the one exojac ships. Its imports
 resolve as Node resolves them, under Node's `node` condition, so it can use Node's built-in
 modules and the project's npm packages:
 
@@ -546,7 +423,7 @@ there instead, and in a page the browser's own ([JavaScript in a browser space](
 
 ## cpython
 
-A cpython space is Jac lowered to Python and run on CPython, the one neojac ships. Its code is
+A cpython space is Jac lowered to Python and run on CPython, the one exojac ships. Its code is
 compiled to CPython's code objects with the `.jac` file as their file, so a traceback points at
 the Jac source:
 
@@ -583,9 +460,11 @@ What differs from a native space:
   where its statement stands, among the module's `with entry` code. One that module code above it
   calls is made just above that code, and one a global's value or another module's code reaches
   is made with the module. So `importlib.reload` of a module runs its code again as Python does: a
-  `def` below code that raises is left as it was, one above it made anew. Natively and on a
-  JavaScript host every declaration is made before any of the module's code. The space's
-  loader supplies a `__spec__` for modules loaded at startup and for those first loaded by
+  `def` below code that raises is left as it was, one above it made anew. Native code makes declarations before the module's entry blocks.
+  On a JavaScript host, functions and globals with inert initializers such as `None`
+  are available before entry blocks. Initializers that execute code and
+  [classes over values](../interop/npm.md#a-class-over-a-value) run in source
+  order with those blocks. The Python space's loader supplies a `__spec__` for modules loaded at startup and for those first loaded by
   an import. Both support `importlib.reload`.
 - **A module is a value**: a name bound to a module, or a submodule named through its package, is
   Python's module object, so `getattr(m, "f")`, `vars(m)` and `mock.patch.object(m, "f", ...)`
@@ -605,7 +484,7 @@ thread of its own, its graph kept in SQLite, accounts and `:prot`, `by`, schedul
 and jobs. A call it makes of another space blocks until the reply, and a stream it calls is read
 with `for`, as in a native one ([Crossings](crossings.md)).
 
-`neojac emit-py <space> -o <dir>` writes a cpython space's code objects and, in `<dir>/py/`, each
+`exojac emit-py <space> -o <dir>` writes a cpython space's code objects and, in `<dir>/py/`, each
 Jac module as Python source. Python files kept in the project travel with the space at their
 import paths under `<dir>/`, with their source encoding and line endings intact. The compiler
 follows the project's import wires through these files and includes package initializers. A
@@ -701,7 +580,7 @@ def:pub app -> JsxElement {
   body to read as it arrives, so the stream is read from an `XMLHttpRequest`'s progress.
 - Its bundler is Expo, and its artifact is `dist/<app>/`: the app's bundles for Android and iOS,
   and `<app>.apk`, the app an Android phone installs, where the Android SDK is at hand.
-  `neojac run <app>` puts it on a connected phone or an emulator and starts it
+  `exojac run <app>` puts it on a connected phone or an emulator and starts it
   ([UI plugins and bundlers](ui-bindings.md#expo)).
 
 ## Desktop apps
@@ -745,7 +624,7 @@ height = 600
 - Where the window cannot be shown, the app says why and ends with status 1.
 - Its build is what its platform installs: a Debian package, a setup program or a disk image in
   `dist/`, of its program with its pages inside it ([Installing a desktop app](installing.md)).
-  `neojac run` and `neojac dev` run the program itself.
+  `exojac run` and `exojac dev` run the program itself.
 
 `[apps.<app>.window]`:
 
@@ -810,7 +689,7 @@ api = "https://api.example.com"
 local_users = true
 ```
 
-- `neojac build desk` makes one program that is either. It starts as `default`, the first
+- `exojac build desk` makes one program that is either. It starts as `default`, the first
   listed: the pages' calls of `api` are forwarded to `https://api.example.com`. As `local` it
   runs `api` itself, and keeps its graph and accounts in the app's data directory
   ([An app's data](data.md)).
@@ -855,12 +734,12 @@ defect.
 | `cpython` | `list[int]` is CPython's alias of `list`, so `type([1]) is list[int]` is `False`; natively `True` |
 | `cpython` | An `assert`'s message may be any object, as Python's may: `assert ok, (n, "small")` raises `AssertionError` with the tuple. Natively the message is a `str` (E1001) |
 | `cpython` | `del` of a module's own global, function or imported name deletes it, as Python's `del` does ([Variables](../language/variables.md#del)); natively it is E0083 |
-| `cpython`, `node`, `browser`, `hermes` | A class declared in a code body (a function, a method, a `with entry` block) is made where its statement runs, a new class each time, as Python makes one ([A class in a code body](../interop/python-classes.md#a-class-in-a-code-body)); natively it is E5176, and a class is declared at a module's top level. In a cpython space its methods may read the body's names, as Python's closure does. A JavaScript host accepts a local base of type `any` but refuses a method or field that captures a local (E5177) |
+| `cpython`, `node`, `browser`, `hermes` | A class declared in a code body (a function, a method, a `with entry` block) is made where its statement runs, a new class each time, as Python makes one ([A class in a code body](../interop/python-classes.md#a-class-in-a-code-body)); natively it is E5176, and a class is declared at a module's top level. Its methods and its attributes' values may read the body's names, as a closure does. On a JavaScript host its base may be a local of type `any`, and the default of an `obj`'s field reads no local (E5177) |
 | `node`, `browser`, `hermes` | A dict whose keys change under a loop over it, its size the same, is walked as JavaScript walks a `Map`: on, past a removed key and through an added one, where native code raises `dictionary keys changed during iteration` for a key removed from the middle. A change of size raises `dictionary changed size during iteration`, as on every host |
 | `node`, `browser`, `hermes` | A whole float held in an `any` is an int: `a: any = 2.0` prints `2`, `-0.0` prints `0`, and `[1, "two", 3.0]` of anys prints `[1, 'two', 3]`. A `float`-typed value prints as natively (`2.0`) |
 | `node`, `browser`, `hermes` | An `int` is a JavaScript number ([Numbers](../language/numbers.md)) |
 | `node`, `browser`, `hermes` | What `math` asks the C library for natively (`sin`, `exp`, `log`, `pow` and the like) is JavaScript's own there, and a result may differ from native code's in its last digit. `sqrt`, the functions of a float's bits (`frexp`, `nextafter`, `ulp`), `fsum`, `hypot` and the integer functions give the same |
-| `node`, `browser`, `hermes` | A `str` is JavaScript's UTF-16 text, which cannot hold a surrogate pair apart: a str literal that holds one, `"\ud83d\udc4d"`, two code points natively and on cpython as in Python, is refused (E5221), and two surrogates joined as the program runs (`chr(0xd83d) + chr(0xdc4d)`) are the one character they stand for, `"\U0001f44d"`, of length 1 ([Strings](../language/strings.md#str)). A lone surrogate is held as on every host: its `repr` escapes it (`'\ud83d'`), and encoding it raises `UnicodeEncodeError` but under `surrogatepass`. `neojac port` marks a Python literal containing two such code points as unresolved in a [draft](../toolchain/port.md) (E4005). It writes a lone surrogate with its escape |
+| `node`, `browser`, `hermes` | A `str` is JavaScript's UTF-16 text, which cannot hold a surrogate pair apart: a str literal that holds one, `"\ud83d\udc4d"`, two code points natively and on cpython as in Python, is refused (E5221), and two surrogates joined as the program runs (`chr(0xd83d) + chr(0xdc4d)`) are the one character they stand for, `"\U0001f44d"`, of length 1 ([Strings](../language/strings.md#str)). A lone surrogate is held as on every host: its `repr` escapes it (`'\ud83d'`), and encoding it raises `UnicodeEncodeError` but under `surrogatepass`. `exojac port` marks a Python literal containing two such code points as unresolved in a [draft](../toolchain/port.md) (E4005). It writes a lone surrogate with its escape |
 | `browser`, `hermes` | A `File` holds what the page has, and is sent when a call carries it: `File(source)` takes a `Blob` or bytes, and `read()` is awaited ([Files](files.md#in-a-page)) |
 | Every host but native and wasm | Owners, borrows and memory regions are checked, then erased: values are freed by the host's own collector, `region_of` gives `None`, and on a JavaScript host `__del__` never runs ([Memory](../language/memory.md), [Memory regions](../language/memory-regions.md)) |
 
@@ -874,4 +753,4 @@ defect.
 | E1220, E1221 | Text or a lowercase tag React Native does not show |
 | E5178 | JSX in a space whose `ui` plugin has no `[ui.jsx]` table |
 | E2356 | An app whose program imports `show` and that serves no page to show |
-| E5090 | In a node space: `:prot`, a walker endpoint. In a cpython space: `show`. In a node or wasm space: `serve` and `show`. In a cpython space: an import by path. In a node or wasm space: `File` and `@accepts` ([Files](files.md#by-host)). In an app: a wasm space in `run` beside native spaces, a wasm space naming no module, two cpython or two node spaces in one process, an app that neither runs nor serves a space, an app whose `profiles` hold no arrangement that runs every space the others run |
+| E5090 | In a node space: `:prot`, a walker endpoint. In a cpython space: `show`. In a node or wasm space: `serve` and `show`. In any space but a native one: `Agent`, `AgentSpec`, `Approval` and `NotSignedIn` ([A coding agent's answer](../language/agent.md)). In a cpython space: an import by path. In a node or wasm space: `File` and `@accepts` ([Files](files.md#by-host)). In an app: a wasm space in `run` beside native spaces, a wasm space naming no module, two cpython or two node spaces in one process, an app that neither runs nor serves a space, an app whose `profiles` hold no arrangement that runs every space the others run |
