@@ -43,7 +43,7 @@ and its link. A program built with them is an ordinary native program for its ta
   where it is written, and what the standard library would throw ends the program. Threads are
   not available there, so `std::thread` cannot start one.
 - WebAssembly has no shared libraries. C for a module that something else links, a
-  [wasm space](../apps/hosts.md#wasm) among them, is compiled with `-c` and archived with
+  [wasm space](../apps/wasm.md) among them, is compiled with `-c` and archived with
   `exojac ar`: `exojac cc -target wasm32-wasi -c tally.c -o tally.o`, then
   `exojac ar rcs libtally.a tally.o`. What wasi-libc emulates and WASI lacks (signals, `mmap`,
   `getpid`, process clocks) is declared once the source asks for it, as wasi-libc's headers say:

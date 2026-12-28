@@ -253,7 +253,7 @@ kill $API_PID
    desktop app (one that runs a browser space, or whose program calls `show()`) builds an
    installer instead: `exojac docs installing`. One with menus of its own, several windows or
    files dropped on them opens `webwindow` windows from its own `entry`, and so keeps no graph:
-   `exojac docs hosts`, "Desktop apps".
+   `exojac docs desktop app`.
 
 ## What a correct result looks like
 
@@ -283,8 +283,10 @@ kill $API_PID
 
 ## Where to look things up
 
-- `exojac docs apps/server`: endpoints, replies, streams, calls at once, signing in, `@restspec`,
-  `@limit`, `@schedule`, `@job`.
+- `exojac docs apps/server`: endpoints, replies, streams, calls at once, `@limit`, `@schedule`,
+  `@job`.
+- `exojac docs apps/signing-in`: `sign_in()` and the auth routes; `exojac docs accounts`: the
+  standard plugin's settings; `exojac docs apps/routes`: `@restspec` paths.
 - `exojac docs plugins`: what carries the graph, the callers, the requests and the model.
 - `exojac docs apps/data`: whose `root`, `root.shared`, `allroots()`, `jobj`, `commit()`, `--fresh`.
 - `exojac docs apps/building`: commands, artifacts, several arrangements of an app in one

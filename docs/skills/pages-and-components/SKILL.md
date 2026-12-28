@@ -249,12 +249,13 @@ Close the browser session and stop any server you started unless the user wants 
 
 ## Where to look things up
 
-- `exojac docs apps/pages`: routes, `*rest`, layout, `@jac/runtime`, `sign_in`, style sheets.
+- `exojac docs apps/pages`: routes, `*rest`, layout, `@jac/runtime`, style sheets.
+- `exojac docs sign_in`: signing in from a page, a page's own form, the auth routes.
 - `exojac docs component`: JSX forms, keys, refs (`Ref`), hooks, rules under Solid.
 - `exojac docs form`: fields bound to state, events, handlers that await, `onChange` under Solid.
 - `exojac docs apps/ui-bindings`: a space's `ui` and `bundler` plugins (`[spaces.<space>.ui]`, `[spaces.<space>.bundler.vite]` `config`) and its `base`.
-- `exojac docs host`: wasm spaces a page calls, desktop apps, their arrangements and local users
-  (`jacArrangement`, `sign_in`).
+- `exojac docs wasm`: wasm spaces a page calls. `exojac docs desktop app`: desktop apps, their
+  arrangements and local users (`jacArrangement`).
 - `exojac docs apps/browser-js`: the browser's globals, what a dict becomes where it is handed to
   JavaScript, exporting to `window`, `math`, promises and `asyncio` (`sleep`, `create_task` from
   a callback), a frame loop and listeners as an effect, `JsNull`.

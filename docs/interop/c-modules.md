@@ -3701,7 +3701,7 @@ freestanding C, compiled into it:
   once, for every exojac with the same Clang, every install of the toolchain and every copy of the
   project; a new exojac with the same Clang compiles no C again.
 - C modules build for every target [`exojac cc`](c-and-cpp.md) builds for. In a build for
-  `wasm32-wasi` (a [wasm space](../apps/hosts.md#wasm)) a module's C is compiled into the
+  `wasm32-wasi` (a [wasm space](../apps/wasm.md)) a module's C is compiled into the
   WebAssembly module and its archives are linked into it; what they leave undefined the page
   that hosts the module gives, by name. C++ is compiled there without exceptions
   ([C and C++](c-and-cpp.md)). `shared`, `prebuilt_shared` and `host` are refused (E5090), since a
