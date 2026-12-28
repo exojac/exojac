@@ -281,7 +281,10 @@ keys, Home or End to move, Enter to choose and Escape to return to the item.
 - **An Exojac whose windows a tool shows is one of its own.** Started where `JAC_DEV_FRAMED`
   names a tool ([A program's windows](#a-programs-windows)), as the App card starts it, it
   neither finds the Exojac that runs for you nor is found by it: its windows are that tool's
-  to draw, and it ends when the tool does.
+  to draw, and it ends when the tool does. It starts its own server for a project that one has
+  open already, so its page is the build being run. It keeps its own list of projects, and its
+  sessions in `.jac/arch-framed/`, so that it never writes to a session that is at work in the
+  other. Your agents and preferences are the same in both.
 - **The welcome is shown where a window has no project to show,** on an `exojac code --welcome`
   the app starts for it. A project opened from it takes its place in the window, and **File >
   Welcome** shows it there again.
@@ -997,8 +1000,8 @@ stashing wait until the agent finishes. **Stash all** includes untracked files, 
 outside a filtered view. Commit messages survive tab changes.
 
 Everything it does to the repository is a command of [`exojac git`](git.md) run in the project,
-and what the command said is shown when it is refused. It starts no `git` and no `gh` of the
-machine's, and needs neither.
+and what the command said is shown when it is refused. It starts no `git` of the
+machine's. It asks a `gh` that is there for its [sign-in](#signing-in-to-the-host), and needs neither.
 
 The head of the view says where the work is: the branch, and how far it is ahead of and behind
 the branch it follows, with what closes the distance: **Fetch**, **Pull**, **Push**, and for
@@ -1112,9 +1115,19 @@ a recording can still read the code shown in the architecture.
 
 ### Signing in to the host
 
-exojac signs in to a host itself. It reads no `gh`, no credential helper and no token from the
-environment, so the view works the same on a machine that has none of them. Until it is signed in,
-each tab that asks the host shows **Sign in** in place of what it would show.
+Where this computer is signed in to the host already, the view uses that and asks for nothing. It
+looks, in this order, for:
+
+1. The sign-in made in exojac itself, by one of the ways below.
+2. A token in the environment: `GH_TOKEN` or `GITHUB_TOKEN` for github.com and `ghe.com` hosts, and
+   `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN` for the host that `GH_HOST` names.
+3. The account the [GitHub CLI](https://cli.github.com) is signed in to that host with, as
+   `gh auth token` gives it.
+
+A sign-in from the environment or `gh` is sent to its own host alone, over `https`, and exojac
+keeps no copy of it. **Project** says which one is in use, beside your account name. None of them is
+needed: where there is none, each tab that asks the host shows **Sign in** in place of what it
+would show, and exojac signs in itself.
 
 - **Through the browser**, where the host knows exojac as an app. **Sign in with a browser** shows
   a code, copies it, and opens the host's page for it; once the code is entered there and exojac
@@ -1137,7 +1150,9 @@ each tab that asks the host shows **Sign in** in place of what it would show.
   ([Signing in to a server](git.md#signing-in-to-a-server)): once signed in, **Push**, **Pull**
   and **Fetch**, and `exojac git push` in a terminal, need nothing more. A transfer the host
   refuses for want of a sign-in shows the same card.
-- **Sign out**, under your account name in **Project**, forgets it.
+- **Sign out**, under your account name in **Project**, forgets it. It also stops exojac using what
+  the environment or `gh` has for that host, which stay signed in themselves. **Use the sign-in
+  of the GitHub CLI**, on the sign-in card, takes it up again.
 - **An organization that asks for its single sign-on** refuses a sign-in that has not been through
   it. The view then shows **Single sign-on** with the address the host gave: **Open its single
   sign-on** opens it, and **Check again** reads once it is done. **Sign in again** forgets the
@@ -1356,12 +1371,17 @@ below the picture.
 - **The model beside Send chooses what the agent works with:** its model, its effort, its
   permissions and any other setting it offers, with how much of your plan is used where the agent
   says. The arrow keys move in a list and between lists, and typing finds a model. The agent is
-  connected when you begin to type, or when you open this before that.
+  connected when you begin to type, or when you open this before that. One that could not start
+  is tried again when you send, not as you type.
 - **An image goes with what is asked:** a screen capture or a picture, pasted into the text,
   dropped on the panel, or chosen with the button beside Send. Each is shown small above the
   text until it is sent, and its `×` leaves it out; a click shows it whole. A turn takes eight, a
   PNG, a JPEG, a GIF or a WebP of 8 MB at most, and an agent that takes no images is not sent
   the turn: the panel says so.
+- **What could not be done is a notification,** at the bottom right of the page, as is what the
+  Repo view did: a message that was not sent, a file that is no image. It goes by itself, one that
+  says why something was refused after 12 seconds, and stays while you point at it. Its `×`
+  closes it. What went wrong in a turn stays in the conversation.
 - **A turn is what you asked, the work, and the answer.** While it runs, its line says how long
   (**Working for 42s**), the steps are listed under it as they are taken, and the last line says
   what the agent is doing now. When it ends the work folds to **Worked for 1m 12s**, which a click
@@ -1520,7 +1540,7 @@ In `exojac code`, the agent also has the following tools for the current session
 |---|---|
 | `look` | Shows the agent the picture the person sees: `of` `app` (unless it says otherwise) is the running app as it is drawn now, `exojac` the whole window. In a plain browser, which gives no picture of itself, it is the app's largest canvas |
 | `input` | Sends a `do` operation to the desktop or, with `of=app`, the running app. Use a mark from the outline, a name or a selector in `on`. The running app also accepts `eval` and `reload`. |
-| `observe` | Lists actions, arguments and availability alongside desktop state. Set `read` to `graph`, `outline`, `console` or `errors` to inspect a page. Use `of=app` for the running app and `of=exojac` (the default) for the desktop. Supply `on` to narrow the outline to one element. |
+| `observe` | Lists actions, arguments and availability alongside desktop state. Set `read` to `graph`, `outline`, `console` or `errors` to inspect a page. Use `of=app` for the running app and `of=exojac` (the default) for the desktop. Where the app shows its page in a frame that fills its window, as Exojac itself does, `of=app` is the page in that frame. Supply `on` to narrow the outline to one element. |
 | `act` | Runs a named `command` with an `args` object. The viewer reports `applied` with its state, `paused` if following has stopped, or an error |
 | `wait` | Waits for desktop state in `until`, or for a visible element (`on`) or text (`text`) on the selected page. |
 | `ask` | Presents a `question` with up to twelve optional `choices`. You can pick a suggested answer, write your own or skip the question. |
@@ -1662,7 +1682,8 @@ program would open and draws it, so a desktop app is worked on where its code is
 runs on another machine ([hosted](#hosted-for-someone-elses-browser)) is shown at all. It is the
 same program, with nothing built for the card: a desktop app's `show()`, a program of your own
 that uses [`webwindow`](../library/webwindow.md#shown-by-a-tool), Exojac itself
-(`code --window` as the arguments of the app `exojac`, in exojac's own repository).
+(`desktop .` as the arguments of the app `exojac`, in exojac's own repository, which opens the
+repository in the build of it that is running and starts again as each edit is built).
 
 - **A window is its title bar, its menu bar and its page.** The buttons at the title's right
   minimize it, make it as large as the card, and ask it to close, as the desktop's do: a window

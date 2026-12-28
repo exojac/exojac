@@ -98,6 +98,7 @@ What cannot be proven safe on a GPU is refused:
 | `int(x)` of an f32 needs a proven range. | `int(min(f32(7), max(f32(0), x)))` |
 | `//` and `%` take a nonnegative int and a positive constant. | `i // 6` |
 | A column a kernel writes is a constant. | `out[i, 2] = value` |
+| A divisor is proven nonzero. The proof follows arithmetic, `min`, `max`, `abs`, squares and roots. | `x / (1 + max(f32(0), y))`, or `x / max(f32(0.001), y)` |
 | A row read with a computed index is proven nonnegative. | `table[max(0, k - 1), 0]` |
 | A kernel writes only its own row. | `out[i] = value` |
 | A local is bound on every path before it is read. | Bind it before the `if`. |
@@ -111,7 +112,16 @@ textures, outside every branch and loop. To sample in a loop, write both
 components of a `coordinates` output and read the texture in the same block.
 Such a sample reads mip level zero. To choose another, set `level` on the texture port to the
 name of a scalar `coordinates` output and write it in the same block. `math.log` finds the level from
-how many texels a pixel covers.
+how many texels a pixel covers. To sample as a surface seen at a slant would, name two
+two-component `coordinates` outputs as `across` and `down`, and write how the coordinates change from
+one pixel to the next along each. A regular texture is then filtered along the slant.
+
+A fragment kernel's index names its row, in a read, a write or a helper's argument. It has no value
+there, so a kernel that calculates with it is refused.
+
+The device may reorder and fuse arithmetic, as a C compiler does with `-ffast-math`, which makes a
+shader several times faster on some. A kernel that has to round as the CPU does, such as one that splits a
+number into two for precision, asks for it with `shader(..., exact=True)`.
 
 The portable format starts with `jac.kernel.2` on its own line, then
 `rows N`, the most rows the kernel can run over. Each subsequent line is one
