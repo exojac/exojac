@@ -71,6 +71,7 @@ With no exojac code open, run `exojac dev` and open the address it prints with `
 - `begin(stage)` sets **everything** play changes. `tick(stage, pad)` advances one sixtieth of a second. Neither reads the clock, a random number without a seed, or the page. The same input then always gives the same game, which is what makes pause, scrub, replay and compare work in Studio.
 - Keep what the player earned with `stage.keep`, and read `stage.saved` in `begin`.
 - Give a character a `.moves` file, and tell it only what is so: `perform(id).values["speed"]`, a `cue` for a blow. Never write a blend yourself.
+- Offer the player a quality: `game.level.quality` is `low`, `medium`, `high` or `ultra`, and changes in play.
 - Draw the display in `hud(panel)`, placed from the panel's edges. Name a font of the assets in `Game(..., font="fonts/name")`.
 - With areas, `arrive(stage, actors)` and `leave(stage, ids)` add and drop what the rules keep for an entity.
 - The world is metres, y up. Yaw 0 looks along +z, and yaw grows toward +x.
@@ -106,9 +107,14 @@ Save a picture of the game as `cover.png` at the top of the project, and write t
 - **Show the locked way before the key.** A ledge just out of reach is a promise.
 - **Answer every action** at once, with a sound, a squash, a puff, a flash.
 - **A world without music is half a world.** Write a `.tune` for each kingdom, one for the boss and a jingle for what is found, put a `Speaker` with surf, wind or a stream where they belong, and call `stage.music` with the kingdom the hero is in. `exojac docs games/sound` has the notes, the instruments and chords for each mood.
-- **The sky is half of every picture.** Write a `.sky` for each kingdom, with its colors and clouds, and call `stage.sky` as the hero crosses into one. `exojac docs games/worlds#the-sky` has the keys.
+- **The sky is half of every picture.** Write a `.sky` for each kingdom, with its colors and clouds, and call `stage.sky` as the hero crosses into one. `exojac docs games/worlds#the-sky` has the keys. For a natural sky leave `Sky` out and give an entity `Weather`: clouds with volume that shade the ground, and mist. Where kingdoms differ, let the rules' `air(scene)`, `sun()` and `look()` mix one mood into the next as the hero crosses.
+- **Let things give light.** A lantern, a moon to find, a mushroom, a spell: `stage.light(id, Lamp(...))` for each. Thousands cost little, and a dark place is made of them.
+- **Choose how the camera takes it.** The rules' `look()` sets exposure, color, vignette, a soft background for a talk or a film (`focus`, `aperture`) and motion blur (`shutter`), and may change at every picture. `exojac docs games/index#the-look-of-the-picture` has the fields. Give what is close a material that suits it: `coat` for paint and glaze, `cloth`, `leaf`, `skin`.
 - **Teach by placing.** What is gathered marks the way; the first creature stands where there is room.
-- **Large shapes, few colors, soft edges.** A strong silhouette with three colors beats detail.
+- **Cover what is seen from close by.** Give every shape of a `.clay` a `texture`, cliffs and boulders a `crag`, and a hero's hair or a sheep's wool `leaves` that `stand`. `exojac docs games/sculpting#textures` has the names.
+- **Fill the ground.** A field is grass by the thousand patches, and over it flowers in drifts, ferns, bushes and stones, each a `Scatter`. Return the hero from the rules' `treads()` and the grass parts for them.
+- **Give it weight.** Stretch the hero as it leaps and squash it as it lands (`stage.place` takes a size), lean it into a turn, stop everything for three steps when a blow lands, and widen the view a little in a dash.
+- **Large shapes, few colors, soft edges.** A strong silhouette with three colors beats detail. Take greens, sands and skies from nature and keep the bright colors for what matters.
 - **Original characters, names and places.** Make the kind of game that was asked for, never someone else's characters.
 
 ## A 2D game, or one for the desktop
