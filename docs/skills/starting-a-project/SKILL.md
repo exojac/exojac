@@ -152,7 +152,7 @@ graph import {
 - A subdirectory is a dotted path: `lib/money.jac` is `lib.money`, as in `lib.money ++> main { Price }`.
 - **Build by product name.** `exojac build` builds every app and package in the archwire. A project with neither gives E5152. The app `shelf` runs the space whose entry is `main.jac`. Use `exojac run shelf` to run it or `exojac build shelf -o shelf --release` to keep the program. Naming the project module as a program gives E5153.
 
-**Layers.** `graph layers` places every module once (E2201, E2202). A project of four modules or fewer lists them at the top, as above, and has no layer (E2381). Up to ten modules may stand at the top; more need layers (E2380). A layer holds two to ten boxes. Count each child layer once and each matching module once, including those placed by `pkg.*`. Open the layer with a docstring whose summary is at most 120 characters. Projects of 5 to 16 modules can have layers only at the top (`exojac docs layer`).
+**Layers.** `graph layers` places every module once (E2201, E2202). A project of four modules or fewer lists them at the top, as above, and has no layer (E2381). Up to ten modules may stand at the top; more need layers (E2380). From five modules, group them in layers by what they are for (the server, the pages, a game's rules) even under ten: each level is one picture in `exojac arch`, and five or more boxes side by side draw as a tangle of crossing wires. A layer holds two to ten boxes. Count each child layer once and each matching module once, including those placed by `pkg.*`. Open the layer with a docstring whose summary is at most 120 characters. Projects of 5 to 16 modules can have layers only at the top (`exojac docs layer`).
 
 <!-- example: not checked: a graph layers block is valid only in a file named archwire.jac, beside the modules it groups -->
 ```jac
@@ -285,6 +285,7 @@ exojac check store.jac                # quiet: store's own tests are checked her
 exojac run shelf                      # build the app shelf, then run it
 exojac test                           # every module with tests under [test] directories
 exojac fmt --check .                  # quiet, status 0
+exojac arch                           # the boxes and wires: read it, each level should be one clear picture
 exojac git status --short             # after step 6: nothing, the work tree is committed
 ```
 
