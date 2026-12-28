@@ -57,7 +57,7 @@ obj Walk(Rules) {
 | `speed`, `grip`, `drift` | How fast it runs, and how fast it changes that on the ground and in the air |
 | `jump`, `gravity`, `fall`, `cut` | Metres a held jump rises, and how it comes down. More `gravity` with the same `jump` is snappier |
 
-A `Follower` stays behind it, out of walls, and comes round by itself when nobody steers. `away`, `rise` and `pitch` set the view. `Game(..., grab=True)` gives the mouse to the camera from the first click until **Escape**. The keys `MouseLeft` and `MouseRight` can be bound like any other.
+A `Follower` stays behind it, out of walls, and comes round by itself when nobody steers. Near a wall it slides to the side with more room, and where there is none it rises and looks down: `slip` and `climb` say how much. Set `idle` while nobody holds a key, and it also turns from a wall it faces. `away`, `rise` and `pitch` set the view. `Game(..., grab=True)` gives the mouse to the camera from the first click until **Escape**. The keys `MouseLeft` and `MouseRight` can be bound like any other.
 
 ## Abilities
 
@@ -215,6 +215,26 @@ hero.floor = lambda (x: float, z: float) -> float { return self.land.height(x, z
 | `floor` | The height of the ground at x and z. The `feet` of the moves file stand on it and the `hips` follow |
 | `stride` | How far an act that travels went in this step |
 | `over` | Another performer for a joint and all under it: arms that wave while the legs walk |
+
+A scarf, hair, ears and loose fur follow by themselves. Name their joints in the moves file:
+
+```toml
+[[loose]]
+joint = "scarf"
+ahead = [0.0, -0.8, -0.5]
+long = 0.25
+stiff = 60.0
+damp = 6.0
+limit = 80.0
+weight = 0.5
+side = [0.0, 0.0, -1.0]
+```
+
+`ahead` is the way the joint points at rest and `long` how far its tip is, in metres. The tip is drawn
+back to its place by `stiff`, up to 3000, and held back by `damp`, up to 60, so that a run makes it
+stream and a stop makes it swing. It turns `limit` degrees at most. `weight` is how much it falls, 0 to 1,
+and `side` a way out of the body that it stays on. A chain, such as a long scarf, is a joint for each part,
+from the root out. It works on top of the clips: turn the joint in them only for a pose it should come back to.
 
 A clip moves the joints, and the rules move the entity at the speed the clip was made for. For a clip
 that itself goes somewhere, a roll or a climb, name the joint that carries the body in the moves file, `root = "Hips"`, and

@@ -60,6 +60,7 @@ glob world: Level = Level(
 | `kinds` | The schemas of the project's own components. [The engine's own](#what-an-entity-can-be) are always there |
 | `checks` | Functions of the scene that say why an edit is refused, or nothing |
 | `fog` | A `Fog` from `jacgame.deferred` |
+| `quality` | How much work a picture is worth: `"low"`, `"medium"`, `"high"` unless said, or [`"ultra"`](rendering.md#choosing-a-quality) |
 | `assets` | The [assets folder](#assets), `assets` unless said |
 | `gravity` | How fast loose things fall, 24 metres a second each second unless said. A [`Runner`](characters.md#a-hero) has its own |
 
@@ -92,6 +93,7 @@ model and its material may share one.
 | Skies | `.sky`, which is [a sky painted from text](worlds.md#the-sky); `.hdr`, `.exr` |
 | Sounds | `.tune`, which is [music written as text](sound.md); `.wav`, `.ogg`, `.mp3`, `.flac` |
 | Fonts | `.ttf`, `.otf` |
+| Textures | `.grain`, which is [a texture written as text](sculpting.md#textures) |
 | Materials, effects, scenes, moves | `.material`, `.effect`, `.scene`, `.moves`, which are text |
 | How a model or a sound is fitted | `.fitting`, `.mix`, which are text beside it |
 
@@ -128,9 +130,14 @@ metal = 0.5
 | `roughness`, `metal`, `occlusion` | From 0 to 1. The `finish` image multiplies them by its green, blue and red |
 | `light` | The light it gives off, which the `glow` image multiplies |
 | `normal`, `relief` | An image of bumps, and how deep they are |
+| `texture`, `wrap` | A [texture](sculpting.md#textures) in place of the images, for a model without UVs, and how many metres it covers |
 | `cutoff` | Where alpha is below this there is a hole |
 | `blended` | What is behind shows through, by its alpha |
 | `twosided` | It is seen from behind too |
+| `coat` | A clear lacquer over it, from 0 to 1: car paint, a glazed pot |
+| `cloth` | The soft sheen of fibers at its edges, from 0 to 1: velvet, wool |
+| `leaf` | How much light from behind shines through it, from 0 to 1: a leaf, a petal, paper |
+| `skin` | How far light spreads under it, from 0 to 1: skin, wax, marble. Of these four a surface has the strongest |
 
 An **effect** is a file of a stream of particles, `assets/fire.effect`. Its fields are those of
 [`Particles`](#what-an-entity-can-be). Three of them are curves over a particle's life, each up to 11
@@ -176,6 +183,7 @@ These components are in every scene. The fields of each are in Studio, with what
 | `Particles` | A stream of particles up its Y axis, of its own values or of an `effect` of the assets |
 | `Speaker` | A sound that goes on there, and fades beyond its `radius`. The sixteen loudest are heard |
 | `Sky` | [The sky around the scene](worlds.md#the-sky), a `.sky` file or a panorama, which lights it too. Its yaw turns it, and `strength` is how bright it is. `sun` above 0 lights the game from where the image's sun is, in place of the rules' `sun()` |
+| `Weather` | [Clouds that drift, shade the ground and catch the sunset, and mist](worlds.md#the-weather) |
 | `Body` | [Solid](worlds.md#the-ground): stood on, bumped into or pushed about |
 | `Stand` | [On the ground](worlds.md#the-ground) under where it was placed |
 | `Water` | [A sea, a lake](worlds.md#water) |
@@ -210,8 +218,11 @@ obj Wander(Rules) {
 | `arrive(stage, actors)`, `leave(stage, ids)` | When an [area](worlds.md#a-large-world) has loaded, and when it has gone |
 | `eye()` | After each step, for the camera. The picture is drawn between the last two |
 | `sun()` | For each picture: the light, a `jacgame.camera.Sun`. A bright afternoon unless you say, from behind a camera that looks along +z, so that what faces the player is lit |
+| `look()` | For each picture: [how the camera takes it](#the-look-of-the-picture), a `jacgame.deferred.Look`. Exposure, color, blur |
+| `air(scene)` | For each picture: [the clouds, the mist and the sky](worlds.md#the-weather), a `jacgame.deferred.Air`. `scene` is what the scene's `Weather` gives, and is the air unless you say |
+| `treads()` | For each picture: up to four places where something stands in the grass, each `(x, y, z, radius)`. What sways there bends away from it. The hero first |
 | `goal()` | For what the player is to do now, which Studio shows |
-| `hud(panel)` | For each picture. A `jacgame.hud.Panel` lies over it, `width` by `height` points of the window: `text(said, x, y, size, color, align)` writes on it in lines `size` points tall, `measure(said, size)` is the width and height that takes, `box(x, y, width, height, color)` fills a part and `canvas` takes any other shape |
+| `hud(panel)` | For each picture. A `jacgame.hud.Panel` lies over it, `width` by `height` points of the window: `text(said, x, y, size, color, align)` writes on it in lines `size` points tall, `measure(said, size)` is the width and height that takes, `box(x, y, width, height, color, round)` fills a part, with corners of the radius `round`, and `canvas` takes any other shape |
 
 **A rewind plays the recording again from `begin`,** so `begin` and `tick` must depend on nothing
 but the level and the input: no clock, no unseeded random number, nothing read from the page.
@@ -328,13 +339,38 @@ Angles here are radians. `place` and the scene file take degrees. Colours go fro
 | Made with | Its fields, with what they are unless said |
 |---|---|
 | `camera.Perspective` | `x`, `y`, `z`, `yaw=0.0`, `pitch=0.0`, `fov=1.0`, `near=0.1`, `far=1500.0`. A positive pitch looks up |
-| `camera.Sun` | `azimuth`, `elevation`, `power=6.0`, `sky=1.0`, `fill=1.0`, `red`, `green`, `blue`, `haze=0.007`, `radius=120.0`, `center_x`, `center_y`, `center_z`. Shadows reach `radius` metres around the centre |
+| `camera.Sun` | `azimuth`, `elevation`, `power=6.0`, `sky=1.0`, `fill=1.0`, `red`, `green`, `blue`, `haze=0.007`, `aerosol_depth=0.035`, `reach=400.0`, `softness=0.012`. Shadows reach `reach` metres from the camera and soften by `softness`, the sun's width in radians |
 | `objects.Coat` | `red`, `green`, `blue`, `roughness=0.65`, `metal=0.0`, `emission=0.0`, `amount=1.0`. `amount` is how much of the mesh's own colours it covers, up to 1.0 |
 | `deferred.Material` | `red`, `green`, `blue`, `roughness=0.65`, `metal=0.0`, `emission=0.0` |
 | `objects.Lamp` | `x`, `y`, `z`, `reach`, `red`, `green`, `blue`, `radius=0.1`, `shadow=False`, `aim=(0.0, -1.0, 0.0)`, `inner=0.0`, `outer=0.0`. A spotlight has an `outer` angle above 0 |
 | `particles.Emitter` | `rate=20.0`, `burst=0`, `life=1.0`, `speed=1.0`, `vary=0.25`, `spread=0.3`, `radius=0.0`, `pull=(0.0, 0.0, 0.0)`, `drag=0.0`, `size=0.1`, `sizes=[1.0]`, `color`, `shades=[]`, `alpha=1.0`, `alphas`, which fades it out, `glow=0.0`, `stretch=0.0`, `spin=0.0`, `bounce=-1.0`, `softness=0.2`, `surface=None`, `columns=1`, `lines=1` |
 | `objects.Stamp` | `surface`, `matrix`, `opacity=1.0`. The matrix places a box from -1 to 1 that is painted down its Y axis |
 | `deferred.Fog` | `distance`, `density`, `base_y=0.0`, `scale_height=10.0`, `albedo=0.9`, `anisotropy=0.55` |
+| `deferred.Look` | `exposure=1.0`, `adapt=0.0`, `bloom=0.06`, `sharpen=0.35`, `contrast=1.0`, `saturation=1.0`, `warmth=0.0`, `tint=0.0`, `vignette=0.0`, `grain=0.0`, `focus=10.0`, `aperture=0.0`, `shutter=0.0` |
+| `deferred.Air` | `clouds=0.0`, `thick=1.0`, `base=900.0`, `height=1100.0`, `breadth=5200.0`, `wind=(9.0, 4.0)`, `mist=0.0`, `level=0.0`, `settles=10.0`, `tint=(1.0, 1.0, 1.0)`, `stars=0.0`. `level` is the height the mist lies at |
+
+### The look of the picture
+
+`look()` is asked for every picture, so it can follow the play: a cave that darkens the edges, a film
+that keeps a face sharp and the hills behind it soft, a dash that smears.
+
+<!-- example: not checked: a method of a game's `Rules`, whose fields it uses -->
+```jac
+override def look -> Look {
+    if self.talking {
+        return Look(focus=self.away, aperture=0.06, vignette=0.25, warmth=0.1);
+    }
+    return Look(adapt=0.5, shutter=0.5);
+}
+```
+
+[Each field](rendering.md#the-look-of-the-picture) says what it does. `aperture` and `shutter` cost
+nothing at 0.
+
+A level draws at `quality="high"`. A settings screen sets `game.level.quality` to `"low"`, `"medium"`,
+`"high"` or `"ultra"`, and the next picture has it. With `game.level.eases = True` it goes down by itself
+while the pictures of two seconds take longer than a step of the game, and stays where they no longer do. [What each one changes](rendering.md#choosing-a-quality)
+is a table.
 
 ### Text
 

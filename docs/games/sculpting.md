@@ -42,7 +42,10 @@ Shapes are taken in order. Each is added to what is there, or cut out of it.
 | `limb` | An arm, a horn, a trunk: from `at` to `to` | `ends`, its radius at each end |
 | `ring` | A ring lying flat, `size` across and as thick as its height | |
 | `star` | A star that faces +z | `points`, `round` |
-| `tuft` | Grass: thin blades that stand on `at`, within `size`. A blade is six triangles, so scatter it by the thousand | `blades`, how many |
+| `tuft` | Grass: thin curved blades that stand on `at`, within `size` | `blades`, how many. 100 to a patch of 1.5 metres is a meadow |
+| `leaves` | [Leaves](#what-grows) all over a ball of `size` | `blades`; `ends`, how long and how wide a leaf is; `stand`, from 0, lying flat, to 1, standing out like fur |
+| `frond` | A stalk's leaflets, both sides of the way from `at` to `to`: a palm, a fern | `blades`; `ends`, a leaflet's length and width; `bend`, how high its middle rises over the straight line |
+| `trail` | A trodden way. It adds nothing: it paints what faces up along it, `size[0]` metres wide, where that lies within `size[1]` of `at` in height | `path`, two or more places `[x, z]` |
 | `land` | [Hills](#land) | |
 
 | Any shape | Is |
@@ -56,11 +59,113 @@ Shapes are taken in order. Each is added to what is there, or cut out of it.
 | `mirror` | `true` makes the same on the other side of x 0. A `joint` whose name ends in `_l` becomes `_r` |
 | `joint` | The [joint](#a-character) it follows |
 | `bumps`, `grain` | How deep the surface is rough, and how far apart its bumps are, in metres. Leaves, rock |
+| `crag`, `blocks` | How far blocks stand out of its sides, and how wide and how tall a block is, `[wide, tall]`, all in metres: a cliff, a boulder, an arch. What faces up stays level, so it can be walked on. Tall blocks, `[7.0, 40.0]`, are a sheer wall; low ones leave ledges a hero climbs. A `land` has none |
+| `ledges` | On a shape with a `crag`: layers of rock, `[tall, deep]` in metres. The soft foot of each layer is worn back by up to `deep` and its hard top stands over it, and each has a tone of its own: a mesa, a sea cliff. A layer taller than a hero jumps cannot be climbed |
+| `texture`, `top_texture`, `wrap` | What it is covered with [from close by](#textures), what covers the part that faces up, and how many metres that covers |
 | `vary` | How much its color wanders, from 0 to 1. 0.1 is enough to look alive |
-| `roughness`, `metal`, `glow` | From 0 to 1, and the light it gives off |
+| `roughness`, `metal`, `glow` | From 0 to 1, and the light it gives off. Gold is `metal = 1.0` with `roughness = 0.25`, and reflects what is around it |
+| `coat`, `cloth`, `leaf`, `skin` | What it is made of, from 0 to 1: a clear lacquer, for paint, wet stone and ice; the sheen of fibers; light from behind shining through, for grass and petals; light spreading under it. The strongest of the four counts |
 | `seed`, `name` | Another number is other bumps. The name is for you, and for what an error says |
 
+The line between two shapes of different textures is ragged, as grass meets rock, and is worked out at each pixel.
+
 Give one body `blend` from shape to shape, and what sits on it `apart`. Big simple shapes read best from a game's camera: a large head, thick limbs, two or three strong colors.
+
+## What grows
+
+Grass, leaves and fronds are thin leaves of geometry, not images. They are lit from both sides, sway with a [`Scatter`](worlds.md) and thin out with distance: far away a third and then a ninth of them stand, each wider, so a whole land can be covered. A character's follow its joints and keep all of them.
+
+```toml
+format = 1
+detail = 0.14
+
+[[shape]]
+form = "limb"
+at = [0.0, -0.6, 0.0]
+to = [0.2, 3.2, 0.0]
+ends = [0.45, 0.2]
+color = "#6d5038"
+texture = "bark"
+
+[[shape]]
+form = "ball"
+at = [0.2, 4.6, 0.0]
+size = [2.0, 1.5, 2.0]
+color = "#1c3512"
+apart = true
+
+[[shape]]
+form = "leaves"
+at = [0.2, 4.6, 0.0]
+size = [3.9, 3.0, 3.8]
+ends = [0.46, 0.27]
+blades = 1300
+bumps = 0.3
+color = "#35601f"
+top = "#a3bd4c"
+leaf = 0.6
+```
+
+- **A tree** is a trunk and three to five such balls, each with a dark ball of half its size inside, so that no sky shows through. A leaf half as long as a hand's breadth is lost at a game's distance: 0.3 to 0.5 metres reads well.
+- **Fur and hair** are `leaves` with `stand` at 0.4 and `ends` such as `[0.1, 0.02]`, over a ball of the same color.
+- `color` is the root of a blade and the shaded side of a crown, `top` its tip and its lit side. Take the grass's `top` close to the ground's own color, and the edge of a meadow does not show.
+
+## Textures
+
+`texture` covers a shape with one of the engine's own, or with a `.grain` file of the assets. It needs no UVs: it is laid on from three sides and keeps its size on a model drawn larger.
+
+The engine's own are `grass`, `soil`, `rock`, `strata`, `sand`, `snow`, `ice`, `wood`, `planks`, `bark`, `leaves`, `cloth`, `wool`, `stone`, `metal` and `skin`. Each varies the shape's `color` and does not replace it, and adds bumps, roughness and shade in its hollows. `wrap` says how many metres one tile covers, and a small character wants less: 0.3 for skin.
+
+A `.grain` is a texture written as text: layers over one another, each a pattern that raises or lowers the surface and tints it.
+
+```toml
+format = 1
+size = 2.0
+depth = 0.06
+color = "#9a8a7c"
+rough = 0.9
+
+[[layer]]
+pattern = "chips"
+scale = 6
+warp = 0.2
+depth = 0.8
+color = "#8b7a6c"
+other = "#ab9c8e"
+
+[[layer]]
+pattern = "strokes"
+count = 900
+length = 0.06
+width = 0.006
+depth = 0.6
+over = true
+color = "#5f7a34"
+other = "#8fa650"
+patchy = 0.9
+```
+
+| Of a `.grain` | Is |
+|---|---|
+| `size`, `depth` | Metres the tile covers, and metres from its lowest point to its highest |
+| `color`, `rough` | What it starts from |
+| `hollow`, `wear` | How dark its hollows are, and how light its edges |
+
+| Of a `[[layer]]` | Is |
+|---|---|
+| `pattern` | `noise`, `ridge`, `cells`, `cracks`, `chips`, `waves`, `strokes`, `weave`, `planks` or `bricks` |
+| `scale`, `tall` | How many across the tile, and how many down it if that is another number |
+| `octaves`, `warp` | How much small noise lies on the large, and how far the pattern is bent out of line |
+| `low`, `high` | The part of the pattern that counts, from 0 to 1: `low = 0.85` keeps only the middle of a crack |
+| `depth` | How much it raises the surface, beside the other layers. Below 0 it cuts in |
+| `color`, `other` | Its color, or two between which each stone, plank or stroke takes its own |
+| `share`, `rough` | How much of that color it lays on, and how rough it is |
+| `patchy` | How much it comes and goes over the tile, from 0 to 1 |
+| `over` | `true` lies on top, where it is higher: blades of grass, straw |
+| `count`, `length`, `width`, `lean`, `spread` | Of `strokes`: how many, their size as a part of the tile, the way they lie and how much that varies, in radians |
+| `seed` | Another number is another arrangement |
+
+A [`.material`](index.md#assets) takes a `texture` and a `wrap` too, for a model made elsewhere.
 
 ## A character
 

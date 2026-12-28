@@ -281,7 +281,10 @@ keys, Home or End to move, Enter to choose and Escape to return to the item.
 - **An Exojac whose windows a tool shows is one of its own.** Started where `JAC_DEV_FRAMED`
   names a tool ([A program's windows](#a-programs-windows)), as the App card starts it, it
   neither finds the Exojac that runs for you nor is found by it: its windows are that tool's
-  to draw, and it ends when the tool does.
+  to draw, and it ends when the tool does. It starts its own server for a project that one has
+  open already, so its page is the build being run. It keeps its own list of projects, and its
+  sessions in `.jac/arch-framed/`, so that it never writes to a session that is at work in the
+  other. Your agents and preferences are the same in both.
 - **The welcome is shown where a window has no project to show,** on an `exojac code --welcome`
   the app starts for it. A project opened from it takes its place in the window, and **File >
   Welcome** shows it there again.
@@ -368,7 +371,10 @@ sessions.
   projects the windows showed, the one in front last, so its window shows that one; the release
   takes over as that start begins. Where a turn, project shell or app is running it
   asks first, as closing does. Where another exojac command is still running, the app comes
-  back as it was and the line stays: the release takes over once none is.
+  back as it was and the line says what was, by its command and its process: `Exojac <version> is
+  ready, and did not take over as the app started: exojac dev (process 4711) was running. Restart
+  to try again.` On Windows it says the process alone. End what it names, or wait until it has
+  ended, then choose **Restart**. A release that could not be put in place says why the same way.
 
 ### The app in the system
 
@@ -997,8 +1003,8 @@ stashing wait until the agent finishes. **Stash all** includes untracked files, 
 outside a filtered view. Commit messages survive tab changes.
 
 Everything it does to the repository is a command of [`exojac git`](git.md) run in the project,
-and what the command said is shown when it is refused. It starts no `git` and no `gh` of the
-machine's, and needs neither.
+and what the command said is shown when it is refused. It starts no `git` of the
+machine's. It asks a `gh` that is there for its [sign-in](#signing-in-to-the-host), and needs neither.
 
 The head of the view says where the work is: the branch, and how far it is ahead of and behind
 the branch it follows, with what closes the distance: **Fetch**, **Pull**, **Push**, and for
@@ -1015,7 +1021,7 @@ revert that stopped part way is said there, with **Go on** and **Abort**.
 | **Branches** | The branches, each with what it follows and how far apart they are: one is switched to, made (**New**), merged into this one, and deleted, one whose commits are nowhere else only by **Delete unmerged**. Below them the stashes (**Apply**, **Drop**), the work trees, the remote branches and the tags |
 | **Pull requests** | The host's pull requests, filtered as the host filters them (`is:open author:@me`). One opened shows its conversation, its review threads, its checks and its files as patches. It is commented on, reviewed (a click on a line of a patch writes a comment there; **Approve**, **Request changes** or **Send as comments** sends them as one review), its threads answered and resolved, its branch updated, and it is made a draft or ready, merged, closed and opened again. **Cancel** beside the checks or on the Checks tab stops a queued or running GitHub Actions workflow after confirmation. If several workflows are active, each has its own button. **Check out** fetches its branch and goes to it. **Architecture** shows the changes since the common ancestor. If the revisions are missing locally, **Fetch for review** gets them without switching branches. **New** opens one for this branch |
 | **Issues** | The host's issues, filtered the same way: one is read, commented on, closed and opened again, and a new one written |
-| **Actions** | The workflow runs, of one workflow or of all, of this branch or of every one, and by status, followed as they go. A run shows its jobs and their steps, and a job its log, opened at what failed. A run is run again, whole or its failed jobs, or cancelled; a run of a contributor's branch that waits is approved, and a deployment that waits for review is approved or rejected. **Run workflow** starts one that can be started by hand, with its inputs, and a workflow is turned off and on |
+| **Actions** | The workflow runs, of one workflow or of all, of this branch or of every one, and by status, followed as they go. A run shows its jobs and their steps, and a job its log, opened at what failed. A run is run again, whole or its failed jobs, or cancelled; a run of a contributor's branch that waits is approved, and a deployment that waits for review is approved or rejected. **Run workflow** starts one that can be started by hand, on the branch or tag you choose, with a field for each input its file declares there: a list for a choice or an environment, a box to tick for a boolean. A workflow is turned off and on there too |
 
 ### Review changes on the architecture
 
@@ -1036,7 +1042,8 @@ to fit the diagram. In a branch comparison each side has its own zoom and positi
 - In **Branches**, **Compare** shows both branches since their common ancestor and lists
   the modules changed on both sides.
 - In a pull request, the same selection filters **Files** and review threads in
-  **Conversation**. In an issue, expand **Link architecture** to insert a layer, module or
+  **Conversation**. Both have the diagram folded under **Architecture**, and say what is
+  selected with **Show all** beside it. In an issue, expand **Link architecture** to insert a layer, module or
   wire into the comment draft. You can edit the comment before sending it.
 - In **Actions**, the diagram uses the workflow file at the run's revision when available
   locally. Arrows show declared job dependencies. A job opens its log when its displayed
@@ -1112,9 +1119,19 @@ a recording can still read the code shown in the architecture.
 
 ### Signing in to the host
 
-exojac signs in to a host itself. It reads no `gh`, no credential helper and no token from the
-environment, so the view works the same on a machine that has none of them. Until it is signed in,
-each tab that asks the host shows **Sign in** in place of what it would show.
+Where this computer is signed in to the host already, the view uses that and asks for nothing. It
+looks, in this order, for:
+
+1. The sign-in made in exojac itself, by one of the ways below.
+2. A token in the environment: `GH_TOKEN` or `GITHUB_TOKEN` for github.com and `ghe.com` hosts, and
+   `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN` for the host that `GH_HOST` names.
+3. The account the [GitHub CLI](https://cli.github.com) is signed in to that host with, as
+   `gh auth token` gives it.
+
+A sign-in from the environment or `gh` is sent to its own host alone, over `https`, and exojac
+keeps no copy of it. **Project** says which one is in use, beside your account name. None of them is
+needed: where there is none, each tab that asks the host shows **Sign in** in place of what it
+would show, and exojac signs in itself.
 
 - **Through the browser**, where the host knows exojac as an app. **Sign in with a browser** shows
   a code, copies it, and opens the host's page for it; once the code is entered there and exojac
@@ -1137,7 +1154,9 @@ each tab that asks the host shows **Sign in** in place of what it would show.
   ([Signing in to a server](git.md#signing-in-to-a-server)): once signed in, **Push**, **Pull**
   and **Fetch**, and `exojac git push` in a terminal, need nothing more. A transfer the host
   refuses for want of a sign-in shows the same card.
-- **Sign out**, under your account name in **Project**, forgets it.
+- **Sign out**, under your account name in **Project**, forgets it. It also stops exojac using what
+  the environment or `gh` has for that host, which stay signed in themselves. **Use the sign-in
+  of the GitHub CLI**, on the sign-in card, takes it up again.
 - **An organization that asks for its single sign-on** refuses a sign-in that has not been through
   it. The view then shows **Single sign-on** with the address the host gave: **Open its single
   sign-on** opens it, and **Check again** reads once it is done. **Sign in again** forgets the
@@ -1151,14 +1170,16 @@ them as git's own (`user.name` and `user.email`, for every repository of yours) 
 
 ### Saving and sharing a repository
 
-On **Repo → Project**, choose **Save to Exojac** to save the committed branch to your
+On **Repo → Project**, choose **Sign in** if you are signed out of Exojac, then **Save to
+Exojac** to save the committed branch to your
 developer account. You can also select **Connect GitHub** to sign in and create a repository
 under your account or organization. Review the owner, name and visibility before choosing
 **Create and push**. To use an existing repository, connect its Git URL and review the
 destination before pushing. A push to a public GitHub repository is public on GitHub.
 
-Use **Repo → Share project** to share a committed version. Use **Repo → Publish app**
-to distribute an app built from it. See [Sharing and discovery](community.md) and
+**Share project**, on the same tab, shares a committed version. **Publish app**, at the head
+of the [App card](#running-an-app), distributes an app built from it. The **Projects** menu has
+both. See [Sharing and discovery](community.md) and
 [Publishing](publish.md) for visibility options and how to prepare a draft.
 
 The architecture in Repo groups changes by module. The Space and app labels come from the
@@ -1356,17 +1377,22 @@ below the picture.
 - **The model beside Send chooses what the agent works with:** its model, its effort, its
   permissions and any other setting it offers, with how much of your plan is used where the agent
   says. The arrow keys move in a list and between lists, and typing finds a model. The agent is
-  connected when you begin to type, or when you open this before that.
+  connected when you begin to type, or when you open this before that. One that could not start
+  is tried again when you send, not as you type.
 - **An image goes with what is asked:** a screen capture or a picture, pasted into the text,
   dropped on the panel, or chosen with the button beside Send. Each is shown small above the
   text until it is sent, and its `×` leaves it out; a click shows it whole. A turn takes eight, a
   PNG, a JPEG, a GIF or a WebP of 8 MB at most, and an agent that takes no images is not sent
   the turn: the panel says so.
+- **What could not be done is a notification,** at the bottom right of the page, as is what the
+  Repo view did: a message that was not sent, a file that is no image. It goes by itself, one that
+  says why something was refused after 12 seconds, and stays while you point at it. Its `×`
+  closes it. What went wrong in a turn stays in the conversation.
 - **A turn is what you asked, the work, and the answer.** While it runs, its line says how long
   (**Working for 42s**), the steps are listed under it as they are taken, and the last line says
-  what the agent is doing now. When it ends the work folds to **Worked for 1m 12s**, which a click
-  opens, and the answer stays. A turn that was stopped or failed stays open. The time of a
-  message and the button that copies it are shown when the pointer is on it.
+  what the agent is doing now. When it ends the line says **Worked for 1m 12s** and the steps
+  stay listed, with the answer under them. A click on the line folds them, and another opens them
+  again. The time of a message and the button that copies it are shown when the pointer is on it.
 - **A silence is said.** When the agent has sent nothing for twenty seconds the last line says so
   (**Thinking… nothing new for 41s**). An agent says nothing while it thinks, while it writes a
   long command and while a command it started runs, and that can be minutes. The agent's program
@@ -1520,12 +1546,12 @@ In `exojac code`, the agent also has the following tools for the current session
 |---|---|
 | `look` | Shows the agent the picture the person sees: `of` `app` (unless it says otherwise) is the running app as it is drawn now, `exojac` the whole window. In a plain browser, which gives no picture of itself, it is the app's largest canvas |
 | `input` | Sends a `do` operation to the desktop or, with `of=app`, the running app. Use a mark from the outline, a name or a selector in `on`. The running app also accepts `eval` and `reload`. |
-| `observe` | Lists actions, arguments and availability alongside desktop state. Set `read` to `graph`, `outline`, `console` or `errors` to inspect a page. Use `of=app` for the running app and `of=exojac` (the default) for the desktop. Supply `on` to narrow the outline to one element. |
+| `observe` | Lists actions, arguments and availability alongside desktop state. Set `read` to `graph`, `outline`, `console` or `errors` to inspect a page. Use `of=app` for the running app and `of=exojac` (the default) for the desktop. Where the app shows its page in a frame that fills its window, as Exojac itself does, `of=app` is the page in that frame. Supply `on` to narrow the outline to one element. |
 | `act` | Runs a named `command` with an `args` object. The viewer reports `applied` with its state, `paused` if following has stopped, or an error |
 | `wait` | Waits for desktop state in `until`, or for a visible element (`on`) or text (`text`) on the selected page. |
 | `ask` | Presents a `question` with up to twelve optional `choices`. You can pick a suggested answer, write your own or skip the question. |
 | `app` | Runs the project's apps in the page's [App card](#running-an-app), by `do`: `list` says the apps, what each shows and which is running; `start` runs one (`app`, `args`), waits until it is built and up and says how that went with what it printed; `stop` ends it; `output` is what it has printed; `calls` lists what of it can be called from outside; `call` calls one (`name`, and `given`, its arguments as a JSON object) and gives the status and the answer. `start` refuses a project that has [just taken in another game engine](#games-are-made-with-jacgame) |
-| `repo` | Reads [the repository](#the-repository) and its host as the Repo view shows them, with exojac's sign-in, by `ask`: `state`, `log`, `commit`, `diff`, `branches`, and of the host `about`, `found`, `pull`, `pull_files`, `issue`, `workflows`, `runs`, `run` and `job_log`, a job's log up to its first error. With `do`, it acts on the host: a pull request opened, edited, made ready, updated, reviewed, commented on or merged, a thread answered or resolved, reviewers asked, an issue opened or edited, a run or a job run again, a run cancelled, a workflow started. `given` holds what either takes, as a JSON object |
+| `repo` | Reads [the repository](#the-repository) and its host as the Repo view shows them, with exojac's sign-in, by `ask`: `state`, `log`, `commit`, `diff`, `branches`, and of the host `about`, `found`, `pull`, `pull_files`, `issue`, `workflows`, `workflow_form` (the inputs one started by hand takes), `runs`, `run` and `job_log`, a job's log up to its first error. With `do`, it acts on the host: a pull request opened, edited, made ready, updated, reviewed, commented on or merged, a thread answered or resolved, reviewers asked, an issue opened or edited, a run or a job run again, a run cancelled, a workflow started. `given` holds what either takes, as a JSON object |
 
 Type `>` in [Search](#search-and-shortcuts) to see the actions available in this view. For
 example, enter `>architecture.frame`, press Enter and give the box IDs separated
@@ -1646,6 +1672,9 @@ bound, including after a rebuild. Use `--app-listen` to select a fixed port. The
 - **An edit is built as you make it,** or as an agent does. A page is loaded again when its app
   starts again. A build that fails says so, marks Output, and leaves the last build running.
 - **Stop** ends it, and the arrow beside it stops it, builds it and starts it again.
+- **Publish app** releases an app of the project ([Publishing](publish.md)). While a release is
+  under way the button says so, and then opens the release or the error that stopped it. In a
+  narrow card with an app running it is an icon, an arrow out of a tray.
 - **The card is put away with its ×,** and what is running goes on: **App** then carries its
   name and its state. The arrows at the card's head give it the whole of the page beside the
   conversation, as the documentation has it, and give the picture its place back; in its
@@ -1662,7 +1691,8 @@ program would open and draws it, so a desktop app is worked on where its code is
 runs on another machine ([hosted](#hosted-for-someone-elses-browser)) is shown at all. It is the
 same program, with nothing built for the card: a desktop app's `show()`, a program of your own
 that uses [`webwindow`](../library/webwindow.md#shown-by-a-tool), Exojac itself
-(`code --window` as the arguments of the app `exojac`, in exojac's own repository).
+(`desktop .` as the arguments of the app `exojac`, in exojac's own repository, which opens the
+repository in the build of it that is running and starts again as each edit is built).
 
 - **A window is its title bar, its menu bar and its page.** The buttons at the title's right
   minimize it, make it as large as the card, and ask it to close, as the desktop's do: a window
