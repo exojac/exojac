@@ -147,6 +147,7 @@ From the project's root:
 
 ```sh
 exojac install         # once: the page's packages, by npm on exojac's Node
+exojac fmt --fix .     # moves the bodies above into impl/, as a project keeps them
 exojac run web         # build what changed, then start the app
 ```
 
