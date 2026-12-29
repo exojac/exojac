@@ -35,9 +35,16 @@ The notes of a voice are words, played one after another:
 | `c4+e4+g4:4` | A chord |
 | `e7>a7:0.2` | A slide from one note to another, as a bird's call or a laugh has |
 | `x` | A beat of a drum, or of `noise` |
+| `e5:2@0.6` | Softer than the voice's `volume`, by that much. `@1.3` is louder |
 | `\|` | Nothing: a bar line, to read by |
 
-**A voice shorter than the longest one is played again** until the tune ends, so a drum pattern or a bass line is written once. What still rings at the end rings on over the beginning: a tune has no seam.
+`notes` may be a list of such texts, which are played together. That is how one voice holds a long note under a melody of its own:
+
+```toml
+notes = ["e5 g5 a5 g5", "c4:4"]
+```
+
+**A voice shorter than the longest one is played again** until the tune ends, so a drum pattern or a bass line is written once. What still rings at the end rings on over the beginning: a tune has no seam. `beats` at the top of the file sets how many beats that is, for a tune that ends in silence or one still being written.
 
 ## Voices
 
@@ -57,6 +64,7 @@ The notes of a voice are words, played one after another:
 | `bright` | Lets through what is below so many hertz: 900 is soft, 3000 is clear |
 | `sway` | Swells and falls away once in so many seconds, as surf and wind do |
 | `echo` | How much comes back. The file has one too, for all its voices |
+| `mute` | `true` leaves the voice out |
 
 The file has `tempo`, in beats a minute, and `gain`. It goes on for four minutes at most. Thirty seconds of five voices take about a second to perform, once: it is done beside the game, and kept.
 
@@ -130,4 +138,28 @@ notes = "g5:0.5 c6:0.5 e6:0.5 g6:2.5"
 
 For a step, a jump and a hit, [`stage.tone`](index.md#a-game-jacgamegame) is enough. Vary its pitch a little each time.
 
-**Look at it and hear it in Studio:** open a tune in **Assets**, and press **Space**. A mistake in the file leaves the last good version playing, and says what is wrong.
+A sound that slides or snaps is a tune too, at a high `tempo`. A laser is `a7>a3:1.2` on a `saw`, a jump `d4>a5:0.9` on a `square`, a coin `b5:0.4 e6:1.6`, a blast a `noise` with `bright = 1400`, `attack = 0` and a long `release` under one beat of a `kick`. Studio's **New…** has these and others to begin from.
+
+## How loud each kind is
+
+A `.mixer` puts the sounds of a game in groups and says how loud each group is:
+
+```toml
+# assets/mixer.mixer
+format = 1
+
+[[bus]]
+name = "music"
+sounds = ["music*", "theme"]
+volume = 0.8
+value = "music"
+
+[[bus]]
+name = "sounds"
+sounds = ["*"]
+value = "sounds"
+```
+
+A sound is in the first group one of whose `sounds` fits its name, where `*` stands for anything. `volume` goes from 0 to 4 and `mute = true` silences the group. **`value` names a value of the game that it is multiplied by,** so a [slider](screens.md) with `value = "music"` on a settings screen is all that a volume control takes. Until something sets that value the group is as loud as it says.
+
+**Look at it and hear it in Studio:** open a tune in **Assets**, and press **Space**. **Compose** [writes it on a roll](../toolchain/code.md#making-things-by-hand), and **Record a sound…** takes one from the microphone. A mistake in the file leaves the last good version playing, and says what is wrong.

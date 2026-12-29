@@ -7,7 +7,7 @@ grammar: decorators, decorated, decorated_local
 
 A decorator is a compile-time call on the declaration it precedes, and
 nothing else. `@d` before a function, a method, a nested `def`, an
-archetype or a `glob` calls the `comptime` function `d` while the program
+archetype, a field, an enum's member or a `glob` calls the `comptime` function `d` while the program
 compiles, giving it the declaration. What `d` records is a fact of the declaration
 (inline it, align it, keep it cold); what the declaration computes is what
 it would compute undecorated. A decorator never wraps or replaces a
@@ -41,13 +41,17 @@ with entry {
 32.0 13 rare: never
 ```
 
+`derive` and `attribute`, from `rust`, are the two decorators the
+[Rust import](../interop/rust-modules.md#a-rust-derive-macro-on-a-type-of-the-program) reads:
+they run a crate's derive macro on a struct or an enum.
+
 ## Syntax
 
 ```ebnf
 decorators ::= ("@" atomic_chain)*
 
 decorated ::=
-    ("@" atomic_chain)* (archetype | ability)
+    ("@" atomic_chain)* (has_stmt | archetype | ability)
     | global_vars
     | test_decl
     | ability
@@ -61,13 +65,16 @@ global_vars ::= decorators "glob" ("*" | access_tag global_var ("," global_var)*
 ```
 
 A decorator is `@` and a name, optionally called with arguments
-(`@align(64)`). Several stack, one per line, above the declaration.
+(`@align(64)`). Several stack, one per line, above the declaration. Before a
+`has` that declares several fields a decorator is of each of them; before a field
+of an enum's member it is written on the same line: `Text(@short body: str)`.
 
 ## What a decorator call does
 
 - **It is a call of a `comptime` function.** `@d(a, b)` before a declaration
   calls `d(decl, a, b)` as the program compiles: first the declaration (a
-  function as a `Callable`, an archetype as a type, each global a `glob` declares as a `Global`,
+  function as a `Callable`, an archetype as a type, a field as the record
+  [`fields()`](reflection.md) gives of it, an enum's member as `members()` gives it, each global a `glob` declares as a `Global`,
   the type `jaclang.comptime` gives each global a `glob` declares as a compile-time value), then the
   decorator's own arguments. Those arguments are compile-time values (see
   [Compile-time evaluation](compile-time.md)), positional only.
@@ -75,7 +82,8 @@ A decorator is `@` and a name, optionally called with arguments
   first parameter is a `Global` takes a glob, one whose first is a `Callable` a
   function, and one whose first is a `type` a struct or a class:
   `@per_thread` (of `g: Global`) on a `def`, and `@packed_twice` (of
-  `t: type`) on a `def`, are E1053, as an argument of the wrong type is.
+  `t: type`) on a `def`, are E1053, as an argument of the wrong type is. One
+  whose first is an `any` takes whatever it precedes: a field, a member.
 - **A declaration's decorators run top to bottom**, before any body is
   checked. A nested `def`'s decorators run when the function it is in is
   checked.
@@ -163,7 +171,9 @@ def main {
     ts: list[Tagged] = [Tagged(), Tagged(tag=1)];
     pv = ptr[Vec3](__list_data_ptr(vs));
     pt = ptr[Tagged](__list_data_ptr(ts));
-    print(int(pv + 1) - int(pv), int(pt + 1) - int(pt), pv[1].z);
+    unsafe {
+        print(int(pv + 1) - int(pv), int(pt + 1) - int(pt), pv[1].z);
+    }
 }
 
 with entry {
@@ -317,8 +327,10 @@ def main {
     ph = ptr[Header](__list_data_ptr(hs));
     pq = ptr[Halved](__list_data_ptr(qs));
     pt = ptr[Tight](__list_data_ptr(ts));
-    print(int(ph + 1) - int(ph), int(pq + 1) - int(pq), int(pt + 1) - int(pt));
-    print(ph[1].used, pq[1].n, pt[1].n, hs[1].size, qs[1].tag, ts[1].tag);
+    unsafe {
+        print(int(ph + 1) - int(ph), int(pq + 1) - int(pq), int(pt + 1) - int(pt));
+        print(ph[1].used, pq[1].n, pt[1].n, hs[1].size, qs[1].tag, ts[1].tag);
+    }
 }
 
 with entry {
@@ -369,7 +381,9 @@ with entry {
     t = threading.Thread(target=nest, args=(2,));
     t.start();
     t.join();
-    print(seen.snapshot(), depth, addressof(depth)[0]);
+    unsafe {
+        print(seen.snapshot(), depth, addressof(depth)[0]);
+    }
 }
 ```
 
@@ -634,6 +648,47 @@ enum Signal {
 }
 ```
 
+A decorator of a field is given the field's record (`name`, `type`,
+`has_default`, `doc`, `postinit`), and one of an enum's member the member. The
+type's own decorators run first, then its members' and fields', in the order
+they are declared:
+
+```jac
+comptime def column(f: any, widest: int) {
+    comptime assert len(f.name) <= widest, "a column's name is too long";
+    comptime assert f.type is str or f.has_default, "a column with no default is a str";
+}
+
+comptime def spoken(m: any) {
+    comptime assert len(m.name) <= 3, "a word as short as it is spoken";
+}
+
+struct Row {
+    @column(8)
+    has title: str,
+        pages: int = 0;
+
+    has note: str = "";
+}
+
+enum Reply {
+    @spoken
+    yes(@column(4) who: str),
+    @spoken
+    no,
+}
+
+with entry {
+    print(Row("Emma", 474), Reply.yes("Ann"), Reply.no);
+}
+```
+
+```output
+Row(title='Emma', pages=474, note='') Reply.yes(who='Ann') Reply.no
+```
+
+A static field and a [property](fields.md) take none (E1496).
+
 ## Run-time wrappers are calls
 
 A function that wraps another as the program runs is not a decorator: `@`
@@ -770,11 +825,11 @@ with entry {
 | E1490 | The decorator is not a `comptime` function (a run-time wrapper, a C function). Call a wrapper instead. |
 | E5174 | Outside a `cpython` space, the decorator is a Python callable (`@dataclass`). |
 | E1491 | A fact is recorded outside a decorator's evaluation, or on a declaration other than the one the decorator was given. |
-| E1492 | A fact is applied to a declaration it is not of: a class (but `align` or `packed` of a struct), a C function, a `comptime` function, an abstract method; `packed` of anything but a struct; `thread_local` of anything but a `glob` of C plain data, `align` of a global or a local variable that is not held in place, or of an assignment to a variable declared before, and any other fact of a `glob` or a local variable; `open_enum` of anything but an enum whose value type is an integer type. |
+| E1492 | A fact is applied to a declaration it is not of: a class (but `align` or `packed` of a struct), a C function, a `comptime` function, an abstract method; `packed` of anything but a struct; `thread_local` of anything but a `glob` of C plain data, `align` of a global or a local variable that is not held in place, or of an assignment to a variable declared before, and any other fact of a `glob` or a local variable; any fact of `jaclang.comptime`'s of a field or an enum's member; `open_enum` of anything but an enum whose value type is an integer type. |
 | E1493 | `@inline` of a function on a cycle of calls. |
 | E1494 | Two facts that disagree (`@inline` and `@cold`, two different `@align`s or `@packed`s). |
 | E1495 | An alignment that is not a power of two up to 4096, `@packed(n)`'s among them. |
-| E1496 | A decorator before an `impl` or a `test`. Write it before the declaration the `impl` is of. |
+| E1496 | A decorator before an `impl`, a `test`, a static field or a property. Write it before the declaration the `impl` is of. |
 | E1561 | `@align(n)` of a struct with `n` less than its fields' alignment, or of a global or a local variable with `n` less than its type's. |
 | E1572 | `fast_math` given a name that is not one of its flags. |
 | E2382 | A `@thread_local` glob with no value, or with a value that is no constant: code a call runs, the address of another thread-local. |

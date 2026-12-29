@@ -249,6 +249,7 @@ A module may have a file for each platform it differs on, `fs.linux.jac`, `fs.da
 | `.jac/lsp/` | What each `exojac run` and `exojac test` the language server started printed | `lsp` ([lsp](lsp.md#commands)) |
 | `.jac/port/` | The claim of the run changing the project, the journal an interrupted one is undone by, and each draft, in `<source filename>/` ([Port](port.md#in-a-project)) | `port`, `port --check` (no draft) |
 | `.jac/test/<platform>/` | The test runners, at their modules' paths, each with its `.build.log` and `.log` | `test` |
+| `.jac/test/spaces/`, `.jac/test/trees/` | A link to each tree with ported sources, as it is laid for its own tools in the machine's temporary directory ([Test](test.md#a-projects-own-suites)) | `test`, `npm`, `npx` |
 | `.jac/venv/` | The project's Python virtual environment | `install` |
 | `.jac/data/<app>/` | An app's graph, accounts and jobs, when it runs on this machine | the app ([Apps](../apps/data.md)) |
 | `jac.lock` | What each ecosystem's resolver pinned for `jac.toml`: Python distributions, and each npm tree's lock ([Packages](packages.md)) | `install`, `npm`, `absorb` |

@@ -97,7 +97,7 @@ Review downloaded code before building or running it.
 
 ## Share your work
 
-In Desktop, open **Repo → Share project**. [Your agent can fill in the
+In Desktop, choose **Repo → Project → Share project**. [Your agent can fill in the
 form](publish.md#fill-the-form-with-your-agent). Sharing runs in the background, so you can
 close the form while it does. The next share updates the same listing.
 Use a different listing slug to start a separate project, or to share a private project with

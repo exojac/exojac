@@ -17,6 +17,10 @@ ownership checks and synchronization for native Jac workers. See
 | `sched` | `scheduler`, a queue of events run in the order of their times |
 | `_thread` | What `threading` is written over: `start_new_thread`, `allocate_lock`, `get_ident` |
 
+In a `cpython` space `import threading` is CPython's own module, so `Shared`, `Transfer`,
+`ConcurrentList` and `ConcurrentDict` are not there (E1030). A `node` space has no native threads,
+and refuses them (E1540).
+
 A native program can use these modules without CPython. The runtime starts
 operating system threads that can run Jac code on separate cores.
 
@@ -121,6 +125,11 @@ Choose how each value reaches a worker.
   Every participant must use the same handle.
 
 The same rules cover closures, bound methods and globals used by a callback. A
+number, a string or a struct of them that a callback reads from a global or an outer
+local must be set once: assigning it again, or writing a field of the struct, anywhere
+in the program makes it E1308 in the callback. Build the struct whole
+(`spot = Spot(x=2)`), give it as an argument, which is a copy, or hold it in a
+`Shared`. A `flow` that is waited for may be lent it by `&mut`. A
 `Lock` can coordinate a protocol, but taking a lock near a call does not change the
 type of an ordinary mutable list. Access it through a guarded owner or use
 `ConcurrentList`. A thread keeps its target and argument storage private. The first

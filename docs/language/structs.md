@@ -233,6 +233,11 @@ A struct is copied when it is
   [Where structs are held](structs-storage.md) and
   [Packed lists](packed-lists.md)).
 
+No copy is the one the others stand for, so a struct has no end of its own to
+run code at, and one that declares `__del__` is E1577. Code that must run once,
+when a value ends, goes in an `obj`, which a struct can hold in a field: its
+`__del__` runs when the last copy that refers to it is gone.
+
 A copy of a struct that holds references (`has name: str`, a list, an
 object) refers to what the original does, as a copy of an object's field
 would: the struct is copied, and what it points to is shared.
@@ -265,8 +270,13 @@ list's element.
 - **A method takes `self` as the place it is called on.** A method that
   assigns to a field of `self` changes that variable, field or element:
   `a.shift(0.5)` changes `a`.
+- **An operand is read in its turn.** In `board.stats + board.reset()`, `==`, `<`, `in`,
+  `board.stats[f()]` and `board.stats.size(f())` where `size` only reads, the left operand
+  is the struct as it was before the call on the right, whatever that call stores there.
 - **`&mut p` lends the variable itself** to a parameter declared `&mut P`,
-  which then changes the caller's struct. See [Borrows and owned places](ownership-borrows.md).
+  which then changes the caller's struct. A field or an item is lent the same
+  way, a number too: `&mut p.x` to a `&mut float`
+  ([A borrow of a place](ownership-borrows.md#a-borrow-of-a-place)).
 - **A local bound to `&x` or `&mut x` of a struct is the place it lends**, as
   a parameter is: `at = &mut o.at` reaches `o.at` itself, so
   `at.x += 1.0` changes it, and `at = P(...)` writes it whole. The annotation
@@ -284,12 +294,22 @@ list's element.
 - **A function declared `-> &mut P` or `-> &P` gives the place**, not a
   copy: `def lend_at -> &mut P { return &mut self.at; }`. Its call is a
   place, so `b.lend_at().scale(10.0)` changes `b.at`; assigned to a local
-  with no borrow annotation, it is copied.
+  with no borrow annotation, it is copied. `at: &mut P = b.lend_at()` names
+  the place, and `at = P()` stores a whole struct in it.
 - **A temporary copy is no place.** What a call gives, an item of a tuple
   and a struct read out of an `any` are copies nothing else holds. Writing
-  a field of one, calling a method that changes it on one, or lending it
-  with `&mut` would change only the copy, and is an error (E1504). Assign
-  it to a variable and change that.
+  a field of one, or calling a method that changes it on one, would change
+  only the copy, and is an error (E1504). So is lending with `&mut` an item
+  of a tuple or a struct read out of an `any`. What a call gives may be lent
+  so [until its statement
+  ends](ownership-borrows.md#a-borrow-of-a-value-made-in-place), and a method
+  that declares `self: &mut Self` may be called on it. Assign
+  it to a variable and change that. A `&mut` field of
+  one is a place all the same: the copy holds the borrow, so with
+  `struct Half { has at: &mut Count; def add(n: int) { self.at.add(n); } }`
+  a method that changes only what the field borrows, as `whole.half().add(1)`
+  does, may be called on it too, and the call in `whole.half().at.add(1)`
+  changes what the field borrows.
 
 ```jac
 struct P {
@@ -352,9 +372,9 @@ P(x=2.5) P(x=50.0)
 - A struct is never `None`. `P | None` is an optional struct: an `any`
   holding a struct or `None`. A field read through it (`p.x`) has the
   field's type, as a read through a union of structs that all declare it
-  does. It holds a copy, so changing the struct through it (`p.x = 1.0`,
-  `p.x += 1.0`, a method that changes it) is E1504: assign it to a variable
-  of type `P`, change that, and assign it back. Given where a `P` is
+  does. Once it is tested (`if p is not None`), the struct inside it is changed
+  in place, by `p.x = 1.0`, by a method that changes it or through `&mut p`
+  ([Optional structs](structs-storage.md#optional-structs)). Given where a `P` is
   required, it is the struct it holds, and a `None` raises `TypeError`.
 
 ```jac
@@ -435,9 +455,13 @@ with entry {
 
 ## Ownership marks
 
-A struct is a value. Its binding cannot have an `own`, `lin` or `imm`
-mark (E1507). A struct field cannot be an exclusive owner (E1506) because
-copying the struct would duplicate that ownership.
+A struct is a value, copied where it goes, so a struct field cannot be an
+exclusive owner (E1506): each copy would own what the field holds. The mark goes
+on the place that holds the struct. `own` marks a local, a parameter, `self`, a
+result or a class's field of a struct that holds a value whose drop runs code,
+directly or through another struct or an enum's member: the place then owns that
+value, and [Ownership](ownership.md#an-owner-of-a-struct) has the rules. No other
+struct takes `own` or `lin`, and none takes `imm` (E1507).
 
 A field can hold a frozen reference, for example `has rows: imm list[str];`.
 Each copy of the struct keeps the same list alive, including a list made
@@ -554,7 +578,8 @@ with entry {
     print(a is b);
     made().x = 3.0;
     made().shift(2.0);
-    lend(&mut made());
+    pair = (P(), 1);
+    lend(&mut pair[0]);
     k: Base = a;
 }
 ```
@@ -565,11 +590,12 @@ with entry {
 | E1501 | A struct has a field of its own type. |
 | E1502 | A struct declares `init` or `postinit`. |
 | E1503 | `is` or `is not` is applied to a struct. |
-| E1504 | A field write, a changing method or `&mut` is applied to a temporary copy. |
+| E1504 | A field write, a method that changes it without declaring `self: &mut Self`, or `&mut` of a tuple's item is applied to a temporary copy. |
 | E1505 | A struct is given where a reference to an object is wanted. |
 | E1506 | A struct's field is marked `own`. |
-| E1507 | A binding of a struct is marked `own`, `lin` or `imm`. |
+| E1507 | A struct that holds no value whose drop runs code is marked `own` or `lin`, or a struct is marked `imm`. |
 | E1562 | A struct is made a `dyn` of an interface that requires a method changing it. |
+| E1577 | A struct declares `__del__`. |
 | E2260 | A union is made from more than one field, or from one given by position. |
 | E2261 | A union's field has a default. |
 

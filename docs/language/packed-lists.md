@@ -84,9 +84,11 @@ def main {
     ps: list[P] = [P(x=1.0), P(x=2.0, y=3.0)];
     pf = ptr[f32](__list_data_ptr(fs));
     pp = ptr[P](__list_data_ptr(ps));
-    print(int(pf + 1) - int(pf), int(pp + 1) - int(pp));
-    pp[0].x = 42.0;
-    print(pf[1], pp[1].y, ps[0], len(fs));
+    unsafe {
+        print(int(pf + 1) - int(pf), int(pp + 1) - int(pp));
+        pp[0].x = 42.0;
+        print(pf[1], pp[1].y, ps[0], len(fs));
+    }
 }
 
 with entry {
@@ -108,11 +110,9 @@ with entry {
 - **`for p in ps` makes `p` each element's copy**: assigning to its fields
   changes nothing in the list.
 - **`for p in &ps` and `for p in &mut ps` make `p` each element itself.**
-  Through `&mut`, a field write changes the list. After the loop, `p` is a
-  copy of the last element it was.
-- **A list of numbers lends none of its elements mutably**, since each is
-  copied out: `for v in &mut fs` over a `list[f32]` is an error (E1330).
-  Index it instead: `fs[i] = ...`.
+  Through `&mut`, a field write changes the list, and so does `p = v`, for a
+  list of numbers too: `for v in &mut fs { v *= f32(2.0); }`
+  ([A borrow of a place](ownership-borrows.md#a-borrow-of-a-place)).
 - **An element of a list of arrays or vectors is written in place too**:
   `xs[i][j] = 1.0`.
 
@@ -252,29 +252,26 @@ a tensor of a struct holding a reference is refused (E1152).
 A packed list owns its elements by holding them. `list[own P]`, or
 `list[own f32]` of a narrow number, is refused (E1521): `own` marks the
 owner of a reference, and these elements are values. `list[P]` is the list
-that owns its structs. See [Ownership](ownership.md).
+that owns its structs. A struct that holds a value whose drop runs code is the
+exception: `list[own S]` holds owners of such structs, still in place
+([An owner of a struct](ownership.md#an-owner-of-a-struct)).
 
 ## What is rejected
 
 ```jac
-# expect: E1521, E1330
+# expect: E1521
 struct P {
     has x: float = 0.0;
 }
 
 with entry {
     owned: list[own P] = [];
-    fs = [f32(1.0), f32(2.0)];
-    for v in &mut fs {
-        print(v);
-    }
 }
 ```
 
 | Code | Meaning |
 |---|---|
-| E1521 | A packed list's element type is marked `own`. |
-| E1330 | A `&mut` loop over a list of numbers, whose elements are copied out. |
+| E1521 | A packed list's element type is marked `own`, and is no struct that holds a value whose drop runs code. |
 | E1152 | A tensor of a struct that holds a reference. |
 
 ## Differences from Python
