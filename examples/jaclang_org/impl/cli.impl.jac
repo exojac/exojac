@@ -37,7 +37,7 @@ impl render_status(st: DocsStatus) -> str {
         lines.append(
             "  "
                 + v.label
-                + "  neojac "
+                + "  exojac "
                 + v.version
                 + "  "
                 + str(v.pages)

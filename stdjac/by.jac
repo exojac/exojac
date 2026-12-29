@@ -17,7 +17,7 @@ import from jaclang.comptime {
     type_args,
 }
 
-import from neojac {
+import from exojac {
     def __sem(f: any) -> str;
 }
 

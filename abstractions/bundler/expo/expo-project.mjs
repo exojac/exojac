@@ -1,7 +1,7 @@
 // What both of the Expo bundler's scripts do first: read the job, and lay out in the
 // space's work directory the project Expo and Metro take it for (its entry, where the
 // spaces it reaches are, its package.json and packages, its app.json). Returns the job
-// and `run`, which runs neojac's Node on a script there and ends this process if it fails.
+// and `run`, which runs exojac's Node on a script there and ends this process if it fails.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -11,7 +11,7 @@ export function prepare(jobPath) {
     const job = JSON.parse(readFileSync(jobPath, "utf8"));
     const here = path.join(path.dirname(fileURLToPath(import.meta.url)), "expo");
     const run = (args, env) => {
-        const done = spawnSync(process.env.NEOJAC, args, { cwd: job.work, stdio: "inherit", env: { ...process.env, ...env } });
+        const done = spawnSync(process.env.EXOJAC, args, { cwd: job.work, stdio: "inherit", env: { ...process.env, ...env } });
         if (done.status !== 0) process.exit(done.status === null ? 1 : done.status);
     };
     copyFileSync(path.join(here, "metro.config.js"), path.join(job.work, "metro.config.js"));
@@ -25,7 +25,7 @@ export function prepare(jobPath) {
         "globalThis.__JAC_REMOTES__ = " + JSON.stringify(job.remotes) + ";\nglobalThis.__JAC_API_BASE_URL__ = " + JSON.stringify(first) + ";\n",
     );
     // Its npm packages are those of the space's npm tree: jac.toml's [npm."<directory>"], which
-    // neojac writes as the package.json of that directory and `neojac install` installs beside it.
+    // exojac writes as the package.json of that directory and `exojac install` installs beside it.
     if (!job.tree) {
         console.error('a hermes space needs an npm tree, with expo and react-native: jac.toml declares none ([npm."<directory>"])');
         process.exit(1);
@@ -33,7 +33,7 @@ export function prepare(jobPath) {
     const manifest = path.join(job.tree, "package.json");
     const installed = path.join(job.tree, "node_modules");
     if (!existsSync(manifest) || !existsSync(installed)) {
-        console.error("the packages of " + job.tree + " aren't installed: run `neojac install`");
+        console.error("the packages of " + job.tree + " aren't installed: run `exojac install`");
         process.exit(1);
     }
     const pkg = { main: "index.js", ...JSON.parse(readFileSync(manifest, "utf8")) };

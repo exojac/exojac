@@ -6,14 +6,14 @@ import { prepare } from "./vite-plugin.mjs";
 
 const jobPath = process.argv[2];
 const job = prepare(jobPath);
-// Vite reports its progress on stdout and what it warns of on stderr. A neojac
-// showing the build's progress (NEOJAC_PROGRESS_TO) shows the first as where the
+// Vite reports its progress on stdout and what it warns of on stderr. An exojac
+// showing the build's progress (EXOJAC_PROGRESS_TO) shows the first as where the
 // build is and passes the second through; with no one shown progress, Vite says
 // only what it warns of.
 const args = ["node", "node_modules/vite/bin/vite.js", "build"];
-if (!process.env.NEOJAC_PROGRESS_TO) args.push("--logLevel", "warn");
+if (!process.env.EXOJAC_PROGRESS_TO) args.push("--logLevel", "warn");
 if (job.config) args.push("--config", job.config);
-const done = spawnSync(process.env.NEOJAC, args, {
+const done = spawnSync(process.env.EXOJAC, args, {
     cwd: job.tree,
     stdio: "inherit",
     env: { ...process.env, JAC_BUNDLE_JOB: path.resolve(jobPath) },

@@ -1,5 +1,5 @@
-# Written by neojac: what each ecosystem's own resolver pinned for jac.toml.
-# `neojac install --frozen` installs exactly this.
+# Written by exojac: what each ecosystem's own resolver pinned for jac.toml.
+# `exojac install --frozen` installs exactly this.
 version = 2
 
 [npm."eco/web"]

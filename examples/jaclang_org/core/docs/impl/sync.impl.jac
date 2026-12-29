@@ -2,7 +2,7 @@ impl corpus_bundle -> DocBundle {
     ddir = docs_dir();
     if not (ddir / "nav.json").is_file() {
         raise FileNotFoundError(
-            "no docs tree at " + str(ddir) + ": " + DOCS_ENV + " names neojac's docs/"
+            "no docs tree at " + str(ddir) + ": " + DOCS_ENV + " names exojac's docs/"
         );
     }
     return bundle_from(ddir);
@@ -99,7 +99,7 @@ impl ingest(bundle: DocBundle) {
     log.info(
         "docs sync: ingesting "
             + label
-            + " · neojac "
+            + " · exojac "
             + bundle.version
             + " · "
             + str(len(bundle.pages))

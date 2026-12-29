@@ -5,7 +5,7 @@ import json;
 import os;
 import sys;
 
-import from neojac {
+import from exojac {
     def __app_plan -> str;
 }
 

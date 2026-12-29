@@ -2,22 +2,22 @@
 
 The Jac website: the marketing site, the versioned docs reader, the packages
 index, and JacYac (a social app at `/jacyac`, with ninjaclaw, its help agent).
-It is one Jac project built by neojac, and it is neojac's working example of
+It is one Jac project built by exojac, and it is exojac's working example of
 spaces and apps.
 
 ## Run it
 
 ```bash
-neojac build web         # the site and its server: dist/web-<platform>
+exojac build web         # the site and its server: dist/web-<platform>
 dist/web-linux-x86_64    # http://127.0.0.1:8000
 ```
 
-`neojac run web` does both, and builds only what changed since the last time: with nothing
-changed it starts at once. `neojac dev web` is for working on the site: it serves the pages
+`exojac run web` does both, and builds only what changed since the last time: with nothing
+changed it starts at once. `exojac dev web` is for working on the site: it serves the pages
 through Vite's dev server at the same address, compiles a page's space again as you save, and
 starts the server again when the backend changes. The server's data lives in `.jac/data/web`. When that data no longer
 fits the program (a node type renamed, a field added without a default), the server says which
-and stops; `neojac run web --fresh` sets the data aside, in a dated directory beside it, and starts
+and stops; `exojac run web --fresh` sets the data aside, in a dated directory beside it, and starts
 empty.
 
 The site's stylesheet is Tailwind's, told where the site's markup is (`@source` in
@@ -31,7 +31,7 @@ project, and a change to the backend would bundle the site again.
 | `JAC_WEB_DATA` | Where the graph, the accounts and the files are kept |
 | `JAC_FRESH` | `1` starts with no data, setting aside what `.jac/data/web` held (what `--fresh` sets) |
 | `JAC_WEB_STATIC` | Where the built site is, when not at its build path |
-| `JAC_WEB_DOCS` | Where neojac's `docs/` tree is, when not at its path in this checkout; the docs are labelled with the version in the `VERSION` file beside it (a release's), else in the `jac.toml` beside it (a checkout's) |
+| `JAC_WEB_DOCS` | Where exojac's `docs/` tree is, when not at its path in this checkout; the docs are labelled with the version in the `VERSION` file beside it (a release's), else in the `jac.toml` beside it (a checkout's) |
 | `JAC_TICKS_OFF` | Scheduled work to skip: names with commas, or `all` |
 | `ANTHROPIC_API_KEY` | Turns ninjaclaw on. No credential belongs in the repo |
 | `JAC_LLM_MODEL` | Overrides `[llm] model` in `jac.toml` |
@@ -46,7 +46,7 @@ project, and a change to the backend would bundle the site again.
 [`archwire.jac`](archwire.jac) groups shared services and state under `core`, browser components
 under `siteUi`, and native screens and components under `phoneUi`. The route and demo layers
 are `pages` and `demos`. The modules `cli`, `mobile.main` and `web` sit at the top level.
-Run `neojac arch core` to see the eight groups of shared modules.
+Run `exojac arch core` to see the eight groups of shared modules.
 
 The spaces below determine where the modules run.
 
@@ -99,21 +99,21 @@ anonymous caller starts at `root.shared`. `root spawn W()` starts at the root of
 The modules name abstractions and no mechanism: `root` for what is kept, `:prot` and
 `sign_in()` for who is calling, `by llm()` for the model, `@job` for work too long for the
 server's event loop, `File` for a profile's picture. What carries each out is a plugin `jac.toml`
-binds (`neojac docs plugins`): here the standard ones, `sqlite`, `accounts`, `anthropic`,
+binds (`exojac docs plugins`): here the standard ones, `sqlite`, `accounts`, `anthropic`,
 `process_jobs` and `local_files`, with the settings of `auth` in `[auth]` and those of `anthropic`
 in `[llm.anthropic]`.
 
 A JacYac profile holds its picture as a `File` (`core/model/social.jac`): the page gives
 `set_avatar` what the file input gave it, the bytes go to the app in pieces and are kept under
 `files/` in its data, and every page shows the picture from the address of the file the profile
-holds (`neojac docs File`).
+holds (`exojac docs File`).
 
 ## UI libraries
 
 The compiler knows what a component means, and no library. `has` is a reactive value, a value
 derived from it stays current, and a component's body can't depend on how many times it runs.
 A space's `ui` plugin picks the library (`[spaces.<space>.ui] plugin = "preact"` in `jac.toml`):
-one neojac ships, or a plugin package of the project's own, and each host has a standard one. Its
+one exojac ships, or a plugin package of the project's own, and each host has a standard one. Its
 model is `rerender`, `fine-grained` or `none`, under which `has` in a function is an error and the
 library's functions are ordinary imports.
 
@@ -123,15 +123,15 @@ config in `demos/`. The phone on that page is React Native.
 
 ## The docs
 
-`/docs` reads neojac's documentation, the Markdown tree at the repository's `docs/` that
-`neojac docs` prints too. Its `nav.json` is the reader's tree: the sidebar, the breadcrumb above
+`/docs` reads exojac's documentation, the Markdown tree at the repository's `docs/` that
+`exojac docs` prints too. Its `nav.json` is the reader's tree: the sidebar, the breadcrumb above
 a page, the order of reading and `/llms.txt` all show its sections, nested and ordered as it has
 them, and a page it doesn't name goes in a last section, "Other pages". A page is served at its
 file's path (`/docs/latest/language/walkers` for `language/walkers.md`), wherever its section
 puts it, and its front matter gives its description. `docs_sync_tick` (`core/docs/sync`)
 reads the tree on its first tick after the server starts, then every ten minutes (every 30 s
 while it fails). When the tree has changed, it grows it into the graph under `root.shared` as a
-`DocVersion` labelled with neojac's version series (`v0.2` for `[project] version = "0.2.6"` in
+`DocVersion` labelled with exojac's version series (`v0.2` for `[project] version = "0.2.6"` in
 the root `jac.toml`), and tears down every other version. `/llms.txt` is the map of the same
 pages, for agents.
 
@@ -173,8 +173,8 @@ registers another. An account made through GitHub is called by its login there.
 | `archwire.jac` | Spaces, apps, and every wire between modules |
 | `jac.toml` | `[llm]`, `[memory]`, each app's deployment values, and the npm packages of the two trees, `[npm."eco/web"]` and `[npm."eco/mobile"]` |
 | `jac.lock` | What npm resolved for each tree |
-| `eco/web/` | The browser spaces' tooling: `vite.config.ts`, `index.html`, `tsconfig.json`, `components.json`, and `global.css`, Tailwind's stylesheet. neojac writes the tree's `package.json` and `package-lock.json` here from `jac.toml` and `jac.lock`, and `neojac install` its `node_modules`; none of the three is tracked |
-| `eco/mobile/` | The phone app's tree, made by `neojac install`: nothing in it is written by hand |
+| `eco/web/` | The browser spaces' tooling: `vite.config.ts`, `index.html`, `tsconfig.json`, `components.json`, and `global.css`, Tailwind's stylesheet. exojac writes the tree's `package.json` and `package-lock.json` here from `jac.toml` and `jac.lock`, and `exojac install` its `node_modules`; none of the three is tracked |
+| `eco/mobile/` | The phone app's tree, made by `exojac install`: nothing in it is written by hand |
 | `web.jac`, `pages/` | The site's entry and its pages: a page's route is its path, and its `page` function's parameters (`*slug: str`) name the dynamic parts |
 | `core/model/` | The types that cross between spaces |
 | `core/social_graph.jac` | JacYac's backend |
@@ -203,19 +203,19 @@ owned `Game`, and `RenderView` is a view that lends the renderer just what drawi
 
 ## The other apps
 
-`neojac build <app>` builds any of them, and `neojac build` builds all of them, once `neojac install`
+`exojac build <app>` builds any of them, and `exojac build` builds all of them, once `exojac install`
 has installed the project's packages. A space's npm packages are those of its tree (`npm` under its
 `[spaces.<space>]` in `jac.toml`): `web` for the site and the demos, `mobile` for the phone app.
-`neojac install --npm <package> --tree eco/web` adds one.
+`exojac install --npm <package> --tree eco/web` adds one.
 
 | App | What it is | Try it |
 |---|---|---|
 | `cli` | The command-line client: a native program, 3.6 MB | `dist/cli-linux-x86_64 docs status` |
 | `desktop` | The site in a window, through WebKitGTK on Linux. It reaches the site's spaces through a loopback server of its own. macOS and Windows say they aren't built yet | `dist/desktop-linux-x86_64` |
-| `mobile` | The phone app's Hermes bundles for Android and iOS, in `dist/mobile`, through Expo and Metro. An `.apk` or `.ipa` needs the platform's SDK, with `expo run:android` or `expo run:ios` in the space's work directory, under its npm tree's `.jac/build/` | `neojac build mobile` |
+| `mobile` | The phone app's Hermes bundles for Android and iOS, in `dist/mobile`, through Expo and Metro. An `.apk` or `.ipa` needs the platform's SDK, with `expo run:android` or `expo run:ios` in the space's work directory, under its npm tree's `.jac/build/` | `exojac build mobile` |
 
-`neojac build --profile fleet` builds `web` and `knowledge` as two processes.
-`neojac build desktop --profile offline` builds the whole site and its backend into the window's
+`exojac build --profile fleet` builds `web` and `knowledge` as two processes.
+`exojac build desktop --profile offline` builds the whole site and its backend into the window's
 app, with its own graph and accounts. A space an app doesn't run is reached at its URL in `[apps.<app>.remote]`, or
 `JAC_REMOTE_<SPACE>`, and a served space reaches it through its app. Both sides need the same
 `JAC_DEPLOY_KEY` for what's untagged. `JAC_REMOTE_TOKEN` is who `cli` calls as: a token from

@@ -5,7 +5,7 @@ keywords: raylib, window, game, InitWindow, WindowShouldClose, BeginDrawing, End
 # raylib
 
 `raylib` is [raylib](https://www.raylib.com) 6.0, a C library for windows, drawing, input and
-sound, as a module of the library. A program imports what it uses and declares nothing: neojac
+sound, as a module of the library. A program imports what it uses and declares nothing: exojac
 reads raylib's own headers, and links raylib into the program.
 
 <!-- example: not checked: it opens a window -->
@@ -53,7 +53,7 @@ with entry {
 ```
 
 ```sh
-neojac run main.jac
+exojac run main.jac
 ```
 
 The names are raylib's own, so its [cheatsheet](https://www.raylib.com/cheatsheet/cheatsheet.html)
@@ -77,7 +77,7 @@ To see what a function takes, import its name and ask for it where it stands, by
 column:
 
 ```sh
-neojac query hover main.jac:9:5
+exojac query hover main.jac:9:5
 ```
 
 ```text
@@ -167,7 +167,7 @@ Drawing, textures, fonts and text measuring need the window `InitWindow` opens.
 ## A desktop program and a page
 
 One module is both, as two spaces of a project that each name it as their `entry`
-([Hosts](../apps/hosts.md#a-program-in-a-page), `neojac docs wasm`). In the project, `main.jac`
+([Hosts](../apps/hosts.md#a-program-in-a-page), `exojac docs wasm`). In the project, `main.jac`
 opens with a docstring that says what it is, as every module of a project does
 (`"""The hopper: a rectangle the arrow keys move."""`), and `archwire.jac` is:
 
@@ -187,9 +187,9 @@ graph spaces {
 ```
 
 ```sh
-neojac run game       # a window
-neojac dev page       # a page whose canvas is the window, rebuilt as the source changes
-neojac build          # both, in dist/
+exojac run game       # a window
+exojac dev page       # a page whose canvas is the window, rebuilt as the source changes
+exojac build          # both, in dist/
 ```
 
 The loop is written once. `while not WindowShouldClose() { ... }` runs as it is in the page,
@@ -225,7 +225,7 @@ them. What a page has of the window, option by option, is in
 | E1328, `borrows mutably; lend it with &mut` | `&x` was lent to a pointer the function writes through: `UpdateCamera(&mut camera, CAMERA_ORBITAL)` |
 | The window opens and closes at once | The loop's condition is false at the start: `WindowShouldClose()` is true only after the user closes the window or presses Escape |
 | A key is seen held and never pressed | `IsKeyPressed` is true for one frame, the first the key is down in: test it once a frame, in the loop |
-| The page says `this browser cannot suspend a WebAssembly module ... nor was the space built to pause itself` | The page was built by an older neojac, and the browser has no JavaScript Promise Integration (Safari, a desktop app's web view). Built again, the page has a module that [pauses itself](../apps/hosts.md#what-a-wasm-space-takes-from-its-page) there |
+| The page says `this browser cannot suspend a WebAssembly module ... nor was the space built to pause itself` | The page was built by an older exojac, and the browser has no JavaScript Promise Integration (Safari, a desktop app's web view). Built again, the page has a module that [pauses itself](../apps/hosts.md#what-a-wasm-space-takes-from-its-page) there |
 | The page stops at `GetClipboardText` | The browser is asking its user whether the page may read the clipboard, and the program waits for their answer |
 | A texture loads in the window and not in the page | Its file is not listed for the page's space: `[spaces.<space>] files` in `jac.toml` |
 | Lines beginning `INFO:` on the output | raylib's own log: `SetTraceLogLevel(LOG_WARNING)` before `InitWindow` keeps the warnings alone |

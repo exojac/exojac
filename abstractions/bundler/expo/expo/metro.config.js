@@ -1,4 +1,4 @@
-// A `hermes` space's bundle: its Jac as `neojac emit-js` compiled it, under src/.
+// A `hermes` space's bundle: its Jac as `exojac emit-js` compiled it, under src/.
 const fs = require("fs");
 const path = require("path");
 const { getDefaultConfig } = require("expo/metro-config");

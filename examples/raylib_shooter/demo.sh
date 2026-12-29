@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build and run the raylib cube shooter, with neojac for every language.
+# Build and run the raylib cube shooter, with exojac for every language.
 #
 #   default     benchmark all four twins (Jac, C, Rust, Python) in both modes,
 #               the plain shooter and flock mode: each runs for a fixed number
@@ -14,14 +14,14 @@
 #   --headless  build the headless twin (shooter_headless.jac) under each
 #               memory profile, time them, and compare their digests
 #
-# neojac is the only tool it needs, and builds and runs all four:
+# exojac is the only tool it needs, and builds and runs all four:
 #
-#   Jac     neojac build shooter --release
-#   C       neojac cc shooter.c
-#   Rust    neojac rustc shooter.rs
-#   Python  neojac python shooter.py
+#   Jac     exojac build shooter --release
+#   C       exojac cc shooter.c
+#   Rust    exojac rustc shooter.rs
+#   Python  exojac python shooter.py
 #
-# NEOJAC names the neojac to use (default: the one on PATH). raylib itself is
+# EXOJAC names the exojac to use (default: the one on PATH). raylib itself is
 # not built here: the script downloads raylib's own release for this machine
 # and puts its shared library in vendor/, where every twin finds it.
 #
@@ -41,7 +41,7 @@ MODE="bench" # bench | jac | c | rust | python | headless
 FLOCK=0      # 1: a twin that is played is played in flock mode
 BENCH_SECONDS="${BENCH_SECONDS:-8}"
 HEADLESS_FRAMES="${HEADLESS_FRAMES:-100000}"
-NEOJAC="${NEOJAC:-neojac}"
+EXOJAC="${EXOJAC:-exojac}"
 RAYLIB_VERSION="6.0"
 RAYLIB_URL="https://github.com/raysan5/raylib/releases/download/${RAYLIB_VERSION}"
 
@@ -68,7 +68,7 @@ for arg in "$@"; do
       echo "  --headless  time the headless twin under each memory profile, with no"
       echo "              window and no raylib (HEADLESS_FRAMES sets the frames,"
       echo "              ${HEADLESS_FRAMES} unless it is set)"
-      echo "  NEOJAC names the neojac that builds and runs them (default: neojac)."
+      echo "  EXOJAC names the exojac that builds and runs them (default: exojac)."
       exit 0
       ;;
     *)
@@ -85,12 +85,12 @@ OUT="$HERE/build"
 VENDOR="$HERE/vendor"
 mkdir -p "$FETCHED" "$OUT" "$VENDOR"
 
-if ! command -v "$NEOJAC" >/dev/null 2>&1; then
-  echo "Could not find '$NEOJAC'. Install neojac, or set NEOJAC to where it is:" >&2
-  echo "  curl -fsSL https://github.com/jaseci-labs/neojac/releases/latest/download/install.sh | bash" >&2
+if ! command -v "$EXOJAC" >/dev/null 2>&1; then
+  echo "Could not find '$EXOJAC'. Install exojac, or set EXOJAC to where it is:" >&2
+  echo "  curl -fsSL https://github.com/exojac/exojac/releases/latest/download/install.sh | bash" >&2
   exit 1
 fi
-echo ">> neojac   : $("$NEOJAC" version | head -1)"
+echo ">> exojac   : $("$EXOJAC" version | head -1)"
 
 os="$(uname -s)"
 arch="$(uname -m)"
@@ -105,8 +105,8 @@ arch="$(uname -m)"
 if [ "$MODE" = "headless" ]; then
   profiles="nogc rc managed"
   for profile in $profiles; do
-    echo ">> building : neojac build headless --memory $profile --release"
-    "$NEOJAC" build headless --memory "$profile" --release -o "$OUT/shooter_headless_$profile"
+    echo ">> building : exojac build headless --memory $profile --release"
+    "$EXOJAC" build headless --memory "$profile" --release -o "$OUT/shooter_headless_$profile"
   done
 
   echo ">> running  : $HEADLESS_FRAMES frames for each build, at a 240 Hz game tick ..."
@@ -184,37 +184,37 @@ fi
 cp -P "$(dirname "$lib_file")"/$lib_glob "$VENDOR/"
 echo ">> raylib   : $RAYLIB_VERSION, in vendor/"
 
-# ── Building each twin, with neojac ─────────────────────────────────────────
+# ── Building each twin, with exojac ─────────────────────────────────────────
 
 # shooter.jac binds raylib as `vendor.raylib`, a library of the project: the
 # build finds vendor/'s library by that name and gives the program a run path
 # to it.
 build_jac() {
-  echo ">> building : neojac build shooter --release"
-  "$NEOJAC" build shooter --release -o "$OUT/shooter_jac"
+  echo ">> building : exojac build shooter --release"
+  "$EXOJAC" build shooter --release -o "$OUT/shooter_jac"
 }
 
-# shooter.c, with the Clang and the linker neojac carries. It declares the
+# shooter.c, with the Clang and the linker exojac carries. It declares the
 # raylib functions it calls, so it needs none of raylib's headers.
 build_c() {
-  echo ">> building : neojac cc -O3 shooter.c"
-  "$NEOJAC" cc -std=c11 -O3 -Wall -Wextra shooter.c \
+  echo ">> building : exojac cc -O3 shooter.c"
+  "$EXOJAC" cc -std=c11 -O3 -Wall -Wextra shooter.c \
     -L"$VENDOR" -lraylib "-Wl,-rpath,$run_path" \
     -o "$OUT/shooter_c"
 }
 
-# shooter.rs, one file with the rustc neojac carries: no cargo and no crates.
+# shooter.rs, one file with the rustc exojac carries: no cargo and no crates.
 build_rust() {
-  echo ">> building : neojac rustc -C opt-level=3 shooter.rs"
-  "$NEOJAC" rustc --edition 2024 -C opt-level=3 -C codegen-units=1 -C panic=abort \
+  echo ">> building : exojac rustc -C opt-level=3 shooter.rs"
+  "$EXOJAC" rustc --edition 2024 -C opt-level=3 -C codegen-units=1 -C panic=abort \
     -L "$VENDOR" -l raylib -C "link-arg=-Wl,-rpath,$run_path" \
     shooter.rs -o "$OUT/shooter_rust"
 }
 
-# shooter.py is not built: it runs on the CPython neojac carries, and loads
+# shooter.py is not built: it runs on the CPython exojac carries, and loads
 # vendor/'s raylib through ctypes.
 say_python() {
-  echo ">> python   : $("$NEOJAC" python --version 2>&1), neojac's"
+  echo ">> python   : $("$EXOJAC" python --version 2>&1), exojac's"
 }
 
 # Make or remove `.flock`. $1: 1 for flock mode, 0 for the plain shooter.
@@ -291,7 +291,7 @@ bench_mode() {
   jac_line="$(run_bench Jac "$flock" "$OUT/shooter_jac" || true)"
   c_line="$(run_bench C "$flock" "$OUT/shooter_c" || true)"
   rust_line="$(run_bench Rust "$flock" "$OUT/shooter_rust" || true)"
-  py_line="$(run_bench Python "$flock" "$NEOJAC" python shooter.py || true)"
+  py_line="$(run_bench Python "$flock" "$EXOJAC" python shooter.py || true)"
 
   printf '\n'
   printf '====== raylib cube shooter benchmark (%ss each, uncapped) ======\n' "$BENCH_SECONDS"
@@ -335,7 +335,7 @@ case "$MODE" in
     ;;
   python)
     say_python
-    play "$FLOCK" "$NEOJAC" python shooter.py
+    play "$FLOCK" "$EXOJAC" python shooter.py
     ;;
   bench)
     build_jac

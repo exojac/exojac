@@ -4,7 +4,7 @@ impl show(path: str = "", args: list[str] | None = None) {
     if p.app == "" {
         raise RuntimeError(
             "show() shows an app's page in a window, and this program is no app's: "
-            "`neojac build <app>` builds an app's program",
+            "`exojac build <app>` builds an app's program",
         );
     }
     if win is None {

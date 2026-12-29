@@ -10,8 +10,8 @@ writes the same .bench_seconds, .bench_result and .flock files, so demo.sh
 times it as it times the other three.
 
 Run it with `./demo.sh --python`, or, once demo.sh has put raylib in vendor/,
-on neojac's CPython:
-    neojac python shooter.py
+on exojac's CPython:
+    exojac python shooter.py
 
 Controls: mouse or arrows aim (click or Tab captures the cursor for
 mouse-look), WASD move, Space fires, Tab releases the cursor, Esc quits.

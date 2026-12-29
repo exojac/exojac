@@ -2,22 +2,22 @@
 
 One small first-person 3D shooter, written four times: in Jac, in C, in Rust and in Python. Each
 twin is the same program statement for statement, draws through the same precompiled
-[raylib](https://www.raylib.com) shared library, and is built and run by neojac, so the four can
+[raylib](https://www.raylib.com) shared library, and is built and run by exojac, so the four can
 be read side by side and timed against each other.
 
-| Twin | Source | neojac builds or runs it with |
+| Twin | Source | exojac builds or runs it with |
 |---|---|---|
-| Jac | `shooter.jac`, `impl/shooter.impl.jac` | `neojac build shooter --release` |
-| C | `shooter.c` | `neojac cc -O3 shooter.c` |
-| Rust | `shooter.rs` | `neojac rustc -C opt-level=3 shooter.rs` |
-| Python | `shooter.py` | `neojac python shooter.py` |
+| Jac | `shooter.jac`, `impl/shooter.impl.jac` | `exojac build shooter --release` |
+| C | `shooter.c` | `exojac cc -O3 shooter.c` |
+| Rust | `shooter.rs` | `exojac rustc -C opt-level=3 shooter.rs` |
+| Python | `shooter.py` | `exojac python shooter.py` |
 
 A fifth program, `shooter_headless.jac`, is the game loop with no window, held to Jac's ownership
 contract: [The headless twin](#the-headless-twin).
 
 ## Run it
 
-neojac is the only tool it needs ([install](../../docs/start/install.md)). On Linux or macOS, with
+exojac is the only tool it needs ([install](../../docs/start/install.md)). On Linux or macOS, with
 a display:
 
 ```sh
@@ -39,7 +39,7 @@ Tab releases the cursor, Esc quits.
 2. builds each twin it needs into `build/`, with the commands of the table above;
 3. plays one twin, or benchmarks all four.
 
-`NEOJAC` names the neojac to use when it is not the one on `PATH`, `BENCH_SECONDS` the seconds
+`EXOJAC` names the exojac to use when it is not the one on `PATH`, `BENCH_SECONDS` the seconds
 each benchmark runs for, and `HEADLESS_FRAMES` the frames the headless twin simulates.
 
 ## How each twin reaches raylib
@@ -50,7 +50,7 @@ links the library in `vendor/`.
 Jac declares them in an import block. `vendor.raylib` names a library the project provides,
 `vendor/libraylib.so` on Linux and `vendor/libraylib.dylib` on macOS, and the build gives the
 program a run path to it, so it is found wherever the program is started from
-(`neojac docs project library`):
+(`exojac docs project library`):
 
 ```jac
 import from vendor.raylib {
@@ -86,7 +86,7 @@ rl = ctypes.CDLL(os.path.join(HERE, "vendor", _LIBNAME))
 rlVertex3f = _bind("rlVertex3f", None, c_float, c_float, c_float)
 ```
 
-The C and the Rust twin are linked by `neojac cc` and `neojac rustc` against `vendor/` with a run
+The C and the Rust twin are linked by `exojac cc` and `exojac rustc` against `vendor/` with a run
 path to it. They record the name the library gives itself (`libraylib.so.600`), and the Jac twin
 its plain name (`libraylib.so`), so `vendor/` holds the library and the links that name it.
 
@@ -152,7 +152,7 @@ with no frame-rate cap, and prints a table for each mode:
 ================================================================
 ```
 
-Those are from neojac 0.4.0, which built the Rust twin without `-C panic=abort`, on an AMD Ryzen
+Those are from exojac 0.4.0, which built the Rust twin without `-C panic=abort`, on an AMD Ryzen
 Threadripper 9980X under WSL2, where OpenGL is Mesa's software renderer (llvmpipe). There the renderer takes most of every frame, so the three
 compiled twins are within a run's noise of each other in both modes, and a run moves by a tenth
 or more from one to the next; what the tables do show is the cost of Python's calls in the plain
@@ -175,10 +175,10 @@ the four stay the same program.
 that holds memory annotated: `w: own World`, `&World` and `&mut World` parameters, `f(&mut w)`
 at each call. So the whole program keeps Jac's ownership contract, and builds under the `nogc`
 memory profile, with no collector and nothing reference-counted
-(`neojac docs memory`):
+(`exojac docs memory`):
 
 ```sh
-neojac build headless --memory nogc --release -o build/shooter_headless_nogc
+exojac build headless --memory nogc --release -o build/shooter_headless_nogc
 ```
 
 It runs what `shooter.jac` runs each frame (input, the fire cooldown, the bullets and their hit
@@ -213,11 +213,11 @@ display and no raylib, so it runs anywhere.
 `jac.toml` makes this directory a project, which is what `vendor.raylib` is found from.
 `archwire.jac` puts the two Jac programs in one layer and has no wires: they import nothing of
 each other. It declares each as an app, `shooter` and `headless`, a native space whose `entry` is
-the program's module: a project is built by its apps, so `neojac build` takes those names. `jac.toml`'s `[project] exclude` sets the C, Rust and Python twins aside: they are
+the program's module: a project is built by its apps, so `exojac build` takes those names. `jac.toml`'s `[project] exclude` sets the C, Rust and Python twins aside: they are
 programs of their own that stand beside them, and no modules of the project.
 
 The Jac source holds no comments and no docstrings, and each module's bodies are in its annex
-under `impl/`: the layout `neojac fmt --fix` gives every project, with what a comment would say
+under `impl/`: the layout `exojac fmt --fix` gives every project, with what a comment would say
 written here.
 
 | Path | What it is |

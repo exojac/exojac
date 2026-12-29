@@ -1,13 +1,13 @@
-// `@jac/vite`: hands Vite a space's compiled Jac. Shipped and versioned with neojac;
+// `@jac/vite`: hands Vite a space's compiled Jac. Shipped and versioned with exojac;
 // its bundler installs it into the project's node_modules.
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 
-// Tell the neojac showing the build's progress where the bundle is: a line in
-// the file NEOJAC_PROGRESS_TO names, when there is one.
+// Tell the exojac showing the build's progress where the bundle is: a line in
+// the file EXOJAC_PROGRESS_TO names, when there is one.
 function report(text) {
-    const to = process.env.NEOJAC_PROGRESS_TO;
+    const to = process.env.EXOJAC_PROGRESS_TO;
     if (!to) return;
     try {
         appendFileSync(to, text + "\n");
@@ -76,7 +76,7 @@ export default function jac({ assets } = {}) {
                 if (lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(link);
                 symlinkSync(path.join(job.top, assets), link, process.platform === "win32" ? "junction" : "dir");
             }
-            // Serving the space as it is worked on (`neojac dev`): where the job says.
+            // Serving the space as it is worked on (`exojac dev`): where the job says.
             const [host, port] = (job.listen || "").split(":");
             // Vite runs in the space's npm tree, and serves what the project holds
             // outside it too: its stylesheets and assets, by `$src/`.
@@ -137,7 +137,7 @@ export default function jac({ assets } = {}) {
             if (!error) watched = this.getWatchFiles();
         },
         writeBundle() {
-            // Written, so read in full: neojac skips the next bundle of the space
+            // Written, so read in full: exojac skips the next bundle of the space
             // when none of this has changed (compiler/app).
             const root = resolved.root;
             const files = new Set();

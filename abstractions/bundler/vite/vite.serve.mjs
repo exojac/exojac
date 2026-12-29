@@ -1,6 +1,6 @@
-// The Vite bundler's dev server, for `neojac dev`: the project's own Vite serving a
+// The Vite bundler's dev server, for `exojac dev`: the project's own Vite serving a
 // space's compiled modules as they are, with its own config, on the vendored Node.
-// neojac compiles the space again when its sources change; Vite sees the modules that
+// exojac compiles the space again when its sources change; Vite sees the modules that
 // came out different and puts them into the open page.
 //
 // The job says where to listen (`listen`) and where the app's program is (`app`): the

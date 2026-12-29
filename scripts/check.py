@@ -1,31 +1,31 @@
-"""Check what this repository holds with a released neojac: the one that runs
+"""Check what this repository holds with a released exojac: the one that runs
 this script.
 
-    neojac python -I scripts/check.py
+    exojac python -I scripts/check.py
 
 It is what the Release check workflow runs on every pull request, with the
-latest release; run it the same way, from anywhere, with the neojac you have
+latest release; run it the same way, from anywhere, with the exojac you have
 installed. It runs, one after another, and reports each:
 
-1. The pages: `neojac docs --check`, with NEOJAC_CARRIED naming a directory that
-   holds this checkout's docs/ and nothing else, so that neojac reads them in
+1. The pages: `exojac docs --check`, with EXOJAC_CARRIED naming a directory that
+   holds this checkout's docs/ and nothing else, so that exojac reads them in
    place of the pages it carries.
-2. The layout: `neojac fmt --fix --check` of abstractions/, stdjac/,
+2. The layout: `exojac fmt --fix --check` of abstractions/, stdjac/,
    libraries/ and examples/, which lists each file the fixer would change: its
    layout, or a rule its project keeps.
 3. Each package of abstractions/, stdjac/ and libraries/ (a directory holding
-   a jac.toml): `neojac arch`, which holds every module of it, Jac or
-   JavaScript, to its archwire.jac, and `neojac check` of each space it
+   a jac.toml): `exojac arch`, which holds every module of it, Jac or
+   JavaScript, to its archwire.jac, and `exojac check` of each space it
    declares, pages among its modules, and of each of its other Jac modules,
    but those its jac.toml's [check] exclude names: a plugin's check holds it
    to what it may import.
-4. Each example: `neojac check` of each of its spaces, or of each of its
+4. Each example: `exojac check` of each of its spaces, or of each of its
    modules where it declares none.
-5. The tests of each package and example that holds any: `neojac test`.
+5. The tests of each package and example that holds any: `exojac test`.
 
 What it leaves out, it says, each with the reason.
 
-What it does not reach: the directory NEOJAC_CARRIED names holds the pages and
+What it does not reach: the directory EXOJAC_CARRIED names holds the pages and
 nothing else, so everything but the pages is the release's. A package's modules
 are checked against the contracts the release carries, not this checkout's, and
 an example is checked with the release's stdjac, abstractions, standard plugins
@@ -68,7 +68,7 @@ TESTS_LEFT_OUT = {
 
 
 class Job:
-    """One run of neojac: what it checks, the directory it runs in, its
+    """One run of exojac: what it checks, the directory it runs in, its
     arguments, and whether it reads this checkout's pages."""
 
     def __init__(self, what, at, args, pages=False):
@@ -78,17 +78,17 @@ class Job:
         self.pages = pages
 
 
-def neojac():
-    """The neojac to check with: the one `neojac python` sets NEOJAC_EXE to,
+def exojac():
+    """The exojac to check with: the one `exojac python` sets EXOJAC_EXE to,
     else the one on PATH."""
-    named = os.environ.get("NEOJAC_EXE") or shutil.which("neojac")
+    named = os.environ.get("EXOJAC_EXE") or shutil.which("exojac")
     if not named:
-        sys.exit("check: no neojac: run this as `neojac python -I scripts/check.py`")
+        sys.exit("check: no exojac: run this as `exojac python -I scripts/check.py`")
     return named
 
 
 def kept(names):
-    """`names` but what neojac leaves in a project (`.jac/`) and the npm trees
+    """`names` but what exojac leaves in a project (`.jac/`) and the npm trees
     it installs."""
     return sorted(d for d in names if not d.startswith(".") and d != "node_modules")
 
@@ -133,7 +133,7 @@ def has_tests(d):
 def spaces(n, d):
     """The spaces the archwire.jac of package or example `d` declares, each
     with what its check needs that a runner does not have, or "", and the
-    modules it holds. None where neojac cannot say, with what it said."""
+    modules it holds. None where exojac cannot say, with what it said."""
     if not os.path.isfile(os.path.join(ROOT, d, "archwire.jac")):
         return [], ""
     drawn = subprocess.run(
@@ -151,7 +151,7 @@ def spaces(n, d):
         if box["kind"] == "space":
             tree = settings.get(box["name"], {}).get("npm", "")
             needs = (
-                f"its check needs the npm tree {tree}, which `neojac install` fetches from the npm registry"
+                f"its check needs the npm tree {tree}, which `exojac install` fetches from the npm registry"
                 if tree
                 else ""
             )
@@ -166,15 +166,15 @@ def space_checks(d, declared, out, left):
         if needs:
             left.append((f"{d}: the space {name}", needs))
         else:
-            out.append(Job(f"{d}: neojac check --space {name}", d, ["check", "--space", name]))
+            out.append(Job(f"{d}: exojac check --space {name}", d, ["check", "--space", name]))
 
 
 def planned(n):
-    """Every run of neojac this check makes, in order, what it leaves out,
+    """Every run of exojac this check makes, in order, what it leaves out,
     and what it could not plan."""
     out = [
-        Job("docs: neojac docs --check, of this checkout's pages", ".", ["docs", "--check"], pages=True),
-        Job(f"layout: neojac fmt --fix --check {' '.join(LAID_OUT)}", ".", ["fmt", "--fix", "--check"] + LAID_OUT),
+        Job("docs: exojac docs --check, of this checkout's pages", ".", ["docs", "--check"], pages=True),
+        Job(f"layout: exojac fmt --fix --check {' '.join(LAID_OUT)}", ".", ["fmt", "--fix", "--check"] + LAID_OUT),
     ]
     left = []
     unplanned = []
@@ -182,10 +182,10 @@ def planned(n):
     examples = projects(EXAMPLES)
     for d in packages:
         if os.path.isfile(os.path.join(ROOT, d, "archwire.jac")):
-            out.append(Job(f"{d}: neojac arch", d, ["arch", "--json"]))
+            out.append(Job(f"{d}: exojac arch", d, ["arch", "--json"]))
         declared, said = spaces(n, d)
         if declared is None:
-            unplanned.append((f"{d}: neojac arch --view spaces --json", said))
+            unplanned.append((f"{d}: exojac arch --view spaces --json", said))
             declared = []
         space_checks(d, declared, out, left)
         # A package's space is loaded only by its own build (E2344).
@@ -197,23 +197,23 @@ def planned(n):
             if module in MODULES_LEFT_OUT:
                 left.append((module, MODULES_LEFT_OUT[module]))
             else:
-                out.append(Job(f"{d}: neojac check {m}", d, ["check", m]))
+                out.append(Job(f"{d}: exojac check {m}", d, ["check", m]))
     for d in examples:
         declared, said = spaces(n, d)
         if declared is None:
-            unplanned.append((f"{d}: neojac arch --view spaces --json", said))
+            unplanned.append((f"{d}: exojac arch --view spaces --json", said))
         elif len(declared) > 0:
             space_checks(d, declared, out, left)
         else:
             for m in modules(d):
-                out.append(Job(f"{d}: neojac check {m}", d, ["check", m]))
+                out.append(Job(f"{d}: exojac check {m}", d, ["check", m]))
     for d in packages + examples:
         if not has_tests(d):
             continue
         if d in TESTS_LEFT_OUT:
             left.append((f"{d}: its tests", TESTS_LEFT_OUT[d]))
         else:
-            out.append(Job(f"{d}: neojac test", d, ["test"]))
+            out.append(Job(f"{d}: exojac test", d, ["test"]))
     return out, left, unplanned
 
 
@@ -221,11 +221,11 @@ def run(n, job, pages_store):
     """Whether `job` passed, how long it took, and what it said."""
     env = os.environ.copy()
     if job.pages:
-        env["NEOJAC_CARRIED"] = pages_store
+        env["EXOJAC_CARRIED"] = pages_store
         placed = subprocess.run([n, "docs", "--path"], env=env, capture_output=True, text=True)
         where = placed.stdout.strip()
         if placed.returncode != 0 or os.path.realpath(where) != os.path.realpath(os.path.join(ROOT, "docs")):
-            said = f"neojac reads its pages at {where or 'no directory'}, not this checkout's docs/\n"
+            said = f"exojac reads its pages at {where or 'no directory'}, not this checkout's docs/\n"
             return False, 0.0, said + placed.stderr
     began = time.monotonic()
     ran = subprocess.run([n] + job.args, cwd=os.path.join(ROOT, job.at), env=env, capture_output=True, text=True)
@@ -236,8 +236,8 @@ def run(n, job, pages_store):
 
 def main():
     if len(sys.argv) != 1:
-        sys.exit("usage: neojac python -I scripts/check.py")
-    n = neojac()
+        sys.exit("usage: exojac python -I scripts/check.py")
+    n = exojac()
     version = subprocess.run([n, "--version"], capture_output=True, text=True).stdout.strip()
     print(f"check: {version}, at {n}", flush=True)
     began = time.monotonic()
@@ -246,7 +246,7 @@ def main():
     for what, said in unplanned:
         print(f"FAIL  {what}\n      " + said.rstrip("\n").replace("\n", "\n      "), flush=True)
         failed.append(what)
-    with tempfile.TemporaryDirectory(prefix="neojac-check-") as pages_store:
+    with tempfile.TemporaryDirectory(prefix="exojac-check-") as pages_store:
         os.symlink(os.path.join(ROOT, "docs"), os.path.join(pages_store, "docs"))
         for job in jobs:
             ok, took, said = run(n, job, pages_store)

@@ -261,14 +261,14 @@ test "a page's view names its sections and the nearest page stands in for a miss
     _teardown_hub(hub);
 }
 
-test "llms txt describes neojac and lists the latest version's pages by section" {
+test "llms txt describes exojac and lists the latest version's pages by section" {
     hub = (root.shared +>:HasHub():+> DocsHub(built_at="llms-probe")) as DocsHub;
     _nav_shaped(hub, "v99.0");
     got = llms_txt();
-    assert got.startswith("# neojac\n");
+    assert got.startswith("# exojac\n");
     assert "native-first implementation of the Jac language" in got;
-    assert "`neojac docs <word>`" in got and "`neojac docs search <text>`" in got;
-    assert "`neojac skills`" in got;
+    assert "`exojac docs <word>`" in got and "`exojac docs search <text>`" in got;
+    assert "`exojac skills`" in got;
     assert "jac guide" not in got and "jac mcp" not in got;
     assert [ln for ln in got.split("\n") if ln.startswith("## ")] == [
         "## About",

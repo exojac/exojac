@@ -44,10 +44,10 @@ impl claim_address(window: bool, at: str) -> tuple[Claim, str] {
     address: str = os.environ.get(DEV_LISTEN, "");
     elsewhere = "";
     if address != "" and os.environ.get(DEV_SERVED, "") != "" {
-        elsewhere = "`neojac dev` chose that address, behind its page's dev server: "
+        elsewhere = "`exojac dev` chose that address, behind its page's dev server: "
             "start it again for another.";
     } elif address != "" {
-        elsewhere = f"To listen elsewhere, run `neojac dev {p.app}` with another "
+        elsewhere = f"To listen elsewhere, run `exojac dev {p.app}` with another "
             f"--listen.";
     } elif at != "" and not window {
         address = at;
@@ -114,7 +114,7 @@ impl open_data(callers: bool) {
     if os.environ.get(env_name(p.app, "DATA"), "") != "" {
         out += "To start empty, move that directory aside.";
     } else {
-        out += f"To set that data aside and start empty, run `neojac run {p.app} "
+        out += f"To set that data aside and start empty, run `exojac run {p.app} "
             f"--fresh` in the project, or start the program with {FRESH}=1.";
     }
     raise CannotStart(why=out);
@@ -436,7 +436,7 @@ impl serving(
     if p.app == "" {
         raise RuntimeError(
             "serve() serves an app's endpoints and pages, and this program is no "
-            "app's: `neojac build <app>` builds an app's program",
+            "app's: `exojac build <app>` builds an app's program",
         );
     }
     if len(_serving) > 0 {

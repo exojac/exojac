@@ -201,7 +201,7 @@ impl OpenAI.post(body: dict[str, any]) -> any {
     data = json.dumps(body).encode("utf-8");
     headers: dict[str, str] = {
         "content-type": "application/json",
-        "user-agent": "neojac",
+        "user-agent": "exojac",
     };
     if self.given_key != "" {
         headers["authorization"] = "Bearer " + self.given_key;

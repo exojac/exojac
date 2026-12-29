@@ -102,7 +102,7 @@ impl DocsShell -> JsxElement {
                             The docs graph is still growing.
                         </p>
                     <p className="mt-2 text-balance text-sm text-muted-foreground">
-                            The server is ingesting neojac's docs — this page takes over the moment they land.
+                            The server is ingesting exojac's docs — this page takes over the moment they land.
                         </p>
                 </div>
                 <p className="font-mono text-[11px] text-muted-foreground/70">

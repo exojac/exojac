@@ -11,7 +11,7 @@ kind = "abstraction"
 # survive. A plugin says the one it was written for. `per` is what has one
 # plugin of it, and `picked` when that plugin is chosen. It names no
 # `standard`: a space's is the one its `ui` plugin's `[ui] bundler` names, and
-# each neojac ships is in this directory.
+# each exojac ships is in this directory.
 [abstraction]
 interface_ver = 1
 per = "space"

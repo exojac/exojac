@@ -373,7 +373,7 @@ impl _first_prose(md_lines: list[str]) -> str {
 impl llms_txt -> str {
     vers = _version("latest");
     if not vers {
-        return "# neojac\n\nThe docs index is still syncing; try again shortly.\n";
+        return "# exojac\n\nThe docs index is still syncing; try again shortly.\n";
     }
     walked = (vers[0] spawn collect_tree()) as collect_tree;
     by_path: dict[str, DocPage] = {};
