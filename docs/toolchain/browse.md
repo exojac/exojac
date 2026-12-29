@@ -41,6 +41,10 @@ A page that renders in JavaScript shows nothing to `curl`. `snapshot` shows what
   `session list` and `close --all` are of the sessions it started, and a session another started
   is refused by name (`the session '<name>' is not this agent's`). Run by a person, with no
   owner, `exojac browse` lists and closes every session, an agent's among them.
+- **An agent's sessions end with it.** Closing its session of work, or ending the `exojac code`,
+  `exojac turns` or app that started it, closes the browsers the agent left open, and so does a
+  server that was killed. A session a person opened, or one opened with an
+  `EXOJAC_BROWSE_OWNER` set by hand, stays until `close`.
 
 ## The browser
 

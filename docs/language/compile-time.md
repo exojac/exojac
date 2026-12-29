@@ -97,7 +97,9 @@ the production named (`if_stmt ::= "comptime"? "if" ...`).
 | `comptime import ...;` | module level | An import, see below. |
 
 What a compile-time expression may hold and compute is on
-[Compile-time values](compile-time-values.md).
+[Compile-time values](compile-time-values.md), with what the compiler says there of a type:
+its size and alignment (`sizeof(T)`, `alignof(T)`), and whether a value of it is its bytes alone,
+with nothing to run when it ends (`plain(T)`).
 
 ## Globals and locals
 
@@ -294,11 +296,14 @@ members_if ::= "comptime"? "if" expression members_block ("elif" expression memb
 members_block ::= "{" archetype_member* "}"
 ```
 
-A `comptime if` also stands among a module's declarations, and among an
-archetype's members, where it picks the declarations a target has. A branch
+A `comptime if` also stands among a module's declarations, among an
+archetype's members, and among those of an `impl` that
+[conforms a type](interfaces.md#conforming-apart-from-the-type) to an interface or gives it
+methods under a bound, where it picks the declarations a build has. A branch
 holds anything its place may: at module level imports, functions, classes,
 `glob`s, `with entry` blocks and nested `comptime if`s; in an archetype
-fields, methods, nested archetypes and nested `comptime if`s.
+fields, methods, nested archetypes and nested `comptime if`s; in such an `impl`
+methods, compile-time members and nested `comptime if`s.
 
 An import in a branch is the target's alone: a target whose branch does not import a module does
 not load it. Under an `archwire.jac` an import of a project module stays in its branch, and the
@@ -364,13 +369,14 @@ with entry {
 The output is a Linux or macOS build's.
 
 - **It is decided as the module is read**, before any name is bound, so its
-  condition tests what the build targets and nothing of the program:
+  condition tests what the build is and nothing of the program:
   `target()`'s fields (`os`, `arch`, `device`, `cpu`, `vector_bits`, from
-  [Compile-time values](compile-time-values.md#target)), literals (a bool, a
+  [Compile-time values](compile-time-values.md#target)),
+  [`testing()`](compile-time-values.md#testing), literals (a bool, a
   str, an int, a list or tuple of them), `==`, `!=`, `<`, `<=`, `>`, `>=`,
   `in`, `not in`, `and`, `or` and `not`, and `hasattr(M, "name")` of a
-  module `M` this module imports ([below](#hasattr-of-a-module)). `target` is
-  imported from `jaclang.comptime` at the module's top, under any name, or,
+  module `M` this module imports ([below](#hasattr-of-a-module)). `target` and
+  `testing` are imported from `jaclang.comptime` at the module's top, under any name, or,
   where `jaclang.comptime` is a module of the project (the runtime's), given
   by the wire into the module that names it. A
   condition naming anything else (a `glob`, a compile-time global, another
@@ -388,6 +394,43 @@ The output is a Linux or macOS build's.
 This is the form for a few declarations that differ by target; a module that
 differs throughout may instead have a file per target (variants, in
 [Modules](modules.md#how-a-module-is-found)).
+
+Among the members of an `impl` that conforms a type, the branch taken gives the
+type what the interface requires:
+
+```jac
+import from jaclang.comptime { target }
+
+obj Shown {
+    def show -> str abst;
+}
+
+obj Volume {
+    has mount: str = "/";
+}
+
+impl Volume(Shown) {
+    comptime if target().os == "windows" {
+        def show -> str {
+            return "drive " + self.mount;
+        }
+    } else {
+        def show -> str {
+            return "mounted at " + self.mount;
+        }
+    }
+}
+
+with entry {
+    print(Volume().show());
+}
+```
+
+```output
+mounted at /
+```
+
+The output is a Linux or macOS build's.
 
 Without `comptime`, an `if` among an archetype's members tests what only the
 running program knows. That is a class Python makes as its statement runs,
@@ -441,6 +484,12 @@ getcwd no nothing_here True
   among declarations each ask `hasattr` of the other wait on each other, and that is E2301.
 - **In a cpython space, where `M` is a Python module that stays**, `hasattr` is Python's own,
   asked when the program runs.
+- **In a cpython space, a name that `M` may or may not have as it runs is asked then too**: a
+  `glob` declared with no value, a dunder name `M` does not bind (`__spec__`), a submodule of
+  the package `M` that nothing here imports, and, where `M` binds names as it runs
+  (`import from X { * }` in a body, `glob *;` or a `__getattr__`), any name its source does
+  not show. A `comptime if` cannot test one of these: E0108 in a body, E2290 among
+  declarations.
 - **In a cpython space, a module the target chooses is read as Python reads it.** Where each
   branch of a `comptime if` imports a module under one name (`import plat.osx as plat;` in one,
   `import plat.linux as plat;` in another), `plat.x` of a name the chosen module lacks is
@@ -551,7 +600,8 @@ may have a `comptime` parameter beside type parameters in brackets
 ## Compile-time members
 
 `comptime NAME: T = expr;` in an archetype's body is a compile-time member,
-read as `Archetype.NAME`. Its value is any value compile-time evaluation makes,
+read as `Archetype.NAME`, and of a generic archetype as an instance's,
+`Box[int].NAME`. Its value is any value compile-time evaluation makes,
 as a compile-time global's is (see [Compile-time values](compile-time-values.md)):
 a struct of plain data, of the archetype's own type too, an enum's member and a
 collection as well as a number, a `bool` or a `str`. An interface may require
@@ -646,7 +696,7 @@ def h -> int {
 | E1126 | A compile-time int does not fit the type it is read as (a global is an `int`). |
 | E2197 | Code that runs assigns a compile-time name. |
 | E5090 | A `comptime def` inside a function, or as a method. |
-| E2290 | A `comptime if` among declarations whose condition names something other than `target()`'s fields and literals. |
+| E2290 | A `comptime if` among declarations or members whose condition names something other than `testing()`, `target()`'s fields and literals. |
 | E5175 | An `if` among an archetype's members, outside a `cpython` space. |
 | W0060 | A docstring stands before a `comptime assert`: a warning, which fails nothing. |
 

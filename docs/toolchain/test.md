@@ -1,6 +1,6 @@
 ---
 description: exojac test, how it finds test modules, the [test] table of jac.toml, -k, -j and -o, the runners it builds in .jac/test, each test as a run of its own with a directory of its own, its output, the slowest tests and exit statuses, and running tests as WebAssembly.
-keywords: test runner, runner, deselected, slowest tests
+keywords: test runner, runner, deselected, slowest tests, manual tests
 ---
 # test
 
@@ -96,6 +96,36 @@ quick = ["src/cart.jac::*empty*", "tests/payment/receipt.jac"]
 Each pattern matches a project-relative module or suite manifest, optionally followed by `::` and a test name pattern. Matching is case-sensitive. Use forward slashes. A `*` can span directories. A test that several patterns match runs once.
 
 `exojac test --group quick -k empty` runs the matching subset, and `--list` shows it without running it. Paths and `-k` further restrict the selection. Choose the target separately with `--target`.
+
+## Manual tests
+
+A test declared `manual test` is left out of a run, and of `--list`, until it is asked for by its
+name: by `-k <text>` that its name contains, or by a group with a pattern that picks tests by name
+(`"tests/corpus.jac::every*"`). Naming its module, or a group's pattern that names the module
+alone, does not ask for it.
+
+```jac
+def parsed(text: str) -> int {
+    return int(text);
+}
+
+test "one input" {
+    assert parsed("12") == 12;
+}
+
+manual test "every input" {
+    for n in range(10_000_000) {
+        assert parsed(str(n)) == n;
+    }
+}
+```
+
+```sh
+exojac test corpus.jac              # 1 passed, 1 manual not run
+exojac test corpus.jac -k "every"   # runs the manual one
+```
+
+When every test selected is manual, nothing runs and the status is 5.
 
 ## Which modules are tested
 
@@ -290,7 +320,7 @@ FAILED tests/prices.jac::cents of nothing
 - A runner that does not build is shown with its diagnostics, each noted `in module '<module>'`, then `<module>: the test runner failed to build`. It counts as a failed module.
 - Each module that ran has one line, `<module>: N passed`, with `, N failed` when any did.
 - Each failure is shown above its module's line as a diagnostic ([check](check.md#the-format-of-a-diagnostic)) at the line the test stopped at: `FAILED[rt <exception>]` for an assertion that failed and `ERRORED[rt <exception>]` for any other exception, then the test's name and the exception's message. Under it are the source line, the module, the traceback, and after `output:` what the test printed.
-- The last lines: the tests' totals (`N passed`, with `, N failed` and `, N deselected` when there are any), how many modules passed, how long the run took, [the slowest tests](#the-slowest-tests) when any took a second or more, and each failure by name: `FAILED <module>::<test name>` for a test, `FAILED <module> (did not build)` for a runner that did not build, `FAILED <module>::<test name> (its runner failed)` for a test whose run stopped before the test was done ([below](#a-runner-that-dies)), and `FAILED <module>::<test name> (its runner reported no test)` for one whose run ended with status 0 and sent no result, so nothing says the test passed.
+- The last lines: the tests' totals (`N passed`, with `, N failed`, `, N deselected` and `, N manual not run` when there are any), how many modules passed, how long the run took, [the slowest tests](#the-slowest-tests) when any took a second or more, and each failure by name: `FAILED <module>::<test name>` for a test, `FAILED <module> (did not build)` for a runner that did not build, `FAILED <module>::<test name> (its runner failed)` for a test whose run stopped before the test was done ([below](#a-runner-that-dies)), and `FAILED <module>::<test name> (its runner reported no test)` for one whose run ended with status 0 and sent no result, so nothing says the test passed.
 
 With `--diagnostics json` each test's result, passed or failed, is a record a line on stderr instead, with the test's name and outcome in its `result`; the modules' lines and the last lines are still printed.
 
@@ -394,7 +424,7 @@ This is how to build runners for a platform the tests cannot run on here, and to
 |---|---|
 | 0 | Every module's tests passed, and every suite of the project's own |
 | 1 | A test failed, a suite of the project's own did, a runner did not build, or the command line was wrong |
-| 5 | No tests: nothing under the paths has a `test` block, or `-k` matches no test's name |
+| 5 | No tests: nothing under the paths has a `test` block, `-k` matches no test's name, or every test selected is [manual](#manual-tests) |
 
 ```text
 exojac test: no tests found
@@ -456,11 +486,14 @@ backend/pyproject.toml: pytest tests
 ```
 
 - **A Python project is built first** (`exojac build backend/pyproject.toml`), and its suite runs
-  against that build, with `.jac/venv` first on `PATH`.
+  against that build, with `.jac/venv` first on `PATH`. The build is first on `PYTHONPATH`, and
+  the environment names it too (`exojac-project.pth` in its `site-packages`), as an editable
+  install does. A Python the suite starts with a `PYTHONPATH` of its own finds the project there.
 - **A Python project some of whose modules are Jac runs its command over what its spaces emit.**
   Where a space holding the tree's modules holds a Jac module (one `exojac port` made), the
-  command runs in the tree laid at its own place under its laid top (`.jac/test/trees/backend/backend/`
-  for `backend`, `.jac/test/trees/<the top's name>/` for a tree at the top): the Python that the tree's client space
+  command runs in the tree laid at its own place under its laid top (shown as
+  `.jac/test/trees/backend/backend/` for `backend`, `.jac/test/trees/<the top's name>/` for a tree
+  at the top): the Python that the tree's client space
   (`<space>_dev`, its tests and scripts) emits, with the tree's other files laid over it, and
   nothing of what the built package holds at its top. The package is the build's, first on
   Python's path, in the suite's process and in every Python the suite starts, and the client
@@ -470,7 +503,7 @@ backend/pyproject.toml: pytest tests
   extension modules, its addons, are built first (`exojac build <directory>/package.json`).
 - **An npm tree whose space holds a Jac module runs its script on what the space emits**, laid
   out so that the tree's own tools see what they saw. Once `exojac port` has made a file of the
-  tree Jac, its tests still `require('../lib')`: the tree is laid in
+  tree Jac, its tests still `require('../lib')`: the tree is laid, and shown as
   `.jac/test/spaces/<space>/<tree>/` (at `.jac/test/spaces/<space>/` for a tree at the project's
   root), its own files there as they are, with no `jac.toml` or `jac.lock` among them and
   `node_modules` linked, not copied. Each Jac file of the tree stands at its own place too, a
@@ -498,8 +531,9 @@ backend/pyproject.toml: pytest tests
   The declaration file beside a ported JavaScript module (`lib/index.d.ts` by `lib/index.js`)
   and any other the tree had (`env.d.ts`) stay.
   The runtime the modules import, and the Jac modules that replaced no source, stand in one
-  `.jac/` directory: in the closest directory that holds every ported module of the tree. Where
-  all of them are under `src/`, it is `src/.jac/`, so a build of `src/` takes the runtime along;
+  directory, `jac-runtime/`, in the closest directory that holds every ported module of the tree.
+  Where all of them are under `src/`, it is `src/jac-runtime/`, so a build of `src/` takes the
+  runtime along: its name has no dot, since build tools leave out what a dot hides;
   a ported test outside `src/` moves it up to the tree's top. Where a ported module is
   TypeScript, each file there has a TypeScript twin (`core.ts` beside `core.js`), which a
   TypeScript build compiles and Node does not read. `exojac npm pack` and
@@ -521,14 +555,29 @@ backend/pyproject.toml: pytest tests
   spaces that holds Jac (`.jac/test/spaces/core/`), whichever of them the command is run for. A
   `node_modules` that links a member links the laid member there, and every other package the
   project's own, so `import "core"` in one member, and `import "../packages/core/src/sum.js"` in a
-  script of the root, both give the ported module, and one copy of it. A package installed in
-  `node_modules` that itself imports a member finds the project's own tree, not the laid one.
+  script of the root, both give the ported module, and one copy of it.
+- **An installed package that depends on a laid one is laid too.** Where `node_modules` links a
+  laid package, or the tree itself (`npm link`), each installed package whose `package.json` names
+  it as a dependency or a peer, directly or through another, is copied into the laid
+  `node_modules`, so what it imports is the ported package and not the project's own tree. Every
+  other installed package is a link.
 - **A laid tree is laid again in place.** Each command lays it anew from what the space emits now,
   and changes in the laid tree only the files whose bytes (or links whose targets) differ, and
   removes only what an earlier lay wrote that this one does not. What a tool wrote there, such as
-  a test runner's `test-results/`, stays, as it would in the tree. So a dev server serving the
+  a test runner's `test-results/`, stays, as it would in the tree. That holds for a file git ignores
+  that the project has as well: after `exojac npm run build` in the laid tree, the next command
+  finds the `dist/` built from the port, not the project's older one, until the project's own copy
+  changes. So a dev server serving the
   laid tree (`exojac npx vite`) sees a file change only where its source did, while another
   command runs in the same tree.
+- **A laid tree stands outside the project, and `.jac` holds a link to it.** It is in your own
+  directory of the machine's temporary one, `<temporary>/exojac-<user>/laid/<project>/`, where no
+  name of its path begins with a dot: a program that serves its own files, a file watcher and a
+  test runner's patterns leave such names out, and would treat the tree as they treat `.jac/`
+  otherwise. Nothing of it is in the project but the links `.jac/test/spaces/<space>` and
+  `.jac/test/trees/<name>`, by which this page names it. The system may clear its temporary
+  directory: the next command lays the tree again. A command that lays a tree removes the laid trees of
+  projects whose directory is gone.
 - **The laid top stands for the project's top.** A tree is laid at its own place under a laid
   top: `.jac/test/spaces/<space>/` for an npm tree, and for a Python tree below the project's top
   `.jac/test/trees/<its directory, / written %2F>/`, a laid top of its own, so that no two trees
@@ -536,11 +585,15 @@ backend/pyproject.toml: pytest tests
   the tree's path is there as a link to the project's own entry: `.jac/test/spaces/frontend_dev/.env`
   is a link to the project's `.env`, so `path.join(__dirname, "../../.env")` from
   `frontend/tests/` reads the project's file, and writes it, as it did from the source tree. Two
-  entries are not linked: `.jac/`, which holds the laid top, and `.git`, so that git, walking up
-  from the laid tree, finds the project's own repository and work tree and a script that stages
-  or commits never writes laid files into its index. Inside the tree nothing is linked but
-  `node_modules`, the Jac files and the tree's own links. On Windows a link is a symbolic link, of the directory kind for a directory,
-  which needs Developer Mode or the privilege to make symbolic links.
+  entries are not linked: `.jac/` and `.git`. Where the project is a directory of a larger git
+  repository, one that tracks files of it, what stands beside it up to the repository's top is
+  linked the same way, so a configuration above the project (`../tsconfig.base.json`) is found.
+- **The laid tree is a working tree of the project's repository**, at its current commit and on no
+  branch, with an index of its own: `git rev-parse HEAD`, `git describe`, `git log` and
+  `git ls-files` answer in a script as they do in the project, and a script that stages or commits
+  changes neither the project's index nor its branch.
+- **Inside the tree nothing is linked** but `node_modules`, the Jac files and the tree's own links.
+  On Windows a link is a symbolic link, of the directory kind for a directory, which needs Developer Mode or the privilege to make symbolic links.
 - **Nothing walks the laid top following its links.** They lead out of the tree into the project
   itself: a walk that followed them would read the whole project as the tree's files, and one
   that wrote or removed through them would change the project. exojac lays the top again before

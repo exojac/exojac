@@ -1,6 +1,6 @@
 ---
-description: What a compile-time value may be and compute (ints of any size, floats, strs, bytes, collections, structs of plain data), what the evaluator runs, how a value is read where code runs, and target(), define(), bits(), signed(), sizeof(), alignof(), offsetof() and embed() from jaclang.comptime.
-keywords: compile-time value, target, define, value of the build, vector_bits, bits, signed, sizeof, alignof, offsetof, embed
+description: What a compile-time value may be and compute (ints of any size, floats, strs, bytes, collections, structs of plain data), what the evaluator runs, how a value is read where code runs, and target(), testing(), define(), bits(), signed(), sizeof(), alignof(), offsetof(), plain() and embed() from jaclang.comptime.
+keywords: compile-time value, target, testing, test build, define, value of the build, vector_bits, bits, signed, sizeof, alignof, offsetof, plain, embed
 ---
 # Compile-time values
 
@@ -256,6 +256,80 @@ darwin aarch64 128 16384
 That is its output on an Apple-silicon Mac; built with
 `--target linux-x86_64 --cpu x86-64-v3` it prints `linux x86_64 256 4096`.
 
+## testing()
+
+`testing()`, from `jaclang.comptime`, is whether the program runs a [test annex](tests.md): a
+compile-time `bool`, `True` in every module of the project in the program `exojac test` builds of a
+module that has one, and `False` everywhere else. Under `comptime if` it gives a type or a function
+what the tests in annexes need and a shipped program must not hold.
+
+`config.jac`:
+
+```jac
+import from jaclang.comptime { testing }
+
+obj Config {
+    has limit: int = 1;
+
+    comptime if testing() {
+        has prefix: bool | None = None;
+    }
+
+    def starts -> bool {
+        comptime if testing() {
+            if self.prefix is not None {
+                return self.prefix;
+            }
+        }
+        return self.limit > 0;
+    }
+}
+
+with entry:__main__ {
+    print(testing(), Config().starts(), Config());
+}
+```
+
+```output
+False True Config(limit=1)
+```
+
+`config.test.jac`, which sees the field:
+
+```text
+test "a forced prefix wins" {
+    c = Config();
+    c.prefix = False;
+    assert testing() and not c.starts();
+}
+```
+
+- **A shipped program holds nothing of it.** `exojac build` and `exojac run` leave out the branch
+  not taken before anything is made of it: the field, the methods and the code above are not in
+  the program.
+- **A test in a module sees what ships.** `exojac test` builds one program for each module with
+  tests. It is `True` in the program of a module that has an annex (`config.test.jac`), and `False`
+  in that of a module whose tests are all its own `test` blocks, such as `tests/config.jac`, which
+  uses the project's modules as a program does.
+- **It is the project's, not one module's.** An annex of one module sees what another module of the
+  project gives a test build. A library the project uses is built as it ships, so `testing()` is
+  `False` in it unless its own project is the one tested, and it is always `False` in the runtime.
+- **`exojac check` judges a module that reads it both ways**, as the test build and as the shipped
+  one, and says once what is wrong in both. A program none of whose modules read it is judged once,
+  and so is a module whose tests are its own and that does not read it itself: it is judged against
+  what ships. The second judging takes from the store each module whose code reads nothing that
+  differs. The editor shows what is wrong in the program `exojac test` builds.
+- **Only a module that reads it is built twice.** The store keeps what a build and a test each made
+  of it, so going from one to the other builds nothing again, and every other module is shared.
+- **A module of a Rust crate** may import the crate's dev-dependencies in the branch of a test
+  build, among its declarations, as its test annex does ([Rust modules](../interop/rust-modules.md)).
+- **In a space that runs on Python, Node or a browser it is `False`**, and a check of the space is
+  one judging: `exojac test` builds native programs. A Python or npm tree's own tests run on what
+  the space emits, which is the shipped program.
+
+What only the tests themselves use belongs in the module's [test annex](tests.md), which needs no
+condition. `testing()` is for what a type or a function of the module must have itself.
+
 ## define()
 
 `define(name)`, from `jaclang.comptime`, is a value of the build: what the table of the
@@ -407,6 +481,47 @@ with entry {
 12 4
 ```
 
+## plain()
+
+`plain(T)` says whether a value of `T` is its bytes alone: copying the bytes copies the value,
+and ending it runs nothing. It is `True` of a number, a `bool`, an enum's member, `None`, a
+`ptr`, a vector, and a struct or an `array` of those, and `False` of any other type: a `str`, an
+`obj`, a `list`, a tuple, an optional. As `sizeof(T)` is, it is a compile-time value that a
+generic body gets of its type parameter, and a type `sizeof` refuses gives E1636 here too.
+
+A container that keeps its items in
+[memory of its own](../interop/pointers-and-native-memory.md#values-of-any-type-put-take-and-end)
+asks it before it walks its slots to end what they hold: of a plain type there is nothing to end,
+and the test costs nothing as the program runs.
+
+```jac
+import from jaclang.comptime { plain }
+
+struct Point {
+    has x: i32 = 0,
+        y: i32 = 0;
+}
+
+struct Named {
+    has at: Point = Point(),
+        name: str = "";
+}
+
+def ends[T] -> bool {
+    return not plain(T);
+}
+
+with entry {
+    print(plain(int), plain(Point), plain(array[Point, 4]), plain(ptr[u8]));
+    print(plain(str), plain(Named), ends[Point](), ends[Named]());
+}
+```
+
+```output
+True True True True
+False False False True
+```
+
 ## offsetof()
 
 `offsetof(T, "field")`, from `jaclang.comptime`, is how many bytes into a value of `T` the
@@ -509,7 +624,7 @@ def f -> int {
 | E1126 | A compile-time int does not fit the type it is read as. |
 | E1245 | `target()`'s record (or a type) is used as a value of the program. |
 | E1570 | `bits()` or `signed()` of a type that is not a number type. |
-| E1636 | `sizeof()` or `alignof()` of an opaque C type or of a nullable `Callable`. |
+| E1636 | `sizeof()`, `alignof()` or `plain()` of an opaque C type or of a nullable `Callable`. |
 | E2383 | `define()` in a module no C module's table lists, of a name the table does not define, or where code runs. |
 
 ## Differences from Python and the reference design

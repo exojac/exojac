@@ -221,9 +221,9 @@ Only `del` of a name of such a type does this. The rest is Python's `del`, and
 leaves the graph alone:
 
 - `del xs[0]` and `del d[k]` remove an item from a list or a dict;
-- a field is never deleted: a declared field always exists, and `del obj.field` is
-  E0083. A field that can be empty is typed `| None`, and `obj.field = None` ends its
-  value; a node it held stays in the graph;
+- `del self.field` in a method, and `obj.field = None` of a field typed `| None`, end the
+  field's value ([Deleting a field](fields.md#deleting-a-field)); a node it held stays in
+  the graph;
 - `del x` where `x` is typed `any` only unbinds `x`, even when it holds a node.
 
 ```jac

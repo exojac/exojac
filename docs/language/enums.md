@@ -16,11 +16,11 @@ that is one of its members with that member's fields.
 ```ebnf
 enum_decl ::= decorators "enum" access_tag NAME ("[" type_params "]")? (":" atomic_chain | "(" conformance_list ")")? ("{" (enum_member "," | module_code)* "}" | ";")
 
-enum_member ::= NAME ("(" member_fields ")")? ("=" expression)?
+enum_member ::= decorators NAME ("(" member_fields ")")? ("=" expression)?
 
 member_fields ::= member_field ("," member_field)* ","?
 
-member_field ::= NAME ":" pipe ("=" expression)?
+member_field ::= decorators NAME ":" pipe ("=" expression)?
 ```
 
 - Every member is followed by a comma, the last one too. A member without
@@ -29,7 +29,7 @@ member_field ::= NAME ":" pipe ("=" expression)?
 - `enum Status: int {` declares an int-typed enum and `enum Severity: str {`
   a str-typed one, each described below.
 - An enum takes an [access tag](access.md) (`enum:pub Level {`) and
-  [decorators](decorators.md).
+  [decorators](decorators.md), and so do its members and their fields.
 - An enum is declared at module level.
 - A member followed by parentheses holds the fields they declare, and the enum
   is then a sum; type parameters in brackets after an enum's name make a
@@ -603,7 +603,7 @@ guarantee.
   E1292, which names the members left out. A case covers its member when it
   has no guard and its sub-patterns take every value. Several unguarded
   cases can also cover a member together. For fields that hold sums, closed
-  enums, `bool`s, optionals, tuples or structs, the checker considers each
+  enums, `bool`s, optionals, tuples, structs or objects, the checker considers each
   combination of their values. Matching both
   `Pair.Both(Label.Blank, _)` and `Pair.Both(_, Label.Blank)` still leaves
   `Pair.Both(Label.Mark(_), Label.Mark(_))` uncovered.
@@ -625,7 +625,9 @@ guarantee.
   it**, `case Shape.Circle(): s.r = 2.0;`, exactly where it may be read, as a
   struct's field is written: what the field held is let go of, and the value
   `s` names holds the new one (an assignment of `s` whole ends the narrowing,
-  for writing as for reading). Elsewhere it is E1030.
+  for writing as for reading). Elsewhere it is E1030. So it is where `s` is a
+  `Shape | None`; in a CPython or JavaScript space, where the field of an
+  optional sum is only read, a write of it is E1504.
 
 ### Generic sums
 
@@ -649,6 +651,10 @@ enum Maybe[T] {
                     return False;
             }
         }
+
+        static def of(value: T | None) -> Maybe[T] {
+            return Maybe.Nothing if value is None else Maybe.Some(value);
+        }
     }
 }
 
@@ -663,18 +669,57 @@ with entry {
     none: Maybe[int] = Maybe.Nothing;
     print(Maybe.Some(3), none == Maybe[int].Nothing, Maybe.Some(1).present());
     print(first_word(["hi", "there"]), first_word([]));
+    print(Maybe[u8].of(3), Maybe[str].of(None));
 }
 ```
 
 ```output
 Maybe.Some(value=3) True True
 Maybe.Some(value='hi') Maybe.Nothing
+Maybe.Some(value=3) Maybe.Nothing
 ```
+
+A static function is called on an instance of the sum, `Maybe[u8].of(3)`, or
+on the sum alone where the arguments say what the type arguments are.
 
 A sum's type parameter takes a bound as a generic class's does: by a class,
 the type given derives from it (E1053 otherwise), and by an interface, the sum
 is checked where it is declared against its bounds and copied for each type it
 is given, which must conform (E1283).
+
+It may take [compile-time values](comptime-parameters.md#archetypes-with-value-parameters)
+too, in a native program. Each value makes a sum of its own (`Slot[u8, 2]` and
+`Slot[u8, 3]` are unrelated types), and a `case` names the sum alone:
+
+```jac
+enum Slot[T, comptime N: int] {
+    Empty,
+    Full(items: array[T, N]),
+
+    with entry {
+        def size(self: &Slot[T, N]) -> int;
+    }
+}
+
+impl Slot.size(self: &Slot[T, N]) -> int {
+    match self {
+        case Slot.Empty:
+            return 0;
+        case Slot.Full():
+            return N;
+    }
+}
+
+with entry {
+    full = Slot.Full(array[u8, 3](1, 2, 3));
+    empty: Slot[u8, 2] = Slot.Empty;
+    print(full, full.size(), empty.size());
+}
+```
+
+```output
+Slot[u8, 3].Full(items=[1, 2, 3]) 3 0
+```
 
 ### Shared borrows in members
 
@@ -751,8 +796,9 @@ with entry {
 A field that holds a struct is written without `imm` (E1507), since the
 member holds the struct itself.
 
-E5090 rules out a compile-time value parameter on a sum, a `Callable` or
-`&mut` field of a member, and a sum in a [kernel](../accel/kernels.md).
+E5090 rules out a `Callable` or `&mut` field of a member, a sum in a
+[kernel](../accel/kernels.md), and one with compile-time value parameters in a
+`cpython` or JavaScript space.
 
 ## What is rejected
 

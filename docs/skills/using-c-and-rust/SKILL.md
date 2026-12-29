@@ -54,7 +54,7 @@ import from m {
 }
 
 def descending(a: ptr[i32], b: ptr[i32]) -> i32 {
-    return b[0] - a[0];
+    return unsafe { b[0] - a[0] };
 }
 
 with entry {
@@ -68,10 +68,12 @@ with entry {
     print(buf[:k].decode());
     nums = calloc(3, 4);
     for (i, v) in enumerate([5, 30, 10]) {
-        nums[i] = i32(v);
+        unsafe {
+            nums[i] = i32(v);
+        }
     }
     qsort(nums, 3, 4, descending);
-    view = nums.view(3);
+    view = unsafe { nums.view(3) };
     print([view[i] for i in range(len(view))]);
     free(nums);
 }
@@ -181,7 +183,8 @@ lambda's `app: &mut App[i32]` of an `impl Fn(&mut App<S>)`) and by its instance 
 where none does (`o.zip[u32](p)`), a lambda for a closure, one Rust keeps included
 (`Hook.new(lambda (x: int) -> int { return x + 1; })`), a
 slice of numbers as `Slice[u32]` (`import from rust { Slice }`, `v.as_slice().sub(a, b)`,
-`bytes(s)` of a `Slice[u8]`), a slice's methods on a `Vec` (`v.sort()`, `v.contains(&x)`), an
+`bytes(s)` of a `Slice[u8]`), a slice of a Jac list as a span (`&names[:]`, a `&span[str]`, with
+Rust's checked operations in `rust.slices`: `slice_part(s, a, b)`, `slice_item(s, i)`), a slice's methods on a `Vec` (`v.sort()`, `v.contains(&x)`), an
 iterator stepped by `next()`, a panic as `RustPanic` (`import from rust { RustPanic }`). A value
 whose drop runs code is dropped where an `own` local's scope ends; a local or a field with no
 ownership annotation holds one as a managed place, from which no `own` binding takes it (E1637). A call that waits in C or Rust is written as a task, `wait flow gate.pass(ms)` or
@@ -235,7 +238,9 @@ exojac build app/Cargo.toml -o app                  # a Rust program, through ex
 # expect: E1053, E1195
 import from c {
     def abs(x: i32) -> i32;
-    def qsort(base: ptr[i32], n: int, size: int, cmp: Callable[[ptr[i32], ptr[i32]], i32]) -> None;
+    def qsort(
+        base: ptr[i32], n: int, size: int, cmp: Callable[[ptr[i32], ptr[i32]], i32]
+    ) -> None;
 }
 
 def magnitude(x: i32) -> i32 {
@@ -245,9 +250,14 @@ def magnitude(x: i32) -> i32 {
 with entry {
     n = 5;
     print(magnitude(n));
-    qsort(
-        ptr[i32](), 0, 4, lambda (a: ptr[i32], b: ptr[i32]) -> i32 { return a[0] - b[0] + i32(n); }
-    );
+    unsafe {
+        qsort(
+            ptr[i32](),
+            0,
+            4,
+            lambda (a: ptr[i32], b: ptr[i32]) -> i32 { return a[0] - b[0] + i32(n); },
+        );
+    }
 }
 ```
 
