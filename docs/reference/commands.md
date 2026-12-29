@@ -90,12 +90,13 @@ Its guide: [toolchain/docs](../toolchain/docs.md) (`exojac docs toolchain/docs`)
 Create a project and its Git repository.
 
 ```sh
-exojac create [<directory>] [--game]
+exojac create [<directory>] [--game | --game-2d]
 ```
 
 | Option | What it does |
 |---|---|
 | `--game` | Start from a game: a 3D platformer on JacGame, with its level in a scene file that JacGame Studio edits |
+| `--game-2d` | Start from a 2D game: a side-on platformer painted in layers, with puppets, sheets of frames and curved ground |
 
 Makes the project a directory is named for, in that directory, which it makes if it is not there, or in the one it is run in: a jac.toml that names the project, an archwire.jac that names main at its top, with one native space and the app that runs it, a main.jac that opens with its docstring and prints a line, and a .gitignore of what exojac writes. The app has the project's name, so the name is letters, digits and '_'.
 
@@ -103,12 +104,13 @@ A directory in no git repository is made one, and the files are its first commit
 
 It makes a project where there is none: a directory that has a jac.toml, or holds source files, is refused. `exojac absorb` takes a repository into a project.
 
---game takes the place of what `create` wrote, in a project that holds nothing else yet.
+--game and --game-2d take the place of what `create` wrote, in a project that holds nothing else yet.
 
 | Example | What it does |
 |---|---|
 | `exojac create shelf` | The project shelf, in ./shelf |
 | `exojac create isles --game` | A 3D game to change into yours |
+| `exojac create hollow --game-2d` | A 2D game to change into yours |
 | `exojac create` | A project of the directory it is run in |
 
 Its guide: [toolchain/projects](../toolchain/projects.md) (`exojac docs toolchain/projects`).
@@ -995,7 +997,7 @@ exojac npx [<npx argument>...]
 
 The npm that Node ships, with its own command line. In a project it runs in an npm tree of jac.toml (the one whose directory it is run in or under, or the project's only one), and what it writes to the tree's package.json and package-lock.json is taken into jac.toml and jac.lock as it ends.
 
-Where some of the tree's sources are ported, `run`, `run-script`, `test`, `start`, `pack` and `publish`, and npx, run in the tree as its tools saw it: under .jac/test/spaces/, each ported module stands at its source's place, under its source's name.
+Where some of the tree's sources are ported, `run`, `run-script`, `test`, `start`, `pack` and `publish`, and npx, run in the tree as its tools saw it: laid outside the project and linked at .jac/test/spaces/, each ported module stands at its source's place, under its source's name.
 
 Its arguments, --help among them, are that program's own: `exojac npm --help` is its help.
 

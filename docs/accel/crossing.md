@@ -1,6 +1,6 @@
 ---
 description: The crossing ladder, which says by a value's type whether it may go to a device, be reached by several threads, or be sent to another thread or space - plain, shared and sendable - and the Synchronized interface.
-keywords: sendable, Synchronized, crossing ladder, plain, shared value
+keywords: sendable, Synchronized, crossing ladder, plain value, shared value
 ---
 # What crosses into a place
 

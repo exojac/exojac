@@ -28,8 +28,8 @@ one is written. The client sends requests; the server answers each, and sends a 
 notification for each thing that happens, with the session it happened in.
 
 ```text
-> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":12}}
-< {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":12,"role":"drive","reads":[...],"server":{...},"project":{...},"sessions":[],...}}
+> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":14}}
+< {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":14,"role":"drive","reads":[...],"server":{...},"project":{...},"sessions":[],...}}
 > {"jsonrpc":"2.0","id":2,"method":"session/prompt","params":{"text":"Add a Clear done button"}}
 < {"jsonrpc":"2.0","id":2,"result":{"session":"20260301-101500","turn":1}}
 < {"jsonrpc":"2.0","method":"session/event","params":{"session":"20260301-101500","event":{"n":2,"kind":"turn","turn":1,...}}}
@@ -38,7 +38,7 @@ notification for each thing that happens, with the session it happened in.
 > {"jsonrpc":"2.0","id":3,"method":"session/answer","params":{"session":"20260301-101500","request":"ask5","option":"yes"}}
 ```
 
-- **The protocol has a version,** now 12, which `initialize` answers with. `exojac turns --schema`
+- **The protocol has a version,** now 14, which `initialize` answers with. `exojac turns --schema`
   prints the version, each method with its `params` and whether a watcher may call it (`watch`),
   and each event with its fields, as JSON; a name ending in `?` may be left out. Its `eventsSince`
   is the oldest version whose events are the ones this version declares ([below](#sessions)).
@@ -89,6 +89,27 @@ its log. A project has as many as are begun, and any number of them work at the 
   refuses the session, or the turn is asked of another agent than the one that kept it, the agent
   begins a new session and is told what was said, in short. The turn's `agent` event says which
   it was.
+- **A turn exojac stopped in the middle of is gone on with.** Such a turn ends with the `stop`
+  `interrupted`: at once where the server was told to stop, and when its log is next read where
+  the server crashed or the machine went down. As a server starts, it looks at every session of
+  the project for one. The agent takes up its own session again and is asked the same thing once
+  more, told that exojac was stopped and that it is to look at what took effect before it repeats
+  anything; that is a new turn, whose `continues` is the number of the one interrupted.
+  A turn is left as it is where:
+    - the agent cannot take up the session it was in;
+    - it waited for an answer, which it asks for again when it is gone on with;
+    - it was cancelled, by `session/cancel`, `sessions/cancel` or an interrupt (Ctrl-C) of the
+      server;
+    - exojac crashed three times in a row with it running;
+    - `agents/continues` turned this off.
+
+  `halted` in the session's state is then `turn`, and `session/continue` goes on with it.
+- **What was queued is kept too.** It keeps its ids, and is asked after the turn that is gone on
+  with. Where none is, it is held until something is asked in the session or `session/continue`
+  is called, and `halted` is `queue`. What an agent had been handed and had not taken up is queued
+  again under a new id.
+- **One server runs a session's turns at a time.** Another that is asked to refuses (`another
+  exojac is running a turn in this session`), and does not take the turn for an interrupted one.
 - **A session's events are read in runs of 64:** `session/events` answers the events numbered
   after `since` up to the end of the run `since` falls in (events 1 to 64, 65 to 128, ...), with
   `next`, the `since` to ask with next, and `whole`, true once every event of the run is made. A
@@ -98,16 +119,17 @@ its log. A project has as many as are begun, and any number of them work at the 
   event says the version it was kept under, and a server reads one from `eventsSince` up to its
   own. Any other is listed with `reads` false, is refused by every method but `session/remove`,
   and is left as it is. An event keeps the fields its version gave it: the `end` of a turn kept
-  under a version before 5 has no counts, and one before 12 says of a subagent only what it was
-  named and how it ended. A session kept under a version before 8 has no `agent` event, so its
+  under a version before 5 has no counts, one before 12 says of a subagent only what it was
+  named and how it ended, one before 13 ends a turn exojac stopped in as `failed`, and one
+  before 14 counts what git brought in while a turn ran as changed by it. A session kept under a version before 8 has no `agent` event, so its
   agent begins a new session of its own and is told what was said.
 - **Sessions share the project's files.** There is one working tree, and each agent is told when
   another is at work in it. So a turn's checkpoints, its `changed` events and what
   `project/changes` counts between them are what changed in the project in that time, whoever
-  changed it. A turn that begins while another session's runs says so in its checkpoint, which
+  changed it, except [what git brought in](#what-git-brings-in-while-a-turn-runs). A turn that begins while another session's runs says so in its checkpoint, which
   `project/steps` gives as a step of the kind `beside`.
 - **`session/undo` puts the whole project back,** as it stood before that turn, so what any
-  session changed since then is put back with it. It is refused while a turn runs in any session.
+  session changed since then is put back with it. What git has brought in since stays. It is refused while a turn runs in any session.
   Every open session that worked after that time is sent a `restored` event that names the session
   the undo was asked in (`by`) and the turn (`of`), and its agent is told at its next turn. The
   agent of the session the undo was asked in knows a turn that is no longer so: it is stopped,
@@ -145,19 +167,22 @@ A watcher may call a method marked yes; a caller who drives may call them all.
 |---|---|---|---|
 | `initialize` | `protocolVersion`, `clientInfo?` | yes | Answers with the server's version of the protocol, the caller's `role` and the methods a watcher may call (`reads`), the `project` (its `name` and its `top`), and what `sessions/list` answers. An `exojac code` that shows [the welcome](code.md#the-welcome-no-project) has no project: its `project` is `null`, and it answers `initialize` and the `agents/` methods and refuses the rest (`-32000`, `no project is open here`) |
 | `sessions/list` | `session?` | yes | Every session the project has kept, as [above](#sessions), with the agent `chosen` for a new turn and its `title`, its `check` without account identity or logout controls (`null` until one is made) and the project's `stamp`, which moves when a file the picture reads has changed; with `session`, that session's `state` too, as `session/state` answers |
-| `session/state` | `session` | yes | The session's state: its `title`, its `state` (`idle`, `starting`, `working`), whether its agent is `connecting` with nothing asked of it yet, its `turn`, how many seconds that turn has run (`ran`) and how many its agent has sent nothing (`quiet`), both 0 when no turn runs, the `agent`, the agent's `modes` and `options`, `commands`, a number that moves when the commands the agent offers change (0 before it says any), `quota`, what the agent says of its plan's limits (each its `label`, the percent `used` and when it `resets`), `background`, how many of its subagents are running, which can outlast the turn that began them, `going`, whether its agent is at work with no turn running, as one does when its subagents finish after the turn that began them, the revision the project `stands` at, the number of the `last` event, and the project's `stamp` |
+| `session/state` | `session` | yes | The session's state: its `title`, its `state` (`idle`, `starting`, `working`), whether its agent is `connecting` with nothing asked of it yet, its `turn`, how many seconds that turn has run (`ran`) and how many its agent has sent nothing (`quiet`), both 0 when no turn runs, the `agent`, the agent's `modes` and `options`, `commands`, a number that moves when the commands the agent offers change (0 before it says any), `quota`, what the agent says of its plan's limits (each its `label`, the percent `used` and when it `resets`), `goal`, the goal the agent works towards with the fields of the [`goal` event](#events), or `null`, `goalActions`, what `session/goal` can do to it now, `background`, how many of its subagents are running, which can outlast the turn that began them, `going`, whether its agent is at work with no turn running, as one does when its subagents finish after the turn that began them, `halted`, what `session/continue` would go on with (`turn`, a turn exojac stopped in the middle of; `queue`, what is queued and held; or empty), the revision the project `stands` at, the number of the `last` event, and the project's `stamp` |
 | `session/events` | `session`, `since?` | yes | The session's events numbered after `since`, to the end of the run of 64 that `since` falls in, with the `next` to ask from and whether the run is `whole` ([above](#sessions)): for a client that polls, and to replay a session |
+| `sessions/cancel` | | no | Cancels every turn that runs in the project, and holds what is queued, so that nothing goes on when the server next starts. A client calls it before it stops the server for good |
 | `sessions/discover` | `search?`, `more?`, `cancel?` | no | Starts or polls a search for conversations the selected agent keeps in this project. See [Resuming a conversation](#resuming-a-conversation) |
 | `session/join` | `search`, `remote` | no | Reuses a matching local session or asks the agent to open the selected conversation. No prompt is sent |
-| `session/prepare` | `session?` | no | Connects the selected agent to a new or idle session so the caller can choose a model before the first prompt. Returns the session id without starting a turn |
+| `session/prepare` | `session?` | no | Connects the selected agent to a new or idle session so the caller can choose a model before the first prompt. Returns the session id without starting a turn. An agent that is starting, at work or connected already is left as it is |
 | `session/prompt` | `text`, `session?`, `scope?`, `plan?`, `agent?`, `images?`, `submission?` | no | The caller can supply a `submission` string to identify the resulting `turn` or `queued` event. Starts a turn in the session, or with no `session` in a new one, and answers with the `session` and its `turn`. While a turn runs in that session, what is asked waits instead and the answer is its `queued` id. An agent that takes a prompt while a turn runs is handed it at once ([below](#what-is-asked-while-a-turn-runs)); otherwise what waits is asked as the next turn when this one ends, several plain messages of one agent as one. `scope` is ids of the picture's boxes (`layer:core`, `module:core.clock`) sent with what is asked; `plan` asks for the change as architecture first; `agent` names one in place of the one in use; `images` are sent with what is asked, each its `mime` (`image/png`, `image/jpeg`, `image/gif`, `image/webp`) and its `data` in base64, eight at most and 8 MB each, and are refused for an agent that takes none, except one marked `"context": true`, which is left out for it |
 | `session/image` | `session`, `turn`, `index`, `tool?` | yes | An image a turn was asked with, counted from 0: its `mime` and its `data` in base64. With `tool`, the id of a tool call of that turn, an image that call's result holds |
 | `session/build` | `session`, `turn` | no | Starts the turn that builds what a plan turn proposed |
+| `session/continue` | `session` | no | Goes on with the turn exojac stopped in the middle of, as [above](#sessions), and answers with the `session` and its new `turn`; or, where only the queue is held, asks what is queued. Refused where there is neither |
 | `session/answer` | `session`, `request`, `option?` | no | Answers what the agent asked, with the id of one of the options it offered; with no option, refuses |
 | `session/withdraw` | `session`, `id` | no | Takes back what waits by that id, so that it is not asked. What an agent has been handed is not taken back |
 | `session/commands` | `session` | yes | The commands the agent offers in this session, each its `name`, its `description` and a `hint` of what follows it. One is asked for as a prompt: `/` and its name, then what follows. Ask again when `commands` in the session's state moves |
+| `session/goal` | `session`, `action` | no | Changes the goal the session's agent works towards: `clear`, `pause` or `resume`, as far as `goalActions` in the session's state offers it. `resume` in an idle session begins a turn. A goal is set by a prompt, `/goal` and what is to be reached |
 | `session/cancel` | `session` | no | Stops the turn that is running in it, or an agent that is `going` with none; what waits there is then the next turn |
-| `session/stopChild` | `session`, `child` | no | Stops one subagent by the `id` its `child` event gives. The turn goes on. Refused for one that is not running |
+| `session/stopChild` | `session`, `child` | no | Stops one subagent by the `id` its `child` event gives. The turn goes on. Refused for one that is not running, and for one whose agent cannot stop it by itself (`stops` in its `child` event) |
 | `session/undo` | `session`, `turn` | no | Puts the project's files back as they stood before that turn of the session, whatever changed them since |
 | `session/page` | `session`, `method`, `given` | no | Requests `observe`, `act`, `input`, `look`, `wait` or `ask` in an active turn. Returns a session-local `ticket`. Pass the [tool arguments](code.md#exojacs-tools-for-an-agent) in `given` |
 | `session/claim` | `session`, `ticket` | no | Claims one pending viewer command from the state's `tickets`, returning its method and arguments once. Questions go to the conversation instead |
@@ -177,6 +202,7 @@ A watcher may call a method marked yes; a caller who drives may call them all.
 | `agents/updates` | | no | Reads the ACP registry again where the copy kept in exojac's store is a day old or more, and some agent was added from it, then returns `agents/list`. A client asks it when it opens and every few hours; the `update` of `agents/list` and of `sessions/list` follows the kept copy |
 | `agents/add` | `name`, `command?` | no | Adds an agent from the registry by its name, or a command of your own. One from the registry is fetched, or installed by npm, before the call answers |
 | `agents/use` | `name` | no | Makes it the one in use |
+| `agents/continues` | `on` | no | Whether a turn exojac stopped in the middle of is gone on with as a server starts, for every project. It is on until it is turned off, and `agents/list` says which (`continues`) |
 | `agents/check` | `name` | no | Starts the agent and returns `agents/list` with its latest `check`. The check includes `version`, `ready`, `why`, `auth` and the available sign-in `ways`. Only `auth: "authenticated"` confirms sign-in. See [Agent accounts](#agent-accounts). |
 | `agents/signout` | `name` | no | After user confirmation, rechecks the authenticated account and asks the agent to log out if it still matches and supports logout. Returns the updated agent list. Check `auth` again before offering sign-in. |
 | `agents/apiKey` | `name`, `way`, `value` | no | Sends a key to the agent for the advertised `api_key` method with ID `way`. Returns the updated agent list. The key is neither returned nor saved in exojac's variables. |
@@ -208,13 +234,13 @@ were sent, one a line, the first of them `opened`.
 | Kind | Fields | Says |
 |---|---|---|
 | `opened` | `protocol`, `session`, `title?` | A session began, by this id, its events those of this version of the protocol |
-| `turn` | `text`, `scope`, `before`, `agent`, `how`, `images`, `queued?`, `submission?` | A turn began: what was asked, the revision the project stood at, and `how` (`""`, `plan`, or `build:<turn>`). Each of its `images` is its `mime` and the `file` it is kept in, under `.jac/arch/<session>/`; [`session/image`](#methods) gives one back. `queued` is the ids of what had waited and is asked with it |
+| `turn` | `text`, `scope`, `before`, `agent`, `how`, `images`, `queued?`, `submission?`, `continues?` | A turn began: what was asked, the revision the project stood at, and `how` (`""`, `plan`, or `build:<turn>`). Each of its `images` is its `mime` and the `file` it is kept in, under `.jac/arch/<session>/`; [`session/image`](#methods) gives one back. `queued` is the ids of what had waited and is asked with it. `continues` is the number of the interrupted turn it goes on with, else 0 |
 | `history` | `role`, `text` | Earlier text returned by the agent during an explicit load, with role `User` or `Agent`. These entries have no local checkpoints or actions |
 | `agent` | `name`, `id`, `how` | The session of its own that the agent is in for the turns from this one on: the agent's `name`, the `id` the agent knows that session by, and `how` it came to be in it. `new`: it began with this session. `resumed` and `loaded`: it is the one the agent was in before it was stopped, taken up again with all it knew, by ACP's `session/resume` or its `session/load`. `retold`: it is a new one, in which the agent was told what was said, the earlier one being one it could not take up. `lost`, with an empty `id`: the agent stopped as it took the earlier one up, so the turn failed, and that one is not asked for again |
-| `queued` | `id`, `text`, `scope`, `how`, `images`, `submission?` | What was asked while a turn ran, waiting by its `id`; its `images` are their `mime`s |
+| `queued` | `id`, `text`, `scope`, `how`, `images`, `submission?`, `agent?` | What was asked while a turn ran, waiting by its `id` for the `agent` it was asked of; its `images` are their `mime`s |
 | `handed` | `id` | What waited by that id was given to the agent, which takes it up when it can; it can no longer be taken back |
-| `withdrawn` | `id` | What waited by that id was taken back, or was left waiting when its server stopped |
-| `child` | `id`, `parent`, `title`, `role`, `state`, `prompt?` | A subagent as it now stands, sent when it begins and each time it changes: the subagent that began it (`parent`, empty for the session's own agent), what kind it is as its agent names it (`role`), and its `state` (`running`, `requires_action`, `idle` once it is done, `cancelled`, `failed`, or `unknown` when its agent ended first). `prompt` is what it was asked, on the event that says so. What it does comes as `message`, `thought`, `tool` and `plan` events with its id as `child`, in the turn that began it, also after that turn has ended |
+| `withdrawn` | `id` | What waited by that id was taken back, or was queued again under another id after its server stopped, or could no longer be asked |
+| `child` | `id`, `parent`, `title`, `role`, `state`, `stops`, `prompt?` | A subagent as it now stands, sent when it begins and each time it changes: the subagent that began it (`parent`, empty for the session's own agent), what kind it is as its agent names it (`role`), and its `state` (`running`, `requires_action`, `idle` once it is done, `cancelled`, `failed`, or `unknown` when its agent ended first). `stops` is whether its agent can stop it and go on with the turn. `prompt` is what it was asked, on the event that says so. What it does comes as `message`, `thought`, `tool` and `plan` events with its id as `child`, in the turn that began it, also after that turn has ended |
 | `message` | `id`, `text`, `child?` | A piece of what the agent says; pieces with one `id` are one message. With `child`, the subagent of that id says it |
 | `thought` | `id`, `text`, `child?` | A piece of the agent's reasoning, where it shares it |
 | `tool` | `id`, `title`, `tool`, `status`, `files`, `input`, `said`, `diffs`, `images`, `child?` | A tool call as it now stands, sent again each time it changes: its kind (`read`, `edit`, `execute`, ...), its status (`pending`, `in_progress`, `completed`, `failed`, `cancelled`), and the files it names, each with its box in the picture. `input` is what the agent called the tool with, as the agent names it (a command is its `command`); `said` is what the tool gave back, as Markdown. When a command ends, `said` includes any terminal output the agent sent, in a fenced code block, and the exit code or signal if reported. Each of `diffs` is a change to one `file`: whether the file is `made` by it, the lines `added` and `removed`, and its `lines` as a unified diff's, with the number `left` out of a long one. A long text is cut in its middle, and says so there. Each of `images` is an image the tool's result holds (a picture the agent read), its `mime` and the `file` it is kept in beside the turn's; [`session/image`](#methods) gives one back by the call's id. One that is no PNG, JPEG, GIF or WebP, or is larger than 8 MB, is not kept, and `said` says so |
@@ -223,9 +249,11 @@ were sent, one a line, the first of them `opened`.
 | `question` | `id`, `question`, `choices` | The agent waits for a text answer. Use `session/answer` with the id as `request` and the text as `option`, empty to skip. The agent receives `answer` and `skipped`. Only a person can answer through the viewer |
 | `answer` | `id`, `option` | A permission decision or the text answering a question. An empty value refuses or skips it |
 | `changed` | `files` | Files of the project were seen to differ from where the turn began, whatever changed them; each with its box in the picture |
+| `moved` | `before`, `head`, `commits` | Git brought changes in while the turn ran, such as by a pull or a checkout, and the turn is measured from after them: `before` takes the place of the `turn` event's, `head` is the commit git moved to, and `commits` how many of the commits now in its history came in ([more](#what-git-brings-in-while-a-turn-runs)) |
 | `shown` | `focus`, `view`, `file`, `line`, `app?`, `tool?`, `command?`, `args?`, `status?` | A viewer command and its arguments with status `applied` or `paused`, or the app offered for preview. Clicking the row repeats the command. Reading the log never executes a command |
 | `usage` | `used`, `size`, `cost`, `currency` | What the agent says of its context and its cost |
-| `end` | `stop`, `before`, `rev`, `how`, `files?`, `added?`, `removed?`, `outside?`, `plan?`, `drift?` | A turn ended: why, and the revisions it began and ended at. Where it has both, it says what changed in the project between them: how many `files`, and the lines `added` and `removed`. A plan turn names the files it changed `outside` the plan; a build names the `plan` it built and, as `drift`, the wiring it changed after it |
+| `goal` | `objective`, `status`, `checks`, `reason`, `tokens`, `seconds` | The goal the agent works towards as it now stands, sent when it is set and each time it changes. `status` is `active`, `paused`, `blocked`, `limited` (its budget is spent), `complete` once it is met, or `cleared`. `checks` counts how often the agent found it not met or met, and `reason` is what the last check said; `tokens` and `seconds` are what it took. What an agent does not report is 0 or empty |
+| `end` | `stop`, `before`, `rev`, `how`, `files?`, `added?`, `removed?`, `outside?`, `plan?`, `drift?` | A turn ended: why (the agent's own word, such as `end_turn`; `cancelled`; `failed`; or `interrupted`, when exojac stopped while it ran), and the revisions it began and ended at. Where it has both, it says what changed in the project between them: how many `files`, and the lines `added` and `removed`. A plan turn names the files it changed `outside` the plan; a build names the `plan` it built and, as `drift`, the wiring it changed after it |
 | `error` | `text`, `mends?` | Something failed: the agent stopped, or refused. `mends` names what would mend it where a client can offer that: `sign-in`, when the agent is not signed in, whether it refused the session or what was asked in it |
 | `restored` | `rev`, `by?`, `of?` | The project's files were put back as they stood before the turn. In another session that worked since, `by` is the session the undo was asked in and `of` its turn |
 | `configured` | | The agent's modes or options changed: ask `session/state` |
@@ -234,6 +262,22 @@ The revisions an event names are commits under `refs/exojac/turns/<session>/`, w
 command reads: `exojac git diff <before> <rev>` is what changed in the project while a turn ran. Each
 says when it was made, to the millisecond, in an `Exojac-At` trailer, which is what orders the
 steps of sessions that worked at the same time.
+
+### What git brings in while a turn runs
+
+A pull, a merge, a rebase, a checkout or a reset can change thousands of files that nobody in the
+session wrote. When git moves the project's `HEAD` during a turn, exojac moves the turn's starting
+checkpoint with it and sends a `moved` event:
+
+- **What came in is not the turn's.** The turn's `changed` events, its counts at the `end` and
+  the picture's comparison leave it out. A commit the agent makes is still the turn's own work.
+- **An undo keeps it.** `session/undo` puts back what was changed, on top of the commits that came
+  in, also when they came in after the turn.
+- **What you had not committed when the turn began is kept** in the checkpoint. Where a commit
+  that came in changed the same lines, the checkpoint has yours.
+
+exojac reads how `HEAD` moved from its reflog. In a repository that keeps none
+(`core.logAllRefUpdates` is `false`) what comes in is counted as the turn's.
 
 ### What is asked while a turn runs
 

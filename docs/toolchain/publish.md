@@ -11,7 +11,9 @@ separately if you want people to fork it.
 
 ## Prepare the listing
 
-Once signed in, use **Share project** for source or **Publish app** for something people run.
+Once signed in, open the **Projects** menu and choose **Share project** for source or
+**Publish app** for something people run. **Share project** is also on **Repo → Project**, and
+**Publish app** at the head of the App card.
 Publish opens on the listing, filled in from the project: its title, its `cover.png`, and the
 way people get it. A project with several apps asks which one first.
 

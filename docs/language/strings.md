@@ -354,6 +354,11 @@ with entry {
 A `bytes` value is a sequence of integers from 0 to 255. Indexing gives an `int`; slicing gives
 `bytes`. `bytearray` has the same operations and can also be changed in place.
 
+The data of a `bytes` value starts at an address that is a multiple of 8, whether the value is a
+literal of the program or made as it runs. `ptr[u8](b)` is that address, so a table of `u16`, `u32`,
+`u64` or `f64` kept in a `bytes` can be read in place through a pointer of that type. The same
+holds for the UTF-8 of a `str`. A part of a value, such as `ptr[u8](b) + 1`, has no such alignment.
+
 | Operation | Result |
 |---|---|
 | `b[i]` | An `int` |

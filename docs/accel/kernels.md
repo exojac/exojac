@@ -115,7 +115,9 @@ is a 32-bit float; a loop over it vectorizes.
 It runs in a kernel's place, which provides nothing a device lacks (`E1540`;
 see [What code needs from the place it runs](requirements.md)): no heap, no
 str, no exception, and no global except a `comptime` one. What the place
-provides but the kernel backend does not lower yet is `E5090`.
+provides but the kernel backend does not lower yet is `E5090`. So is a `&mut`
+parameter, of the kernel or of a function it calls: the device would write its
+own copy. Write a tensor's item, or return the value.
 
 A kernel's code may use:
 

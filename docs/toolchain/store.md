@@ -73,7 +73,7 @@ accidental corruption. It does not authenticate a publisher.
 | `holders/` | Each file that holds things in the store while it stands as it was: each exojac, with the digest of its file and of the code it runs, computed once per file identity; and each program built with a path into the store ([below](#what-holds-a-thing)) |
 | `projects/` | The path of each project whose commands hold things here, so a collection can tell one that is gone |
 | `kept/` | The last Rust standard library built for each target, the browser `exojac browse` drives, each agent fetched from the registry, the JDK an Android build fetched, and what the last successful run of each command run outside a project used or made |
-| `runs/` | A directory for each command running now: a lock it holds, what it has named in the store, and its scratch. It is removed as the command ends |
+| `runs/` | A directory for each command running now: a lock it holds to its end, what it has named in the store, and its scratch. It is removed as the command ends. The lock takes no descriptor, so a Python or Node program exojac runs in its own process finds none open but its own |
 | `claims/` | An empty file for each Rust crate and build script's run being made, and for each project whose wiring is being judged, which the command doing it holds a lock on ([below](#builds-running-at-once)) |
 | `collect.lock` | The lock shared by commands and held exclusively for each collection batch ([below](#builds-running-at-once)) |
 | `sweep.lock`, `next-sweep.lock` | One collector can run at a time. One automatic collection can wait its turn. |
@@ -238,6 +238,8 @@ its predecessor. Concurrent publishers update this list under one action lock.
 
 A project's plan, in `.jac/build/<builder>/state/units/`, keeps the settings of its last build, the last eight entries each unit of the project was made into, and which files of each module hold only bodies.
 
+Beside the plans, `wants.json` keeps what each module of the project asked of its foreign imports: the types a Rust value is used by, the instances of a generic, the methods called by name. A check learns these only as it checks bodies, and reads the import again when it learns one it had not asked for. So the next command that loads the module, whichever it is, asks for them from the start. A module's list is replaced each time the module is checked. One that is out of date costs the import a type nobody uses, and changes nothing a program means.
+
 ### What a unit reads of another
 
 A unit's code and its analysis read other units through what they declare and decide. Each read is of one item (a function, a class, one member of a class, a global, a module, a name) and one aspect of it, and is recorded with the aspect's fingerprint. `--explain` names the aspect by its word ([below](#what---explain-says)):
@@ -284,7 +286,7 @@ The program's own unit is kept in the store as any unit is, under a key of its o
 |---|---|
 | A function's body, or a module's code (`with entry`) | The program's unit, which checks and compiles that code with the whole program's answer. The unit that holds the code stands like any other, and is taken |
 | A global whose value the answer decides: its value asks, or it is a `comptime` global whose value asks, or its value reads such a global | The program's unit, which holds the global; its module's unit only declares it. Code that folds the global's value as it compiles (a `comptime` global's) asks the whole program itself |
-| An instance of a generic function or class whose own body asks, made in a body | The program's unit, which makes the instance again from the request that every unit using it keeps in its entry: the template and what the instance is made for, by name. An instance whose body asks nothing is made where it is used, as any instance is, whichever code made it first |
+| An instance of a generic function or class whose own body asks, made in a body | The program's unit, which makes the instance again from the request that every unit using it keeps in its entry: the template and what the instance is made for, by name. An instance whose body asks nothing is made where it is used, as any instance is, whichever code made it first. A unit that gives such an instance a managed value for an `own` parameter keeps the argument's place in its entry too, so that what is wrong with the argument ([E1637](../reference/diagnostics/e16.md#e1637)) is reported at the call whether the unit was made or taken |
 | A declaration: a type (`has items: array[i32, N];`, where `comptime N: int = len(subclasses(Shape));`), a parameter's default, a decorator's argument | The unit that declares it, for its read of the answer (`subs` for `subclasses()`, `holds` for `holds()`, `noted` for `noted()`), and the units that read the declaration |
 | An `@inline` function, or an instance made for a kernel's type or for a function made in a body | The unit that makes the copy, on every build, since nothing in its entry can name the copy for the program's unit to make: `made a copy that asks the whole program and that no request can name` |
 
@@ -300,7 +302,7 @@ The asking unit reads the declaration, the summary and the body of every functio
 
 ### Waves
 
-A unit cannot be judged against a summary whose unit is being made: what it read may change. So the units are made in waves. The first wave is every unit whose key is new or whose reads moved; a unit that read a summary of a unit in that wave, and read nothing else that moved, waits; a unit to be made that imports a unit that waits is made after it. When a wave is made, each waiting unit is judged again against the summaries it made: it is taken if none of what it read moved, and is in the next wave otherwise. An edit inside a body that changes what the function can raise is so made in two waves: its own unit, then its callers' units, those whose read of it moved.
+A unit cannot be judged against a summary whose unit is being made: what it read may change. So the units are made in waves. The first wave is every unit whose key is new or whose reads moved; a unit that read a summary of a unit in that wave, and read nothing else that moved, waits; a unit to be made that imports a unit that waits is made after it. When a wave is made, each waiting unit is judged again against the summaries it made: it is taken if none of what it read moved, and is in the next wave otherwise. An edit inside a body that changes what the function can raise is so made in two waves: its own unit, then its callers' units, those whose read of it moved. A copy the compiler makes of a generic, or of an interface's default, is checked with the unit that holds it, so one a waiting unit holds waits with it.
 
 ### What makes every unit
 

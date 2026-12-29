@@ -66,6 +66,7 @@ test "text that is no number" {
 
 - A test is checked like the rest of the module. Each test runs in a process of its own: the module's own code (globals and plain `with entry` blocks) runs first, then the one test, so a global one test changes is unchanged for every other, and a module's tests run at the same time. A test that writes files writes them under `os.environ["EXOJAC_TEST_DIR"]`, a private directory that starts empty and is removed when the test finishes. Print any failure details you need to keep.
 - **A program's main code goes in `with entry:__main__`**, as above: it runs when the module is built and run as the program, and not under `exojac test` or when the module is imported. Keep a plain `with entry` for setup the tests rely on.
+- **What a type needs only for the tests in annexes** (a field, a method, a branch of a body) goes in the module under `comptime if testing()`, with `import from jaclang.comptime { testing }`. It is true in the program of a module that has an annex (`X.test.jac`), and false for tests written in a module itself, such as `tests/x.jac`, which test what ships. A shipped program holds nothing of it (`exojac docs testing`). A helper only the tests call goes in the annex.
 - To test that something raises, catch it: `try { cents("x"); assert False, "no error"; } except ValueError {}`.
 - A walker is tested by building a small graph in the test, spawning, and asserting on the walker's fields (`modelling-with-graphs`).
 

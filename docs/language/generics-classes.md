@@ -149,6 +149,14 @@ field. `c.seen` of a `Box[P]` is the packed `list[P]` it holds, so `ps` is
 the same list. A generic `struct` such as `Duo[T]` is an instance for each
 type, laid out as C lays each out.
 
+A generic struct may name deeper instances of itself, as
+`def beside -> Duo[Duo[T]]` in `Duo[T]` does. The methods of an instance
+inside its own kind (`Duo[Duo[int]]`) are checked and compiled as the program
+reaches them, so it holds as many instances as it uses. A program that reaches
+one without end is E1297. Instances for [compile-time
+values](comptime-parameters.md) that need one another without end
+(`Box[N + 1]` in `Box[N]`) are E1298, after 1024 of them.
+
 In a `cpython` or JavaScript space a struct can share this representation
 too. The host holds the struct as a record.
 
@@ -486,6 +494,9 @@ any type
   the class's own fields and methods are at hand, as are those of every impl
   whose bounds these bounds meet. They may be static and have type parameters
   of their own.
+- **One of them may be a method an interface asks for.** An impl that conforms
+  the class to the interface needs not give it again where the types that impl
+  names, or its own bounds, meet these bounds.
 - **A [special method](methods-special.md) among them is the operator of the
   same instances.** With `impl Holder[T: Sized] { def __str__ -> str { ... } }`
   a `Holder[Small]` prints as that method says, held in an `any` too, and a
@@ -493,13 +504,18 @@ any type
 - **Their bodies are checked once, where they are declared,** against the
   class's bounds and the impl's (E1284).
 - **A call on an instance outside the bounds is E1294**, which names the
-  bounds.
+  bounds. So is the method read as a value. Within the bounds `h.least` and
+  `Holder[int].least` are [function values](functions-values.md) as those of
+  the class's own methods are.
 - **A name belongs to one of them.** A member of the class, of its bases, of
   another such impl or of a subclass with the same name is E0077. A call is
   therefore decided by the class alone and never dispatches to a subclass.
 - **The impl restates the class's type parameters** by the same names, in the
   same order (W3010), stands in the class's module (E2401), bounds at least
-  one of them (E2402) and holds methods with bodies and nothing else (E2403).
+  one of them or [gives its argument](interfaces.md#one-instance-of-a-type) (E2402),
+  and holds methods with bodies and nothing else (E2403).
+- **`impl Holder[list[int]] { ... }` adds methods to that instance alone.** Two such
+  impls that no instance matches both of may each give a method of one name.
 
 To promise an [interface](interfaces.md) under a bound, name it:
 `impl Holder[T: Sized](Sized)`.
@@ -509,7 +525,7 @@ To promise an [interface](interfaces.md) under a bound, name it:
 | Code | When |
 |---|---|
 | E0077 | A method added under a bound whose name the class, a base, a subclass or another impl has |
-| E1294 | A method called on an instance whose type arguments do not meet the bounds it is declared under |
+| E1294 | A method called on, or read as a value from, an instance whose type arguments do not meet the bounds it is declared under |
 | E2401 | Methods added to a class of another module |
 | E2402 | An impl of a class that names no interface and bounds no type parameter |
 | E2403 | An impl that adds methods and holds something else |

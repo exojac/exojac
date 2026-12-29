@@ -204,6 +204,9 @@ A `yield` is also an expression: `got = yield total;` pauses the generator, and 
   sent a `str` raises `TypeError: expected int | None, found str` at its `yield`. In a
   generator declared `-> Iterator[Y]` a `yield` is of type `any`, since nothing declares what it
   may be sent.
+- **A generator that is running cannot be resumed.** Its own body, or a call it makes, that comes back
+  to it by `next`, `send`, `throw`, `close`, a `for` or a `yield from` gets `ValueError: generator
+  already executing`, on every host, and the generator goes on as it was.
 - **`send` of an iterator that is no generator** (`iter(xs)`, a `map`) raises `AttributeError`.
 
 ```jac

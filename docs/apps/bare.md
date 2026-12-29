@@ -164,7 +164,9 @@ impl leave(status: int) asm aapcs {
 
 with entry {
     write(1, addressof(text), len(text));
-    leave(ptr[int](first)[0]);
+    unsafe {
+        leave(ptr[int](first)[0]);
+    }
 }
 ```
 
@@ -222,8 +224,10 @@ impl call2(f: int, a: int, b: int) -> int asm aapcs {
 }
 
 with entry {
-    console = ptr[int](second)[8];
-    call2(ptr[int](console)[1], console, int(addressof(text)));
+    unsafe {
+        console = ptr[int](second)[8];
+        call2(ptr[int](console)[1], console, int(addressof(text)));
+    }
 }
 ```
 

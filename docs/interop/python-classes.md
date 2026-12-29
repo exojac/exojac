@@ -85,7 +85,8 @@ Such a class is Python's, from its body:
   `self.pid = pid` in an `__init__` adds one. Python looks up inherited item and
   membership operations too. A subclass of `dict` can use `key in self`,
   `self[key] += 1` and `del self[key]`. A subclass of `list` can read, assign
-  and delete slices in the same way.
+  and delete slices in the same way. `with` takes `__enter__` and `__exit__` from the base too,
+  either or both: `class Text(io.StringIO)` is a context manager as its base is.
 - **Python calls its copy hooks.** The `copy` module passes the memo dictionary to
   `__deepcopy__`. Both `__copy__` and `__deepcopy__` can return `any`, including an instance
   constructed with `type(self)` at run time.
@@ -576,8 +577,9 @@ In a cpython space, `import from jaclang.comptime { PythonAnnotation }` lets a s
 carry a Python class, type parameter or factory call as metadata. For example, the return annotation
 `-> PythonAnnotation[Record]` gives Python the class `Record`. The function can return any
 value. The checker still resolves the name `Record`. The wrapper itself has no runtime
-representation. This lets `exojac port` preserve a Python abstract method whose body
-falls through and a generic decorator that writes an attribute on the function it receives.
+representation. It takes any expression, not only a type: `PythonAnnotation[1 + 2]` is evaluated
+as Python evaluates the annotation `1 + 2`, when code first reads it. This lets
+`exojac port` preserve a Python abstract method whose body falls through and a generic decorator that writes an attribute on the function it receives.
 
 A builtin in a runtime annotation follows Python lookup too. In
 `` def read(items: PythonAnnotation[`list[`int]]) -> any ``, the escaped names refer to
@@ -706,7 +708,8 @@ With `where: any = SHELF_DEFAULT`, it would return the new list.
 `import from __future__ { annotations }` is Python's own future statement in a cpython space:
 Python postpones the module's annotations, keeping each as its text, so a raw `__annotations__`
 read gives strings and `typing.get_type_hints` gives the objects. It governs the whole module, its
-classes too, and `exojac fmt --fix` keeps it there. It also binds Python's feature object to
+classes too, and `exojac fmt --fix` keeps it there. It is written as an import, never as a wire, in
+a project with a `__future__` module of its own too. It also binds Python's feature object to
 `annotations`, or to the name given by `as`. A second module can import that name.
 In a program of any other host it does
 nothing, and is W3009.
@@ -959,7 +962,8 @@ binds the package name `shop`.
 
 Every module of the space has its `__spec__` and `__loader__`, the module the program starts with
 too, so `importlib.reload(m)` runs a module's code again, and an importer's reload takes the
-current value of each name it imports.
+current value of each name it imports. A wire or an import takes such a name as it takes any other:
+`kit.used ++> main { __doc__ as about, __name__ as named }`.
 
 <!-- example: not checked: runs in a cpython space whose module kit/used.jac is wired as `kit.used ++> main { count, counted, twice }` and `kit.used as used_mod ++> main;` -->
 ```jac
@@ -1103,10 +1107,11 @@ in the source.
 - **`hasattr`, `getattr` with a default and `delattr` of an attribute a class Python makes does
   not declare** are asked of the object as the program runs: one its base or its `__init__` gives
   it is found, and `delattr` of one is Python's own.
-- **A field a Jac class declares always exists in a cpython space too.** `delattr` of one by a
-  name given as the program runs raises `AttributeError`, as native code does
-  (`'Point' object has no attribute 'x'`), and by its literal name, or `del o.x`, is E0083
-  ([Variables](../language/variables.md)). Any other attribute is deleted as Python deletes it.
+- **A field a Jac class declares is deleted in a cpython space as in native code**: by
+  `del self.x` in a method of the class ([Deleting a field](../language/fields.md#deleting-a-field)).
+  `del o.x` elsewhere, or `delattr` of it by its literal name, is E0083, and `delattr` by a name
+  given as the program runs raises `AttributeError` (`'Point' object has no attribute 'x'`). Any
+  other attribute is deleted as Python deletes it.
 - **A name only another target's `comptime if` arm declares** (`GetProcessHeap` under an arm
   for Windows) is Python's lookup where it is read: a `NameError` where it runs on a target that
   declares none, as Python's is where the source's `if WINDOWS:` did not run.

@@ -1,6 +1,6 @@
 ---
 description: The test declaration: a named block of checks at a module's top level, what it can see, how assert fails it, and where tests may be written.
-keywords: test, test block, tests, unit test
+keywords: test, test block, tests, unit test, manual test, manual, skip a test, ignore a test
 grammar: test_decl
 ---
 # Tests
@@ -12,7 +12,7 @@ command, its options and its output are in [test](../toolchain/test.md) (`exojac
 ## Syntax
 
 ```ebnf
-test_decl ::= decorators "test" STRING* block
+test_decl ::= decorators "manual"? "test" STRING* block
 ```
 
 ```jac
@@ -45,11 +45,22 @@ test "doubling zero" {
   A test annex sees the module's names without importing them. Beside its tests an annex may
   declare what they use (functions, types, `impl`s, globals and imports of its own), which
   `exojac check` and `exojac test` check with the module and `exojac build` leaves out. In a
-  Rust crate an annex also names the crate's dev-dependencies ([Rust modules](../interop/rust-modules.md)).
+  Rust crate an annex also names the crate's dev-dependencies, as the crate's
+  integration tests do ([Rust modules](../interop/rust-modules.md)).
+- **What a type needs only for the tests in annexes** (a field, a method, a branch of a body) is
+  written in the module under `comptime if testing()`, which a shipped program holds nothing of
+  ([testing()](compile-time-values.md#testing)). An annex adds to a module; it changes nothing the
+  module declares. A `test` block in a module itself, as in a module of tests alone, tests the
+  project's modules as they ship.
 - **A test passes when its body ends.** It fails when an exception leaves it: a failed `assert`
   (an `AssertionError`, whose message `exojac test` shows), or any other exception.
 - **A test is type-checked like the rest of the module** by `exojac check` and `exojac test`.
   `exojac build`, which leaves tests out of the program, does not check them.
+- **`manual test` is a test that runs only when it is asked for by its name**: one that takes
+  long, or needs something most machines do not have. It is type-checked with the others, and
+  `exojac test` counts it as not run until `-k` or a test group picks it
+  ([manual tests](../toolchain/test.md#manual-tests)). `manual` is a word of this form alone, and
+  a name anywhere else.
 - A docstring may precede a test, as it may any declaration.
 
 `exojac test` runs each test in a process of its own: the module's code (its globals and plain
