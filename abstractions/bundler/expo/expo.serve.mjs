@@ -1,6 +1,6 @@
-// The Expo bundler's dev server, for `neojac dev`: Metro serving a hermes space's
+// The Expo bundler's dev server, for `exojac dev`: Metro serving a hermes space's
 // compiled modules to a device or an emulator, which loads the app from it and takes
-// each change as Metro's fast refresh gives it. neojac compiles the space again when
+// each change as Metro's fast refresh gives it. exojac compiles the space again when
 // its sources change; Metro, which watches the space's work directory, sees the modules
 // that came out different.
 //
@@ -11,7 +11,7 @@ import { prepare } from "./expo-project.mjs";
 
 const { job } = prepare(process.argv[2]);
 const port = (job.listen || "").split(":")[1] || "8081";
-const metro = spawn(process.env.NEOJAC, ["node", "node_modules/expo/bin/cli", "start", "--port", port], {
+const metro = spawn(process.env.EXOJAC, ["node", "node_modules/expo/bin/cli", "start", "--port", port], {
     cwd: job.work,
     stdio: "inherit",
     env: { ...process.env, EXPO_NO_TELEMETRY: "1" },

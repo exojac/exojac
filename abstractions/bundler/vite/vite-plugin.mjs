@@ -1,6 +1,6 @@
 // What both of the Vite bundler's scripts do first: read the job, and put the plugin
 // that hands Vite a space's compiled Jac (`@jac/vite`, jac-vite.js) where the project's
-// configuration imports it from. Shipped and versioned with neojac.
+// configuration imports it from. Shipped and versioned with exojac.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

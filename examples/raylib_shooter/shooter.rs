@@ -10,7 +10,7 @@
 // immediate-mode calls, so every twin draws the same frame.
 //
 // Build and run it with `./demo.sh --rust`, which compiles this one file with
-// `neojac rustc`: no cargo, no crates.
+// `exojac rustc`: no cargo, no crates.
 //
 // Controls: mouse or arrows aim (click or Tab captures the cursor for
 // mouse-look), WASD move, Space fires, Tab releases the cursor, Esc quits.

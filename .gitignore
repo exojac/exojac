@@ -2,7 +2,7 @@
 .vscode
 .idea
 *.swp
-# What neojac leaves in a project it builds.
+# What exojac leaves in a project it builds.
 .jac/
 dist/
 __pycache__/

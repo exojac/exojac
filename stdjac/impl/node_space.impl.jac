@@ -18,7 +18,7 @@ impl run_node_space(
     home = threading.get_ident();
 
     def ask(path: str, body: bytes, caller: str, trusted: bool) -> tuple[int, bytes] {
-        reply = its_port(path, body.decode("utf-8"), caller, trusted)._neojac_wait();
+        reply = its_port(path, body.decode("utf-8"), caller, trusted)._exojac_wait();
         status: int = reply[0];
         text: str = reply[1];
         return (status, text.encode("utf-8"));

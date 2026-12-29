@@ -41,7 +41,7 @@ impl open_db(
     reads = f"(layout {version}; this one reads layout {format})";
     if version > format {
         raise DataError(
-            path=path, problem=f"is laid out as a newer neojac writes it {reads}"
+            path=path, problem=f"is laid out as a newer exojac writes it {reads}"
         );
     }
     steps: list[Upgrade] = [];
@@ -50,7 +50,7 @@ impl open_db(
         if len(step) != 1 {
             raise DataError(
                 path=path,
-                problem=f"is laid out as an older neojac wrote it, which this one "
+                problem=f"is laid out as an older exojac wrote it, which this one "
                     f"can't upgrade {reads}",
             );
         }

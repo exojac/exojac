@@ -64,12 +64,12 @@ if (android.sdk) {
     copyFileSync(made, path.join(job.dist, job.name + ".apk"));
 } else {
     console.log(
-        "No Android SDK: built the bundles only. For an installable " + job.name + ".apk, set ANDROID_HOME, or let neojac fetch one: `neojac install` with `[android] licenses = \"accepted\"` in jac.toml.",
+        "No Android SDK: built the bundles only. For an installable " + job.name + ".apk, set ANDROID_HOME, or let exojac fetch one: `exojac install` with `[android] licenses = \"accepted\"` in jac.toml.",
     );
 }
 
 // What this read, for a build with none of it changed to run nothing (compiler/app): the
-// space's modules as neojac wrote them, with any that appear, the packages its npm tree
+// space's modules as exojac wrote them, with any that appear, the packages its npm tree
 // pins, and of the environment what Expo hands the modules as constants.
 const files = [];
 const missing = [];

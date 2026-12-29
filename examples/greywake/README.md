@@ -15,11 +15,11 @@ Choose **greywake** for the browser race, **passage** for the
 Pilot the launch through the three glowing buoys in order and finish at the
 lighthouse dock. The timer starts when you sail. A bell marks each crossing.
 
-Open this directory with `neojac desktop .`. Turn on **Settings → Workspaces →
+Open this directory with `exojac desktop .`. Turn on **Settings → Workspaces →
 Game Studio**, choose **Studio**, then **Run**. For a standalone browser game
-run `neojac dev greywake`. Use a WebGPU browser with WebAssembly on localhost
+run `exojac dev greywake`. Use a WebGPU browser with WebAssembly on localhost
 or HTTPS. If your desktop webview cannot open a WebGPU device, run
-`neojac code` and open its local URL in a WebGPU browser to use Studio.
+`exojac code` and open its local URL in a WebGPU browser to use Studio.
 
 - Drag to orbit. Scroll to zoom, click to select and press **F** to frame.
 - **W/S** control the throttle and **A/D** steer. The arrow keys work too.
@@ -80,7 +80,7 @@ other players' objectives. Capture a take while racing. Leave the race to
 rewind or compare it. The take includes the other boats' inputs. The room
 code and seat credentials stay out of it.
 
-For a standalone local build, run `neojac build greywake --release -o build/greywake`
+For a standalone local build, run `exojac build greywake --release -o build/greywake`
 and start `build/greywake`. Open the displayed address to play.
 
 ## Inspect animation and cost
@@ -139,16 +139,16 @@ completion and measured GPU passes. Replay from the start and read
 Use at least 120 samples for each reading. Frame intervals include
 browser scheduling. Check those separately for uneven playback.
 
-Run `neojac dev passage` for standalone playback. **Space** toggles play,
+Run `exojac dev passage` for standalone playback. **Space** toggles play,
 **Left** and **Right** step one tick, and **Home** returns to the start.
 Drag the scrubber to jump anywhere. At the end, choose **Replay**.
 To build a local server with the tour and its browser player, run
-`neojac build passage --program --release -o build/passage`. Start
+`exojac build passage --program --release -o build/passage`. Start
 `build/passage` and open the printed address.
 
 ## Beacon Sound
 
-Choose **Studio → beacon → Run** or run `neojac dev beacon` in this directory.
+Choose **Studio → beacon → Run** or run `exojac dev beacon` in this directory.
 You need a Vulkan 1.1 display with floating-point color attachment support.
 
 Drag to look around or use the arrow keys. Fly with **WASD**, use **Q/E**
@@ -183,7 +183,7 @@ To fly against a second pilot, build the program and start a dedicated
 server. Use three terminals on the same computer for this example.
 
 ```sh
-neojac build beacon --program --release -o build/beacon
+exojac build beacon --program --release -o build/beacon
 build/beacon --host 127.0.0.1 49060
 ```
 
@@ -324,7 +324,7 @@ device. Give `--sequence` the filename prefix, first tick, last tick
 (inclusive) and stride. This example writes one PNG per second.
 
 ```sh
-neojac build beacon --program --release -o build/beacon
+exojac build beacon --program --release -o build/beacon
 build/beacon --sequence harbor- 0 720 60
 ```
 
@@ -333,7 +333,7 @@ with a filename prefix. The following commands write `coast-Approach.png`,
 `coast-Beacon.png` and `coast-Channel.png` in the current directory.
 
 ```sh
-neojac build beacon --program --release -o build/beacon
+exojac build beacon --program --release -o build/beacon
 build/beacon --capture coast-
 ```
 

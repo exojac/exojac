@@ -10,7 +10,7 @@
 // (rlVertex3f, rlColor4ub, rlTranslatef, ...), so every twin draws the same
 // frame.
 //
-// Build and run it with `./demo.sh --c`, which compiles it with `neojac cc`.
+// Build and run it with `./demo.sh --c`, which compiles it with `exojac cc`.
 //
 // Controls: mouse or arrows aim (click or Tab captures the cursor for
 // mouse-look), WASD move, Space fires, Tab releases the cursor, Esc quits.

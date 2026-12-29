@@ -109,7 +109,7 @@ test "the checkout's corpus has every page as a reader sees it and a stable fing
     _with_docs_env(None, body);
 }
 
-test "ingest grows one version labelled with neojac's version then settles" {
+test "ingest grows one version labelled with exojac's version then settles" {
     with tempfile.TemporaryDirectory() as tmp {
         tree = _tree(Path(tmp));
 
@@ -167,7 +167,7 @@ test "ingest grows one version labelled with neojac's version then settles" {
             assert not corpus_stale(b);
             order = vers[0].reading_order();
             assert [p.title for p in order] == [
-                "What neojac is",
+                "What exojac is",
                 "Install",
                 "Variables",
                 "Walkers",
@@ -204,13 +204,13 @@ test "ingest grows one version labelled with neojac's version then settles" {
 }
 
 impl _tree(base: Path) -> Path {
-    (base / "jac.toml").write_text('[project]\nname = "neojac"\nversion = "9.8.7"\n');
+    (base / "jac.toml").write_text('[project]\nname = "exojac"\nversion = "9.8.7"\n');
     docs = base / "docs";
     pages: dict[str, str] = {
         "start/index.md": "---\n"
             "description: What it is.\n"
             "---\n"
-            "# What neojac is\n\n"
+            "# What exojac is\n\n"
             "Prose.\n",
         "start/install.md": "---\n"
             "description: Install it.\n"
@@ -255,9 +255,9 @@ impl _tree(base: Path) -> Path {
         path.write_text(text);
     }
     (docs / "nav.json").write_text(
-        '{"version": 1, "site_name": "neojac", "nav": ['
+        '{"version": 1, "site_name": "exojac", "nav": ['
         '{"title": "Start here", "items": ['
-        '{"title": "What neojac is", "page": "start/index.md"},'
+        '{"title": "What exojac is", "page": "start/index.md"},'
         '{"title": "Install", "page": "start/install.md"}]},'
         '{"title": "Language", "items": ['
         '{"title": "Basics", "items": ['

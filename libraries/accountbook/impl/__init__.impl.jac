@@ -250,7 +250,7 @@ impl AccountsAuth.github_answer(given: dict[str, str]) -> Session {
             {
                 "Authorization": "Bearer " + access,
                 "Accept": "application/vnd.github+json",
-                "User-Agent": "neojac-accounts",
+                "User-Agent": "exojac-accounts",
             },
         );
     } except OSError {

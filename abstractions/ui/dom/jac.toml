@@ -1,4 +1,4 @@
-# A `ui` plugin with no library: neojac's own runtime, which the compiler makes
+# A `ui` plugin with no library: exojac's own runtime, which the compiler makes
 # each element against with the DOM's own calls. State is fine-grained: a
 # component runs once, and what reads state updates itself. It needs no npm
 # package and no bundler, and its pages run under `script-src 'self';

@@ -5,7 +5,7 @@ import os;
 import urllib.parse;
 import from transport.contract { Response }
 
-import from neojac {
+import from exojac {
     def __app_page(name: str) -> bytes | None;
     def __app_page_names -> list[str];
 }

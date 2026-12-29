@@ -5,7 +5,7 @@ name = "jaclang_org"
 exclude = ["core/site/examples/*"]
 
 # Deployment values for the apps archwire.jac declares. Each is baked into the
-# artifact and can be overridden by its environment variable (`neojac build`
+# artifact and can be overridden by its environment variable (`exojac build`
 # lists them).
 [spaces.site]
 npm = "eco/web"
