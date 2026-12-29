@@ -97,8 +97,10 @@ run or `exojac dev` never finds itself a different exojac half way through.
 
 A command counts as running from its start to its end. A program that `exojac run` started is not
 exojac, and does not count. A command that stays up does: `exojac dev`, a viewer that is serving,
-and the language server an editor keeps running (`exojac lsp`). While one of them runs, a release
-that is ready waits; it takes over at the first command started after they have ended.
+the language server an editor keeps running (`exojac lsp`), and a browser session a person opened
+([`exojac browse`](browse.md#a-session)), until its `close`. While one of them runs, a release
+that is ready waits; it takes over at the first command started after they have ended. An app that
+could not be replaced as it started [says what was running](code.md#closing-a-window-and-a-release-that-is-ready).
 
 ## Following the releases
 

@@ -16,7 +16,7 @@ see [Walkers](walkers.md); for moving, [visit](visit.md).
 ## Syntax
 
 ```ebnf
-ability ::= decorators "glob"? "comptime"? "override"? "class"? "static"? "async"? ("def" | "can") access_tag (PRIVATE_NAME | NAME | "init" | "postinit")? (":" "any")? ("[" type_params "]")? (event_sig | func_signature) where_clause? (block | ("by" expression | "abst")? ";")
+ability ::= decorators "glob"? "comptime"? "override"? "class"? "static"? "async"? "unsafe"? ("def" | "can") access_tag (member_key | PRIVATE_NAME | NAME | "init" | "postinit")? (":" "any")? ("[" type_params "]")? (event_sig | func_signature) where_clause? (block | ("by" expression | "abst")? ";")
 
 event_sig ::= "with" expression? ("entry" | "exit")
 ```

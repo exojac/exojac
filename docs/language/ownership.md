@@ -83,7 +83,7 @@ with entry {
 
 `t: own = Tag(n=1);` is the owner `t: own Tag = Tag(n=1);` is, and
 everything an `own Tag` is follows: the moves, the drop where its last use or
-its scope ends, E1507 for a struct's value, E1637 for a managed place's. A
+its scope ends, E1507 for a plain struct's value, E1637 for a managed place's. A
 borrow and a frozen value need no such form, since `&x`, `&mut x` and `imm x`
 are expressions whose type says the state: `&`, `&mut` and `imm` are always
 written with a type (`r: & = a;` is a syntax error, E0005). A parameter, a
@@ -98,7 +98,7 @@ In an expression, `&x` and `&mut x` lend a value, `imm x` freezes one, and
 ```ebnf
 ref ::=
     ("own" | "imm") referred
-    | "&" ("mut" referred | referred)
+    | "&" "mut"? referred
     | referred
 
 referred ::= dyn_type | await_expr
@@ -118,6 +118,10 @@ one borrow. A binary `&` is the bitwise and.
 | mutable borrow | `&mut T`, `&mut x` | Reads and writes the value while its owner keeps it. Exclusive: no other borrow of it is live at the same time. |
 | managed | no prefix | A counted reference, as in Python. |
 
+`own` and `lin` are written on the place: first in its type (`own Guard | None`), or on
+the items of the list, set or dict it holds (`list[own Guard]`). Anywhere else in a type,
+as in `tuple[own Guard, int]` or `list[list[own Guard]]`, they mark no owner (E1656).
+
 A struct is a value its place holds, not a reference, so `own`, `lin` and
 `imm` mark no binding of one (E1507); see [Structs](structs.md).
 
@@ -125,6 +129,10 @@ A struct is a value its place holds, not a reference, so `own`, `lin` and
 
 - **Assigning an owner moves it**: after `b = a`, reading `a` is E1301
   until `a` is assigned again, which revives it.
+- **An unpacking moves each owner to its own target**: `(a, b) = (b, a)` swaps two
+  owners, and `(a, n) = f()` takes one out of the tuple that `f`, declared
+  `-> own tuple[Buffer, int]`, returns. The elements are evaluated in order before any
+  target is assigned, so an element may read a target, and what the targets held ends then.
 - **A field moves out of an object the function owns**: after `return p.left`
   or `b: own Buffer = p.left` with `p: own Pair`, only `p`'s other fields end
   with it. See [Owned fields and containers](ownership-borrows.md#owned-fields-and-containers).
@@ -147,8 +155,8 @@ A struct is a value its place holds, not a reference, so `own`, `lin` and
   it is counted, as any managed value is, and it is dropped, its `__del__` run, when its last
   reference goes.
 - **A value whose drop runs code is not taken back out of a managed place** into an `own` local
-  or an `own` or `lin` parameter (E1637): the owner would end it while the place still refers to
-  it ([below](#values-whose-drop-runs-code-dropped-where-their-scope-ends)).
+  or an `own` or `lin` parameter, a method's `self: own Self` included (E1637): the owner would
+  end it while the place still refers to it ([below](#values-whose-drop-runs-code-dropped-where-their-scope-ends)).
 
 ```jac
 obj Guard {
@@ -230,7 +238,7 @@ with entry {
 ## Borrows and owned places
 
 `&x` and `&mut x` lend a value; a field or a container may own what it
-holds, emptied with `take()` and exchanged with `swap()`. Both are on
+holds, emptied or replaced with `take()` and exchanged with `swap()`. Both are on
 [Borrows and owned places](ownership-borrows.md) (`exojac docs borrow`).
 
 ## lin and imm
@@ -286,6 +294,11 @@ a fresh list too when each return builds a list literal of immutable
 scalars. If even one return can give back an existing mutable list,
 the caller cannot freeze the result.
 
+Items of a frozen list cannot be put in a list something may write:
+`kept.append(rows[0])`, `kept.extend(rows)` and `kept += rows` are E1309
+where `rows` is `imm list[Buffer]`. `kept + rows` makes a new list, and
+E1309 is then for writing an item of it.
+
 When a function freezes an `own` or `lin` parameter, each caller must supply a
 unique value, even through another function that forwards the parameter.
 This requirement works for direct calls to free functions. A function
@@ -321,6 +334,12 @@ A comprehension keeps the same guarantee. Given `rows` of type
 numbers that you can edit. Collecting the rows themselves gives you
 references to the original frozen buffers. Mutating one through the list
 or a dictionary is E1309.
+
+A generator expression, `map` and `filter` read an immutable list as it is:
+where `rows` is `imm list[Buffer]`, `sum(row.n for row in rows)` and
+`map(lambda (row: &Buffer) -> int { return row.n; }, rows)` need no `&`. The
+items stay frozen, so `(row for row in rows)`, which promises buffers its
+caller can write, is E1309.
 
 An `Iterator[Buffer]` promises writable buffers. Both `yield` and `yield from`
 reject a frozen buffer in that position. You can still yield copied values
@@ -367,6 +386,96 @@ does not grant permission to write. Pass it to a shared reader with an
 `&` parameter. Passing it to an operation that can change it, or returning
 it as a writable reference, is E1309. Replacing a local with a fresh
 object leaves the frozen object untouched and lets you edit the new one.
+
+What a call or an expression makes new holds nothing of the frozen object,
+so you can edit it: a slice or a copy of plain values such as
+`frozen.names[0:2]` and `frozen.names.copy()`, and what a function builds
+and returns:
+
+```jac
+obj Roster {
+    has names: list[str];
+
+    def first(self: &Self, n: int) -> list[str] {
+        return self.names[0:n];
+    }
+}
+
+with entry {
+    roster: imm Roster = Roster(names=["Ann", "Bo", "Cy"]);
+    picked = roster.first(2);
+    picked.append("Di");
+    print(picked, roster.names);
+}
+```
+
+```output
+['Ann', 'Bo', 'Di'] ['Ann', 'Bo', 'Cy']
+```
+
+A function that takes `&T` is judged by its body too. It may read what a
+frozen argument reaches, and fill a new list with it. If it writes any of it
+(through a local, a loop, a closure or another function it calls) or keeps it
+in a global, passing it a frozen value is E1309:
+
+```jac
+obj Row {
+    has n: int = 0;
+}
+
+obj Table {
+    has rows: list[Row];
+}
+
+def total(table: &Table) -> int {
+    return sum([row.n for row in table.rows]);
+}
+
+def clear(table: &Table) {
+    for row in table.rows {
+        row.n = 0;
+    }
+}
+
+with entry {
+    table: imm Table = Table(rows=[Row(n=2), Row(n=3)]);
+    print(total(table));
+}
+```
+
+```output
+5
+```
+
+Here `clear(table)` would be E1309, although `clear` never assigns a field of
+`table` itself. A method that nothing overrides at the call is judged the same
+way, whether or not it writes `self: &Self`: a struct's method, and one called
+through its class (`Counter.get(c)`). `c.get()` on an object may run a
+subclass's method, so there a receiver without `&` counts as written, and with
+`self: &T` every override in the program must leave the object unwritten.
+
+A function value is judged by the function it is. With
+`def told(of: Callable[[&Table], int], table: &Table) -> int { return of(table); }`,
+`told(total, table)` is allowed and `told(clear, table)` is E1309, as is
+`sorted(tables, key=...)` with a key that writes its argument. Where the program
+does not show which function a value is (one read from a field, a list or a
+call's result), any function of that parameter type that the program takes as a
+value may be the one: calling it with a frozen argument is E1309 when one of them
+writes what that parameter reaches.
+
+A new container holds the items it was made from. With `rows: imm list[Row]`,
+`rows + []`, `list(rows)`, `sorted(rows)`, `[row for row in rows]` and
+`list(rows)[0]` are new lists of the frozen rows or one of those rows, and
+`list(rows)[0].n = 1` is E1309. The same goes for a function that returns
+`self.names`, an item of its argument, or a list it filled with such items:
+what its body returns decides, not how its result is written. When a subclass
+may override the method, every override in the program must make its result
+new too.
+
+A borrow of a frozen value reads frozen items. After `lent: &list[Row] = &rows;`,
+`row = lent[0]; row.n = 1` is E1309, as is a write of `each` in
+`for each in lent`, giving `lent` to a function that writes an item of it, and a
+closure that reads `lent[0]` and writes or returns it.
 
 Fieldless enum members pass by value. You can store one in an `imm`
 binding and pass it on as an ordinary value. An enum variant with a
@@ -552,7 +661,8 @@ with entry {
 
 The method takes an explicit `own` parameter of its exact class. The class
 defines its own hook and has no subclasses, concrete base, custom construction
-hooks, or owned, borrowed or interior fields. Use a direct constructor or
+hooks, or owned or interior fields. What a `&T` or `&mut T` field borrows may be
+returned: it lives as long as what was lent, not as long as the object. Use a direct constructor or
 a factory that directly returns one. You can bind its result to an `own`
 local and read a value field first. Passing an alias, lending the owner
 first, or forwarding it through another parameter fails the exclusivity
@@ -601,11 +711,11 @@ a holder with `has item: own T | None = None` keeps a `Tag` until the holder's s
 ends. Testing whether the field is present leaves the tag in place. Taking the tag
 out transfers cleanup to its new owner.
 
-If `T` is an inline struct, an `own T` parameter, local, field or result holds a copy of the
-value. Passing a struct to that parameter leaves the original available. The same generic
-declaration can take ownership of a reference when `T` is a class. In a declaration that
-names the struct directly, write its name alone. For example, use `point: Point` for a
-struct named `Point`. Writing `point: own Point` gives E1507.
+If `T` is a struct that holds no value whose drop runs code, an `own T` parameter, local,
+field or result holds a copy of the value, and passing a struct to that parameter leaves the
+original available. In a declaration that names such a struct directly, write its name alone:
+`point: Point`, as `point: own Point` gives E1507. Any other struct has an owner as an object
+does ([An owner of a struct](#an-owner-of-a-struct)).
 
 An owner typed as a base class keeps the same scope guarantee. For example, if a factory
 returns `own Reader` and the actual reader owns a file, the file stays open through the
@@ -674,9 +784,124 @@ a global, a parameter with no ownership annotation, `self`, or a local that took
 `-> own T`, and one whose `return`s give only what it made give a value an owner may take; a
 function declared `-> own T` whose `return` gives a managed place is E1637 at that `return`.
 
+A list a `for` walks keeps its items, and so does a tuple that another name of the same statement
+takes. A target that is an owner is E1637 there: `for held in guards` where `held` is an
+`own Guard`, `(held, n) = pair = (Guard(), 1)`, and a `with` statement's alias where `__enter__`
+is not declared `-> own T`.
+
+### An owner of a struct
+
+A struct or an enum that holds a value whose drop runs code, in a field or in a tuple a field holds, takes
+the mark on its place: `r: own Slot[Guard]`. That owner is one value's: it is dropped where the block
+ends, among the block's other owners and in the reverse of the order they were bound, or where a `del`
+names it. A use as an owner moves it, and a managed value put in it is E1637.
+
+```jac
+obj Guard {
+    has name: str = "";
+
+    def __del__ {
+        print("  release", self.name);
+    }
+}
+
+struct Slot[T] {
+    has item: T | None = None;
+
+    static def holding(item: own T) -> own Slot[T] {
+        return Slot[T](item);
+    }
+
+    def taken(self: own Self) -> own T | None {
+        return self.item;
+    }
+}
+
+def owned {
+    a: own Slot[Guard] = Slot[Guard].holding(Guard("a"));
+    b: own Slot[Guard] = Slot[Guard].holding(Guard("b"));
+    g: own Guard | None = b.taken();
+    print("end of owned");
+}
+
+def shared {
+    g = Guard("c");
+    s = Slot[Guard].holding(g);
+    print(s.taken() is g, s.taken() is g);
+}
+
+with entry {
+    owned();
+    shared();
+    print(Slot[int].holding(3).taken());
+}
+```
+
+```output
+end of owned
+  release b
+  release a
+True True
+  release c
+3
+```
+
+In a generic function or a generic struct's method, an `own` on a type parameter or on `Self`
+holds where every such argument is an owner. Where one is a managed value and the function gives
+an owner back, that call leaves those marks out, and its result is managed too: `shared`'s `s` and
+`g` share one guard, and `s: own Slot[Guard] = Slot[Guard].holding(g)` would be E1637. A function
+that takes an owner and gives none back ends the value or keeps it, so giving it a managed one is
+E1637. So is giving one to a function that keeps it and gives back another owner, as one that swaps
+two values does. The result of a Jac function that is not declared `-> own T` counts as managed here. For a
+struct that holds no such value, as `Slot[int]`, the marks mean nothing and it stays a plain value.
+
+A `match` takes the payload out of such an owner: a name a case binds is an owner itself where the case
+gives it to one, by `return`, to an `own` parameter or to an `own` place, and the value matched has then lost
+that part. It ends with the case where no statement that ran took it. A name the case only reads leaves the
+payload where it was. The names of a case with a guard own nothing, as they are bound before the case is
+chosen, and neither do those of a case in a generator or an async function.
+
+```jac
+obj Guard {
+    has name: str = "";
+
+    def __del__ {
+        print("  release", self.name);
+    }
+}
+
+enum Entry[T] {
+    Held(item: T),
+    Empty,
+}
+
+def taken(given: own Entry[Guard]) -> own Guard {
+    match given {
+        case Entry.Held(item):
+            return item;
+        case Entry.Empty:
+            return Guard("spare");
+    }
+}
+
+with entry {
+    g: own Guard = taken(Entry[Guard].Held(Guard("a")));
+    print("have", g.name);
+}
+```
+
+```output
+have a
+  release a
+```
+
+A list of such structs marks its items as a list of objects does, `list[own Slot[Guard]]`, and an
+`own` list of them ends the last item first.
+
 `o.f = None` ends a field's value where it is written: its drop runs at once where the field held
-the only reference. A declared field always exists, so one that can be empty says so in its type,
-`T | None`, and is given `None`; `del o.f` of a declared field is E0083.
+the only reference. A field that can be empty says so in its type, `T | None`. A field that always
+holds a value is ended early by a method of its class, with `del self.f;`: a read of it then raises
+`AttributeError` until it is assigned again ([Deleting a field](fields.md#deleting-a-field)).
 
 ```jac
 obj Guard {
@@ -812,8 +1037,9 @@ def frozen_param(b: Buffer) {
 | E1308 | A live borrow is sent across a `flow` boundary. |
 | E1309 | A frozen value or one of its fields or items is written or exposed for writing. |
 | E1311 | `imm` of a value that may be aliased, such as a parameter. |
-| E1507 | A struct binding is marked `own`, `lin` or `imm`. |
+| E1507 | A struct that holds no value whose drop runs code is marked `own` or `lin`, or a struct is marked `imm`. |
 | E1637 | A value of a scoped class is taken from a managed place into an owner. |
+| E1656 | `own` or `lin` is written inside a type, where it marks no owner. |
 
 The errors of borrows and owned places (E1302 to E1304, E1306, E1315 to
 E1323, E1328, E1330) are on

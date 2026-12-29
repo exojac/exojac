@@ -313,7 +313,7 @@ That is what `--fix` makes of `k` written with an `else` after each `return`.
 | `too-many-params` | Functions and lambdas; `self` is not counted. A function declared in `import from c { ... }` has the signature its library gives it and is not judged |
 | `no-print` | Only the builtin. A method named `print`, or a local bound to the name, is something else |
 | `strip-docstrings` | An impl or test annex's own docstring, and a global's, an archetype's, a field's, an enum's and a test's. The docstring a module's declaration file opens with is the module's, and is kept |
-| `separate-impls` | A function's, a method's and an ability's body. An accessor's body stays with its property, and a nested function's with the function around it. A `by` function (`def f(...) -> T by e;`) has no body to move: the one it runs is the compiler's |
+| `separate-impls` | A function's, a method's and an ability's body. An accessor's body stays with its property, and a nested function's with the function around it. The body of a [member of a computed key](../interop/npm.md#members-of-a-computed-key) stays in its class, since an `impl` can't name it. A `by` function (`def f(...) -> T by e;`) has no body to move: the one it runs is the compiler's |
 | `impls-in-annex` | An `impl` written in a module's own file, and an annex file `<module>.impl.jac` sitting beside its module instead of in `impl/` |
 
 ### Layout policies

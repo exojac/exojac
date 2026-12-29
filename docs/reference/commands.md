@@ -90,12 +90,13 @@ Its guide: [toolchain/docs](../toolchain/docs.md) (`exojac docs toolchain/docs`)
 Create a project and its Git repository.
 
 ```sh
-exojac create [<directory>] [--game]
+exojac create [<directory>] [--game | --game-2d]
 ```
 
 | Option | What it does |
 |---|---|
 | `--game` | Start from a game: a 3D platformer on JacGame, with its level in a scene file that JacGame Studio edits |
+| `--game-2d` | Start from a 2D game: a side-on platformer painted in layers, with puppets, sheets of frames and curved ground |
 
 Makes the project a directory is named for, in that directory, which it makes if it is not there, or in the one it is run in: a jac.toml that names the project, an archwire.jac that names main at its top, with one native space and the app that runs it, a main.jac that opens with its docstring and prints a line, and a .gitignore of what exojac writes. The app has the project's name, so the name is letters, digits and '_'.
 
@@ -103,12 +104,13 @@ A directory in no git repository is made one, and the files are its first commit
 
 It makes a project where there is none: a directory that has a jac.toml, or holds source files, is refused. `exojac absorb` takes a repository into a project.
 
---game takes the place of what `create` wrote, in a project that holds nothing else yet.
+--game and --game-2d take the place of what `create` wrote, in a project that holds nothing else yet.
 
 | Example | What it does |
 |---|---|
 | `exojac create shelf` | The project shelf, in ./shelf |
 | `exojac create isles --game` | A 3D game to change into yours |
+| `exojac create hollow --game-2d` | A 2D game to change into yours |
 | `exojac create` | A project of the directory it is run in |
 
 Its guide: [toolchain/projects](../toolchain/projects.md) (`exojac docs toolchain/projects`).
@@ -296,7 +298,7 @@ exojac code --page <directory>
 | `--address <address>` | The address the server is reached at, behind a gateway, which it prints |
 | `--app-listen <address \| port>` | Where the app the page runs listens, in place of a free port of 127.0.0.1 |
 
-Run from inside a project, or in a directory that is to become one. A page is served that follows the project as it is edited, and its address is printed. The page shows the project's architecture as `exojac arch` draws it: a click on a layer or a module chooses it and a double click opens it, and a module chosen or opened shows its code beside the picture, read by the language server. Its side panel is a session of work with a coding agent, any number of them side by side (`exojac agent` adds one), which its Swarm shows together, and its App card builds and runs the project's apps and shows each where it is. With --window the app Exojac shows the page in a window of the desktop's own web view, and the command ends: the window is the app's.
+Run from inside a project, or in a directory that is to become one. A page is served that follows the project as it is edited, and its address is printed. The page shows the project's architecture as `exojac arch` draws it: a click on a layer or a module chooses it and a double click opens it, and a module chosen or opened shows its code beside the picture, read by the language server. Its side panel is a session of work with a coding agent, any number of them side by side (`exojac agent` adds one), which its Zen shows in panes, and its App card builds and runs the project's apps and shows each where it is. With --window the app Exojac shows the page in a window of the desktop's own web view, and the command ends: the window is the app's.
 
 A directory with no archwire.jac is opened as it is, with nothing drawn and nothing written: the picture is drawn once an archwire.jac is written, by hand or by an agent asked for the project. A project whose wiring has errors is opened too, with each error drawn where it is.
 
@@ -574,7 +576,7 @@ exojac draft [<target>] [<option>...]
 | `--about <text>` | Short description |
 | `--tags <tags>` | Comma-separated tags |
 | `--cover <path>` | Project-relative PNG cover image, up to 2 MiB |
-| `--notes <text>` | Release notes |
+| `--notes <text>` | What's new in this update |
 
 Its guide: [toolchain/community](../toolchain/community.md) (`exojac docs toolchain/community`).
 
@@ -627,7 +629,7 @@ exojac explore [<query>] [<option>...]
 | `--creator <name>` | Show one creator |
 | `--tag <tag>` | Filter by tag |
 | `--page <number>` | Page number starting at 1 |
-| `--order <order>` | new, opened or forks |
+| `--order <order>` | new, updated, opened, rated (apps) or forks (projects) |
 
 | Example | What it does |
 |---|---|
@@ -647,11 +649,11 @@ exojac clone <ref> [<directory>] [<option>...]
 |---|---|
 | `--json` | Print machine-readable JSON |
 
-Use creator/name or a listing ID. Append @3 for version 3. Link-only listings require the ID.
+Use creator/name or a listing ID. A project also takes @commit, such as @3f2a91c. Link-only listings require the ID.
 
 | Example | What it does |
 |---|---|
-| `exojac clone river/arena@3 my-game` | Start from a specific version |
+| `exojac clone river/arena@3f2a91c my-game` | Start from a specific commit |
 
 Its guide: [toolchain/community](../toolchain/community.md) (`exojac docs toolchain/community`).
 
@@ -669,10 +671,12 @@ Every action accepts `--json`.
 | Action | What it does |
 |---|---|
 | `exojac projects lineage [<ref>]` | Trace a project's family or the origin of this clone |
-| `exojac projects info <ref>` | Read project history, family and versions |
-| `exojac projects source <ref> [<path>]` | List files or read one from a project version |
+| `exojac projects info <ref>` | Read project history, family and updates |
+| `exojac projects source <ref> [<path>]` | List files or read one, at the current or an earlier commit |
 | `exojac projects download <ref>` | Download your own Git bundle, including private projects |
 | `exojac projects withdraw <ref> --yes` | Withdraw your current listing |
+| `exojac projects follow <ref>` | Hear about updates in your library |
+| `exojac projects unfollow <ref>` | Stop hearing about updates |
 | `exojac projects report <ref> <reason>` | Report a listing to the operator |
 
 | Options for `exojac projects` | What it does |
@@ -687,11 +691,11 @@ Every action accepts `--json`.
 |---|---|
 | `--yes` | Confirm this change |
 
-Use creator/name or a listing ID. Append @3 for version 3. Link-only listings require the ID.
+Use creator/name or a listing ID. A project also takes @commit, such as @3f2a91c. Link-only listings require the ID.
 
 | Example | What it does |
 |---|---|
-| `exojac projects lineage river/arena@3` | Trace the source of a project version |
+| `exojac projects lineage river/arena` | Trace where a project came from |
 
 Its guide: [toolchain/community](../toolchain/community.md) (`exojac docs toolchain/community`).
 
@@ -700,7 +704,7 @@ Its guide: [toolchain/community](../toolchain/community.md) (`exojac docs toolch
 Share your project and its Git history.
 
 ```sh
-exojac share --agree --license <license> [<option>...]
+exojac share --agree [<option>...]
 ```
 
 | Option | What it does |
@@ -711,11 +715,14 @@ exojac share --agree --license <license> [<option>...]
 | `--about <text>` | Short description |
 | `--tags <tags>` | Comma-separated tags |
 | `--cover <path>` | Project-relative PNG cover image, up to 2 MiB |
+| `--listed` | Anyone can find it, as with a new listing |
 | `--unlisted` | Only accessible by link |
 | `--agree` | Accept the current sharing terms |
+| `--notes <text>` | What's new in this update, which followers read |
+| `--fixes <ids>` | Reports this update fixes, by ID from exojac feedback, separated by commas |
 | `--private` | Only available to your account |
 | `--offer` | Offer this fork to the original creator |
-| `--license <license>` | License for this version of the source |
+| `--license <license>` | License for the source. An update keeps it |
 
 Review all committed history for private data. Omit --agree to see the terms URL.
 
@@ -731,7 +738,7 @@ Publish an app or start the guided publisher.
 
 ```sh
 exojac publish
-exojac publish [<app>] --agree --access <access> [<option>...]
+exojac publish [<app>] --agree [<option>...]
 exojac publish <action> [<argument>...]
 ```
 
@@ -739,7 +746,7 @@ Every action accepts `--json`.
 
 | Action | What it does |
 |---|---|
-| `exojac publish targets` | List release targets from this project's Archwire spaces |
+| `exojac publish targets` | List the apps you can publish, from this project's Archwire spaces |
 
 | Options for `exojac publish` | What it does |
 |---|---|
@@ -749,21 +756,23 @@ Every action accepts `--json`.
 | `--about <text>` | Short description |
 | `--tags <tags>` | Comma-separated tags |
 | `--cover <path>` | Project-relative PNG cover image, up to 2 MiB |
+| `--listed` | Anyone can find it, as with a new listing |
 | `--unlisted` | Only accessible by link |
 | `--agree` | Accept the current sharing terms |
-| `--access <access>` | instant, guest or account |
-| `--project <version>` | Credit your public project id@version |
-| `--file <path>` | Project-relative file to attach |
-| `--build <outputs>` | Build downloads as app:format:platform, separated by commas |
+| `--notes <text>` | What's new in this update, which followers read |
+| `--fixes <ids>` | Reports this update fixes, by ID from exojac feedback, separated by commas |
+| `--access <access>` | instant, guest or account. An update keeps it |
+| `--project <ref>` | Credit your public project by creator/name or ID, or at an @commit |
+| `--file <path>` | Project files to attach, separated by commas: an APK, an installer built elsewhere, or any other file |
+| `--build <outputs>` | Downloads to build, separated by commas: an app for every system this machine builds, or app:format:platform for one |
 | `--browser` | Include a playable browser build alongside downloads |
-| `--game` | List this release as a game |
+| `--game` | List this app as a game |
 | `--api` | Publish public operations from the hosted app’s OpenAPI document |
-| `--connect <url>` | Connect client builds to this backend URL or 'hosted' for this release |
-| `--notes <text>` | What's new in this release |
+| `--connect <url>` | Connect client builds to this backend URL or 'hosted' for this app |
 | `--host` | Deploy a Linux server build to your free hosting spot |
 | `--url <address>` | Your externally hosted HTTPS app |
 
-Use creator/name or a listing ID. Append @3 for version 3. Link-only listings require the ID.
+Use creator/name or a listing ID. A project also takes @commit, such as @3f2a91c. Link-only listings require the ID.
 
 Builds locally. Use --host for a server, --url for an external site or --build cli:cli:linux-x86_64 for a binary. Sharing source is optional.
 
@@ -788,13 +797,13 @@ Every action accepts `--json`.
 |---|---|
 | `exojac apps search <query>` | Search published apps |
 | `exojac apps mine` | List your published apps |
-| `exojac apps info <ref>` | Inspect a release, its versions, API and downloads |
-| `exojac apps download <ref>` | Download and verify a release file |
+| `exojac apps info <ref>` | Inspect an app, its updates, API and downloads |
+| `exojac apps download <ref>` | Download and verify a file of an app |
 | `exojac apps open <ref>` | Open the app in your browser |
-| `exojac apps save <ref>` | Save an app in this local profile |
-| `exojac apps saved` | List saved apps in this local profile |
-| `exojac apps unsave <ref>` | Remove a saved app |
 | `exojac apps withdraw <ref> --yes` | Withdraw your current listing |
+| `exojac apps undo <ref> --yes` | Take back the last update: the build before it is shown again |
+| `exojac apps follow <ref>` | Hear about updates in your library |
+| `exojac apps unfollow <ref>` | Stop hearing about updates |
 | `exojac apps report <ref> <reason>` | Report a listing to the operator |
 
 | Options for `exojac apps` | What it does |
@@ -803,7 +812,7 @@ Every action accepts `--json`.
 | `--creator <name>` | Show one creator |
 | `--tag <tag>` | Filter by tag |
 | `--page <number>` | Page number starting at 1 |
-| `--order <order>` | new, opened or forks |
+| `--order <order>` | new, updated, opened, rated (apps) or forks (projects) |
 | `--format <type>` | Filter apps by format, such as game, web, api or cli |
 | `--access <access>` | free, instant, guest or account |
 
@@ -812,7 +821,7 @@ Every action accepts `--json`.
 | `--creator <name>` | Show one creator |
 | `--tag <tag>` | Filter by tag |
 | `--page <number>` | Page number starting at 1 |
-| `--order <order>` | new, opened or forks |
+| `--order <order>` | new, updated, opened, rated (apps) or forks (projects) |
 | `--format <type>` | Filter apps by format, such as game, web, api or cli |
 | `--access <access>` | free, instant, guest or account |
 
@@ -827,12 +836,53 @@ Every action accepts `--json`.
 |---|---|
 | `--yes` | Confirm this change |
 
-Use creator/name or a listing ID. Append @3 for version 3. Link-only listings require the ID.
+| Options for `exojac apps undo` | What it does |
+|---|---|
+| `--yes` | Confirm this change |
+
+Use creator/name or a listing ID. A project also takes @commit, such as @3f2a91c. Link-only listings require the ID.
 
 | Example | What it does |
 |---|---|
 | `exojac apps search puzzle --access free` | Find apps you can try without an account |
 | `exojac apps download river/arena --format desktop` | Download the desktop release |
+
+Its guide: [toolchain/community](../toolchain/community.md) (`exojac docs toolchain/community`).
+
+### `exojac library`
+
+Show what you follow and use, and what is new.
+
+```sh
+exojac library [<option>...]
+```
+
+| Option | What it does |
+|---|---|
+| `--json` | Print machine-readable JSON |
+
+Its guide: [toolchain/community](../toolchain/community.md) (`exojac docs toolchain/community`).
+
+### `exojac feedback`
+
+Show open bug reports and ideas about your listings.
+
+```sh
+exojac feedback [<ref>] [<option>...]
+exojac feedback <action> [<argument>...]
+```
+
+Every action accepts `--json`.
+
+| Action | What it does |
+|---|---|
+| `exojac feedback fixed <id>` | Mark a report fixed and tell whoever wrote it |
+
+| Options for `exojac feedback` | What it does |
+|---|---|
+| `--json` | Print machine-readable JSON |
+
+Use creator/name or a listing ID. A project also takes @commit, such as @3f2a91c. Link-only listings require the ID.
 
 Its guide: [toolchain/community](../toolchain/community.md) (`exojac docs toolchain/community`).
 
@@ -995,7 +1045,7 @@ exojac npx [<npx argument>...]
 
 The npm that Node ships, with its own command line. In a project it runs in an npm tree of jac.toml (the one whose directory it is run in or under, or the project's only one), and what it writes to the tree's package.json and package-lock.json is taken into jac.toml and jac.lock as it ends.
 
-Where some of the tree's sources are ported, `run`, `run-script`, `test`, `start`, `pack` and `publish`, and npx, run in the tree as its tools saw it: under .jac/test/spaces/, each ported module stands at its source's place, under its source's name.
+Where some of the tree's sources are ported, `run`, `run-script`, `test`, `start`, `pack` and `publish`, and npx, run in the tree as its tools saw it: laid outside the project and linked at .jac/test/spaces/, each ported module stands at its source's place, under its source's name.
 
 Its arguments, --help among them, are that program's own: `exojac npm --help` is its help.
 

@@ -25,7 +25,10 @@ The `with` at a module's top level, `with entry { ... }`, is module code, a diff
 For `with m as name { body }`:
 
 1. `m` is evaluated, and its `__enter__()` is called.
-2. What `__enter__` returns is bound to `name`. Without `as`, it is dropped.
+2. What `__enter__` returns is bound to `name`. Without `as`, it is dropped. A
+   struct that borrows from the manager, or from what the manager borrows, is held to
+   that as the result of any call is
+   ([Values that carry a borrow](ownership-borrows.md#values-that-carry-a-borrow)).
 3. The body runs.
 4. `m.__exit__(exc_type, exc, tb)` is called. If the body raised, `exc` is the exception,
    `exc_type` its class and `tb` its traceback, `exc.__traceback__` (see

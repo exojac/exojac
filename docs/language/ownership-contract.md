@@ -255,6 +255,11 @@ drop what they own at their last use, and the runtime's reference counting
 is compiled out of the program. Its allocations keep their header, which
 the allocator needs to free them.
 
+An object, a list or another container that a statement makes and nothing takes
+ends when that statement does, as an owner's does: what `made(1);` or
+`size(&made(1))` makes, the subject of a condition, what a `for` walks when its
+loop ends. An exception, a `return` and a `break` end it too.
+
 Strings are owned like the rest:
 
 - **An owner frees the `str` or `bytes` it owns when it drops**, and a
