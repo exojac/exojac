@@ -64,6 +64,9 @@ Changing the list does not change the graph.
   A reference with a condition on the edge's fields (`->:E:w > 2:->`) lists a
   node once for each edge that passes.
 - **Nothing found** is an empty list, never an error.
+- **A condition is checked against the edge's type.** `->:E:w > 2:->` needs `E`
+  to have a field `w` that can be compared with `2`; a misspelt field is an
+  error when the program is checked (E1030).
 
 ```jac
 node Stop {

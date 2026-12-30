@@ -226,7 +226,7 @@ export = true                      # the program exports its symbols (below)
 shared = "counter"                 # built into a shared library beside the program (below)
 vendored = true                    # another project's code, kept in this one (below)
 interpreter = true                 # an interpreter's C API: an extension module links none of it (below)
-host = "neojac-python"             # its code is in a library exojac carries (below)
+host = "exojac-python"             # its code is in a library exojac carries (below)
 object = true                      # its artifact is one object file (below)
 platforms = ["wasm32-wasi"]        # built for these platforms alone (below)
 
@@ -238,6 +238,13 @@ sources = ["counter_posix.c"]
 
 [target.darwin]
 frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
+```
+
+A module that opens libraries as it runs also says which packages hold them on Debian:
+
+```toml
+[target.linux]
+debian = ["libvulkan1", "libasound2t64 | libasound2"]
 ```
 
 - `name` (in a project's table) gives the module a key of its own, by which a wire names it
@@ -283,6 +290,10 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
 - `frameworks` names the macOS frameworks the module's code calls, so it belongs in
   `[target.darwin]`. At the top level it
   is refused (E5132, `macOS's go in [target.darwin]`) in a build for another operating system.
+- `debian` names the Debian packages that hold what the module's code opens as it runs (`dlopen`),
+  which no link shows. They are what the package of a [desktop app](../apps/installing.md#on-linux-a-debian-package)
+  requires. An entry is a package's name, or several joined by ` | ` where any of them serves. It
+  belongs in `[target.linux]`, and is E5132 in a build for another operating system.
 - `{lib}` in a path is the toolchain's `lib/`, which exojac carries inside itself and writes out
   into its store as a build needs it, and `{platform}` the program's platform (`linux-x86_64`,
   `macos-aarch64`, `windows-x86_64`, ...). So a module builds on the C libraries the toolchain
@@ -347,6 +358,8 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
   directory, or `<name>` for one found on the include path), with each macro the source set
   between two of them where it stood (`{ define = "OFF(x)=offsetof(PyFunctionObject, x)" }`,
   `{ undef = "X" }`: `headers = ["Python.h", { define = "OFF(x)=offsetof(PyFunctionObject, x)" }, "structmember.h"]`),
+  with the header that holds what the source declared for itself said to be its own
+  (`{ own = "ebbs.kept.h" }`, one at most, a file of the module's),
   and the flags the source was compiled with (`include`, `defines`, `cflags`), which port writes.
   Its interface is those headers read in that order, each macro set where it stands, and what a
   part of the source (a header only it includes that defines functions, ported with it) includes,
@@ -445,15 +458,15 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
   frameworks, and takes those functions from the interpreter that loads it (on macOS it is linked
   as a bundle whose undefined symbols the loader resolves, as a C extension is). exojac's CPython
   says it of itself.
-- `host = "<library>"` says the module's code is in a library exojac carries: `neojac-python`,
-  CPython with what Jac code reaches it through, or `neojac-node`, the same of Node. exojac loads
+- `host = "<library>"` says the module's code is in a library exojac carries: `exojac-python`,
+  CPython with what Jac code reaches it through, or `exojac-node`, the same of Node. exojac loads
   that library as its own interpreter, and a program using the module links it and has it beside
-  the program (`libneojac-python.so`, `.dylib` on macOS; on Windows `neojac-python.dll` and
+  the program (`libexojac-python.so`, `.dylib` on macOS; on Windows `exojac-python.dll` and
   `libnode.dll`), compiling none of the module's sources and linking none of its archives,
   libraries, frameworks and crates: those say what the library is made of, by the build of
   exojac's release, and a release carries the library and not the archives, so the sources,
   archives and crates such a table names need not be there. A program that is an extension module compiles what a module of
-  `neojac-python` lists into itself, since the interpreter that loads it may be any CPython. The
+  `exojac-python` lists into itself, since the interpreter that loads it may be any CPython. The
   key is the runtime's own; another name is E5132. In a build for `wasm32-wasi` and in a bare
   program such a module is E5090.
 
@@ -478,8 +491,8 @@ frameworks = ["CoreFoundation"]    # macOS frameworks its code calls
   links: the object of its one source, or the relocatable link of several (`-r`).
   `exojac build <directory> -o <file>` writes it, for the platform `--target` names. An object is
   linked into nothing and holds no Jac, so the keys that are a program's or a library's (`jac`,
-  `libs`, `ldflags`, `frameworks`, `archives`, `whole_archives`, `crates`, `also_in`, `inline`,
-  `export`, `interpreter`, `shared`, `prebuilt_shared`), in its table or a target table, are
+  `libs`, `ldflags`, `frameworks`, `debian`, `archives`, `whole_archives`, `crates`, `also_in`,
+  `inline`, `export`, `interpreter`, `shared`, `prebuilt_shared`), in its table or a target table, are
   E5132, and so is an object with no sources. LLD makes no relocatable object for Mach-O or COFF,
   so for macOS and Windows an object has one source (E5090 otherwise). An object for
   `wasm32-wasi` alone that another build links is such a module:
@@ -642,15 +655,27 @@ of it.
   interface as a C++ class. C++ constructs and copies it, and a function can take or return
   the union by value. Read only its active member. A union cannot serve as a base class.
   Unions that C could declare keep their ordinary Jac union layout.
-- **A class's name does not depend on what is named**: a class is named by its last part where
-  no other class or record the library declares, a nested one counted, has it, and by its
-  qualified name where one does. A record C could declare (a `struct` of plain fields, or one
-  declared and never defined) is named by the same rule: with `duo::Hooks::Info`, a class (it
-  holds a `std::vector`), and `duo::Tick::Info` and `duo::Imm::Info`, records, the three are
-  `duo_Hooks_Info`, `duo_Tick_Info` and `duo_Imm_Info`. A `typedef` or a `using` of a class is that class, by the
-  class's own name, however a header spells it (`using DefaultPolicy = IgnorePolicy;` written as
-  a template's default is `IgnorePolicy`); only a typedef of a template's instance names it
-  (`std::string`).
+- **A class's name does not depend on what is named**: a class is named without its namespaces
+  where no other class or record the library's headers declare has that name, and by its qualified
+  name where one does. A record C could declare (a `struct` of plain fields, or one declared and
+  never defined) and an enum are named by the same rule.
+- **A class a source of the module declares for itself is named against the headers' classes and
+  that source's own**, never against another source's, and never renames a header's. With
+  `ebb::Gauge` in `ebbs.cc` and `gust::Gauge` in `gusts.cc`, each is `Gauge` in the Jac module of
+  its source (two classes, `ebbs`'s and `gusts`'s), whichever is ported first. With a `Band` in
+  `bands.h` and a `reef::Band` in `reefs.cc`, the header's stays `Band` and the source's is
+  `reef_Band`. What says that a class is a source's own is the `own` header of the source's Jac
+  module (`headers`, above).
+- **A type a class declares is always named with that class**: `duo::Hooks::Info` is `Hooks_Info`
+  whether or not another class of the library declares an `Info`, and so are a nested `struct`,
+  `union`, enum and class template, and a public member type that names a class the library keeps
+  to itself (`tally::Bag<int>::iterator` is `Bag_iterator_i32`, as `std::vector<int>::iterator`
+  is `std_vector_iterator[i32]`). C has one scope for its tags, so a `struct` a C library
+  declares inside another keeps its tag alone. A `struct Hooks_Info` the library also declares
+  outside of any class is `struct_Hooks_Info`.
+- **A `typedef` or a `using` of a class is that class**, by the class's own name, however a header
+  spells it (`using DefaultPolicy = IgnorePolicy;` written as a template's default is
+  `IgnorePolicy`); only a typedef of a template's instance names it (`std::string`).
 - **A use of a C++ function or variable is linked by its qualified name**, as C++ links it:
   `ada::parse` is not the inline `parse` another library defines in another namespace, and a
   wire for it names the module whose header declares it. One of C's linkage is linked by its
@@ -709,6 +734,7 @@ Nothing needs to be `extern "C"`.
 | A second base, and more | The Jac class derives the first. The public fields and the methods of another base, and of that base's own first bases, are the class's own (`d.speak()` of a `Dog` whose second base `Named` declares `speak`), read, set and called on the object as C++ does, except a name the class or its first bases declare, one two of its other bases both give (C++ finds no one member there), a constructor or a destructor, and a virtual method where a Jac class derives the class. A handle of another base, a function's `Named *` of a `Dog`, is of the same object, which C++ holds at another address; `held[Dog](n)` is the handle of the whole object, as `static_cast<Dog *>(n)` is, and `held[D](b)` of a base's handle where `D` is a Jac class deriving the C++ class is that Jac object ([a derived class's handle from a base's](pointers-and-native-memory.md#a-derived-classs-handle-from-a-bases)). A class that holds its first base, or a class that one derives, twice (`struct Rota : Shift, Month`, each of the two a `Day`) derives no Jac class, and its first base is one of its others: C++ has no one `Day` of it to convert |
 | A virtual base | No base the Jac class derives: its public methods, and those of its own first bases, are the class's own, as a second base's are (`url.good()` of a `std::ostringstream`, whose `std::basic_ostream` has the virtual base `std::basic_ios`), each called on the object through C++, which finds the base wherever the object holds it. A class whose Jac base already has the virtual base's methods has them through that base. A virtual base no public path of inheritance reaches is none, as a private base is none. Nothing converts a handle to a virtual base or from one: C++ places that part at no fixed address, and port refuses such a conversion |
 | An overload set | One function a member, named by its parameters' interface types: `scaled(double)` is `scaled_f64`, `scaled(int, int)` `scaled_i32_i32`, a second constructor `make_i32`; a parameter that points to a function of C++ types is named `fnx` then its result's and each of its parameters' names, as those types are named everywhere else: `apply(int (*)(const Info &), int)` is `apply_fnx_i32_Info_i32`; a name the namespace or the class declares once keeps it. A name declared more than once is named so whether or not the interface binds every one: `std::lock_guard`'s constructor from a mutex is `make_std_mutex`, though the one that also takes an `adopt_lock_t` is not bound. A member's bare name where it is overloaded (`s.compare(t)`) is E5133, whose reason lists the overloads by their names. A C function (one of an `extern "C"` block) that C++ functions overload keeps its own name, the one name C and every reading of its header give it, and only the C++ ones are named by their parameters: with `long tally_scaled(long, tally_mode_t)` and an inline `long tally_scaled(long, int)` beside it in `extern "C++"`, as `uv.h` has for `uv_tty_set_mode`, they are `tally_scaled` and `tally_scaled_word_i32` |
+| A function outside any class named as a word Jac gives a meaning (`int len(const Item &)`, `held`, `release`) | The name and `_`: `len_(it)`, so that the module that calls it keeps Jac's own `len`. A member keeps its name, `it.len()`, and so does an `extern "C"` function, whose name is its symbol |
 | A method that hides a base's method of its Jac name, with other parameters | Named by its parameters, as an overload is, so that the base's stays reachable: `Rect`'s copy assignment, which hides `Figure`'s, is `r.op_assign_Rect(other)` beside the inherited `op_assign`; one of no parameters is named `_none`. It is named so whichever header of the module declares the base: a move assignment that hides the base's is `op_assign_move_Info` as the copy assignment is `op_assign_Info`. One that hides it with the same parameters and another result (and is not virtual) is named so too, and by its result as well where that name is already a hidden base's: with `double value()`, `long long value()` and `int value()` down three classes, as V8's `Number`, `Integer` and `Int32` have `Value()`, they are `n.value()`, `w.value_none()` and `s.value_none_i32()`, each the function C++ calls through that class |
 | An operator, a conversion | A method named `op_` and the operator's word: `c[i]` is `c.op_index(i)`, `s += t` `s.op_iadd(t)`, `c = d` `c.op_assign(d)`; a conversion `op_to_` and its type, `operator int()` `c.op_to_i32()`. Overloads are named apart as any member's. A class with a copy and a move assignment binds the move beside the copy as `op_assign_move`: `a = std::move(b)` is `a.op_assign_move(b)`. A comparison is the operator itself: `a == b`, `a != b`, `a < b`, `a <= b`, `a > b`, `a >= b` of a value of a C++ class is the comparison C++ makes of the two (E1624 where C++ has none), and its function's name is no name a program calls (E1654 for `a.op_eq(b)`) |
 | An overload taking `T&&` beside one taking `const T&` | The rvalue one is the member's name and `_move`, the other keeps the name: `v.push_back(x)` copies `x`, `v.push_back_move(x)` moves it, as `a = std::move(b)` is `op_assign_move` |
@@ -1163,10 +1189,10 @@ refused by name.
   IsWide<T>::value> class Wide`) is none, and such an instance is named with the argument C++
   gives it: `Wide<double>` is `Wide[float, True]`.
 - **A class template a class declares is a template of the library's**, as one of its namespace
-  is, named by its last part where no other template of the library has it: with `class Rack {
-  public: template <class T> class Slot { ... }; }`, `tally::Rack::Slot<int>` is `Slot[i32]`, as
-  clang's `DeclContext::specific_decl_iterator<FunctionDecl>` is
-  `specific_decl_iterator[FunctionDecl]`.
+  is, named with the class that declares it: with `class Rack { public: template <class T> class
+  Slot { ... }; }`, `tally::Rack::Slot<int>` is `Rack_Slot[i32]`, as clang's
+  `DeclContext::specific_decl_iterator<FunctionDecl>` is
+  `DeclContext_specific_decl_iterator[FunctionDecl]`.
 - **A library's enum is an [open enum](../language/enums.md#open-enums)**, scoped or unscoped, of
   the integer type C++ gives it: `enum class Shade : unsigned char { Light = 1, Dark = 2, Darkest
   = 2 }` is `@open_enum enum Shade: u8 { Light = 1, Dark = 2, Darkest = 2 }` in the interface,
@@ -1253,10 +1279,10 @@ refused by name.
   `Napi` and in `Napi::details`) are each named by their qualified name, its parts joined by
   `_`: `tally::Pair<T>` is `tally_Pair[T]` and `tally::inner::Pair<T>` `tally_inner_Pair[T]`, as
   `tally::Mark` and `tally::inner::Mark` are `tally_Mark` and `tally_inner_Mark`. A wire names
-  them so. A name only one class of the library has keeps its last part (`Box`). Classes a class
-  declares count among them, whatever a program names: v8's `Context::Scope` is
-  `v8_Context_Scope`, since `Isolate::Scope` is also a `Scope`, in a program that names only the
-  first as in one that names both. If the ported file defines its own class of the same
+  them so. A name only one class of the library has is written without its namespaces (`Box`).
+  Classes a class declares are named with it first, so v8's `Context::Scope` is `Context_Scope`
+  and `Isolate::Scope` is `Isolate_Scope`, in a program that names one as in one that names
+  both; `Context_Scope` would take its namespace too only if v8 declared two. If the ported file defines its own class of the same
   name, it keeps that name and imports the library class under an alias. For example,
   `Pin as gauge_Pin` leaves `Pin` for a class the file defines. Overloads keep their
   names from the library.
@@ -2136,7 +2162,10 @@ on it.
 - **`disown(o)` gives an owner up and is its handle; `adopt(h)` makes an owner of a handle's
   object**, for an object whose end C++ decides (one that deletes itself, one a C++ function keeps
   and deletes later), and one the program is to end that C++ gave as a pointer
-  ([`disown` and `adopt`](pointers-and-native-memory.md#disown-and-adopt)).
+  ([`disown` and `adopt`](pointers-and-native-memory.md#disown-and-adopt)). A handle owns
+  nothing, so an `own` binding, field, result or parameter takes none of a class whose destructor
+  runs code, whether a field, a call or `disown` gives it (E1637): `take(adopt(b.job))` gives the
+  object `b.job` points to away.
 - **`a is b` of two values of C++ classes is the identity of the C++ object**: their addresses,
   `None` as null, as C++'s `==` of two pointers is. An owner and a handle of one object are the
   same object.
@@ -2280,6 +2309,34 @@ separate `hits` field if the checker can prove the call leaves `values` alone.
 Changing the implementation to lend storage or to stop lending it updates callers
 even when the header stays the same. An explicit lifetime bound still applies.
 
+The same holds for a call that hands a pointer field on. Suppose `Cart.glide` is
+`ride(self.rail);`, where `rail` is a `Rail *`. While a borrow of `cart.load` is in use,
+`cart.glide()` is accepted if a `Rail` cannot lead back to the `Cart`. The checker follows
+what the module's sources and headers declare: the classes a `Rail` points at, holds,
+derives from or returns from a method. A pointer to a class may be to any class that derives
+from it, so those of all the module's sources count too. It refuses the call (E1302) if one
+of them is `Cart`, if no source of the module defines one of them, or if one of the module's
+own classes keeps a `void *` or a function pointer.
+
+A method that only reads such a pointer, compares it or stores it in another field of the
+object is accepted whatever the pointer leads to. So is one that stores a number, a `bool` or
+an enum through it, as `self.trips[0] += 1` does for an `int *trips`: that cannot end what
+`load` borrows. Handing the pointer to a function counts as a use of the whole object, and so
+does storing anything else through it: a pointer, a record, or a number in a union that has a
+member of another kind. A number stored in a member of a C++ class counts too, because the
+class may be a union. All this includes a raw `ptr`, which a pointer field is where no header
+of the module defines its class.
+
+A library's template is judged by its arguments: `Rack<Rail>` is taken to lead to a `Rail`
+and nowhere else, whatever untyped pointer it keeps inside. `std::function` and `std::any`
+name nothing they hold, so they are never proven. A library's private methods are not read,
+because the module cannot call them and the library cannot name the module's classes. A
+library's template that derives from an empty class among its own arguments (a container and
+its allocator) is taken to do so to save space, and nobody to cast a pointer to that class
+down to the template's. If a library's class reaches one of your objects in a way its
+arguments do not show, say so in the class that holds it, for example with a public method
+that returns `Cart *`.
+
 For a native `std::deque` of plain records, `front_at()` and `back_at()` return
 pointers to elements. Inserting at either end keeps those records at the same
 addresses, even when a helper performs the insertion. An iterator from `begin()`
@@ -2352,7 +2409,7 @@ import from libcxx { std_string }
 
 def tail -> str {
     s = std_string.make_ptr_i8("a string longer than the small buffer holds");
-    rest = s.c_str() + 2;
+    rest = unsafe { s.c_str() + 2 };
     return str(rest);
 }
 
@@ -2411,7 +2468,9 @@ module's function gives is the string another's takes.
 - **Its members are bound as a C++ class's are**: overloads by their parameters' types, so a
   `std::vector`'s default constructor is `make_()`, which `std_vector[i32]()` calls; `at` past the
   end raises `IndexError`, and `v.at_at(i)[0] = x` and `v.op_index_at(i)[0] = x` store as
-  `v.at(i) = x` and `v[i] = x` do, through the address `at_at` and `op_index_at` give.
+  `v.at(i) = x` and `v[i] = x` do, through the address `at_at` and `op_index_at` give. Nothing
+  checks what is at an address, so such a store is written in an
+  [`unsafe` block](pointers-and-native-memory.md#unsafe-code), like any use of a `ptr`.
 - **Each C++ module specifies its standard** with `-std=` in `cxxflags`. This applies to its
   listed Jac files too. A standalone Jac file uses Clang's default unless its import names a
   standard. For example, `import from libcxx.cxx20 { std_set }` selects C++20 for that module.
@@ -2592,7 +2651,9 @@ def main {
     v: own std_vector[i32] = std_vector[i32].make_();
     v.push_back(i32(42));
     v.push_back(i32(7));
-    v.at_at(u64(1))[0] = i32(8);
+    unsafe {
+        v.at_at(u64(1))[0] = i32(8);
+    }
     names: own std_vector[std_string] = std_vector[std_string]();
     mu: own std_mutex = std_mutex();
     print(v.size(), v.at(u64(1)), names.size(), guarded(&mu), mu.try_lock());
@@ -2864,12 +2925,16 @@ def main {
     pos: std_vector_iterator[i32] = v.begin();
     stop: std_vector_iterator[i32] = v.end();
     while pos != stop {
-        pos.op_deref_at()[0] = pos.op_deref() * i32(10);
+        unsafe {
+            pos.op_deref_at()[0] = pos.op_deref() * i32(10);
+        }
         pos.op_inc();
     }
     print(summed(v), pos == stop);
     ages: own std_unordered_map[i32, i32] = std_unordered_map[i32, i32]();
-    ages.op_index_at(i32(7))[0] = i32(70);
+    unsafe {
+        ages.op_index_at(i32(7))[0] = i32(70);
+    }
     found: std_unordered_map_iterator[i32, i32] = ages.find(i32(7));
     print(found != ages.end_(), ages.find(i32(8)) == ages.end_());
     hits: own std_atomic[i64] = std_atomic[i64]();
@@ -2933,9 +2998,13 @@ import from libcxx { op_new_array_items, op_delete_array }
 with entry {
     xs = ptr[i32](op_new_array_items(u64(4), u64(sizeof(i32)), True));
     for i in range(4) {
-        xs[i] = i32(i * 10);
+        unsafe {
+            xs[i] = i32(i * 10);
+        }
     }
-    print(xs[3]);
+    unsafe {
+        print(xs[3]);
+    }
     op_delete_array(ptr(xs));
     try {
         op_new_array_items(u64(1) << u64(62), u64(4), False);
@@ -3097,11 +3166,13 @@ impl Stock.scaled(k: i32) -> i32 {
   a class it explicitly names as a friend in the same binding may call its private or
   protected destructor. In those members, `adopt(r)` performs the work of `delete r;`.
   Other callers still get [E1336](../reference/diagnostics/e13-2.md#e1336).
-- A member with a single unconditional final `delete p;` takes `p` as `own` and uses `del p;`.
-  When a retained class pointer is deleted on only some paths, the member takes a raw handle
-  and uses `adopt(p);` where C++ deletes the object. On an early return the caller can still
-  hold the same handle. Jac callers must pass a raw handle and account for any paths that
-  leave the object live ([E1334](../reference/diagnostics/e13-2.md#e1334)).
+- A member that deletes a pointer it is given takes it as the header declares it, a raw handle
+  (`impl Pool.drop(p: Job | None)`), and uses `adopt(p);` where C++ deletes the object, on every
+  path or on some. A caller passes a handle: a field, or `disown(o)` for an owner it gives up.
+  Where some path leaves the object live, the caller can still hold it afterwards
+  ([E1334](../reference/diagnostics/e13-2.md#e1334)). A member may instead say
+  `p: own Job | None` and end the object with `del p;`; its Jac callers then pass an owner,
+  `self.drop(adopt(self.held));`, and one that passes a handle is refused (E1637).
 - **A virtual or overriding member is the same**: C++ calls it through its class's table of
   virtual members, a call through a base's pointer or reference among them, and so does a Jac
   call of it on a handle whose object is of a class deriving it. A class's key function (its
@@ -3240,7 +3311,8 @@ impl Stock.scaled(k: i32) -> i32 {
 - **The kept header, `<stem>.kept.h` beside `<stem>.jac`, is a header of that module too**, as
   its stem header is: [`exojac port`](port-cxx.md) writes it when a source defines a class it
   does not write as a Jac class (more than one base, a base that is a class template's instance,
-  a member template), and keeps the class C++'s there. Only the module's shim includes it; no
+  a member template), and keeps the class C++'s there. The module's `headers` list it as its own
+  (`{ own = "pr.kept.h" }`). Only the module's shim includes it; no
   other source does, so its classes stay private to the module as they were to the source. It
   holds the source's own text, cut: the source's preprocessor lines, the namespaces around what
   is kept, its `using` declarations, each class that stays with what it names of the file (an
@@ -3418,7 +3490,9 @@ glob calls: list[int] = [0];
 
 def:pub jhelp_scale(x: float, times: i32, seen: ptr[int]) -> float {
     calls[0] += 1;
-    seen[0] = 10;
+    unsafe {
+        seen[0] = 10;
+    }
     return x * float(times);
 }
 
@@ -3738,7 +3812,7 @@ freestanding C, compiled into it:
 
 | Code | Cause |
 |---|---|
-| E5132 | The manifest has a key exojac does not know, a value of the wrong kind, a place other than `{lib}` and `{platform}` in a path, a files table's `include` that is no directory, `frameworks` outside `[target.darwin]` in a build for another operating system, a `platforms` that names no platform, or an `object` with a key that is a program's or a library's, or with no sources |
+| E5132 | The manifest has a key exojac does not know, a value of the wrong kind, a place other than `{lib}` and `{platform}` in a path, a files table's `include` that is no directory, `frameworks` outside `[target.darwin]` or `debian` outside `[target.linux]` in a build for another operating system, a `debian` entry that is no package's name, a `platforms` that names no platform, or an `object` with a key that is a program's or a library's, or with no sources |
 | E5134 | The interface headers do not compile; Clang's errors are printed first |
 | E5135 | A source does not compile; Clang's errors are printed first |
 | E5133 | The name is something the interface cannot express, and the message says what |

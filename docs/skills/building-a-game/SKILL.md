@@ -22,6 +22,9 @@ exojac docs games/sculpting    # .clay: models, characters with clips, and land 
 exojac docs games/worlds       # an open world: ground, water, forests, areas, light, what it costs
 exojac docs games/sound        # .tune: music for each place, surf and wind, jingles, from text
 exojac docs games/characters   # hero, camera, abilities, striking, creatures, bosses, saving, animation
+exojac docs games/painting     # a 2D game: layers, sprites, puppets, drawings, ground, water, hits
+exojac docs games/screens      # .screen: menus, hearts, a title, settings, a shop
+exojac docs games/story        # .logic, .talk, .mind, .table: rules, talks, creatures and items as assets
 ```
 
 The engine's source is not needed. If a page does not say how something is done, that is a fault of the page: say so in your last message.
@@ -34,7 +37,7 @@ The engine's source is not needed. If a page does not say how something is done,
 exojac create isles --game
 ```
 
-That makes a small island to explore in `isles/`. In a project that was just made and still holds only its first `main.jac`, run `exojac create --game` with no name. Read its files before you change anything: `rules.jac` and its annex, `world.scene`, and one or two `.clay` files of `assets/`. They show how each thing below is done.
+That makes a small island to explore in `isles/`. For a game seen from the side, `--game-2d` makes [a painted one](#a-2d-game). In a project that was just made and still holds only its first `main.jac`, run `exojac create --game` with no name. Read its files before you change anything: `rules.jac` and its annex, `world.scene`, and one or two `.clay` files of `assets/`. They show how each thing below is done.
 
 **Source files hold no comments and no docstrings**, except the one a module's `.jac` file may open with. Bodies go in the `impl/` annex. `exojac check` refuses anything else. `exojac fmt --fix .` lays the files out.
 
@@ -57,11 +60,11 @@ With no exojac code open, run `exojac dev` and open the address it prints with `
 - **Sculpt models as `.clay` files.** They are text, smooth, and show as soon as they are saved. Never build models from boxes and cones in code. A `.glb` the person has goes in `assets/` as it is.
 - **The ground is a `land` in a `.clay` file:** hills, terraces, a shore, and caves and arches cut out of it or added. Paint it with `top` and `color`. Set the height of its `steps` by what the hero can jump.
 - **Give the ground a `Body`, and whatever stands on it a `Stand`.** Place things well above the ground at the x and z you want. Never guess a height, and never compute one.
-- **Look at the map** before you place things and after you change the land: `exojac run window -- --map map.png` draws the ground, the water, a grid in metres and every id. Read the picture.
+- **Look at the map** before you place things and after you change the land: `exojac run <game>_desktop -- --map map.png` draws the ground, the water, a grid in metres and every id. Read the picture.
 - **Water is the component `Water`**, grass and trees are `Scatter` with a `sway` for the wind, light in the dark is `Light` and `glow`, sparks and smoke are `.effect` files, the surf and a waterfall's roar are `Speaker`s with a [`.tune`](../../games/sound.md). `exojac docs games/index#what-an-entity-can-be` lists them all. Use them before you write your own.
 - **A large world is several kingdoms.** Each is a scene of its own in `assets/areas/`, placed by an `Instance` with a `reach` and a `far` model for the horizon, with its own land, three colors, light, creatures and landmark. Finish one before you start the next.
 - What is placed more than once with the same parts is a scene too: a lamp post, a camp.
-- The person can move things while you work. Read the scene file again before you write it whole, and look at `studio.yours` from `observe`. A field the person set while you worked stays as they set it.
+- **The person works on the same files while you do,** in Studio's editors: scenes, clips, clay, drawings, tunes, talks. Read a file again before you write it whole, change only the part you mean to, and look at `studio.yours` from `observe`. What the person has not saved is not in its file: `studio.scene.unsaved` names it and `studio.read` gives its text. Change such an asset with `studio.edit`, which works while they do too. When they take over, stop. When they hand back, read what they changed and go on from it: never put back what they changed.
 - While the game runs, `studio.edit` places things at once, each edit with a `label` and a `why`. Finish with `studio.save`. `studio.asset` with `mesh:<name>` opens a model by itself, where the person sees it too: use it to judge what you sculpt.
 
 ### 4. Write the rules
@@ -71,7 +74,9 @@ With no exojac code open, run `exojac dev` and open the address it prints with `
 - `begin(stage)` sets **everything** play changes. `tick(stage, pad)` advances one sixtieth of a second. Neither reads the clock, a random number without a seed, or the page. The same input then always gives the same game, which is what makes pause, scrub, replay and compare work in Studio.
 - Keep what the player earned with `stage.keep`, and read `stage.saved` in `begin`.
 - Give a character a `.moves` file, and tell it only what is so: `perform(id).values["speed"]`, a `cue` for a blow. Never write a blend yourself.
-- Draw the display in `hud(panel)`, placed from the panel's edges. Name a font of the assets in `Game(..., font="fonts/name")`.
+- Offer the player a quality: `game.level.quality` is `low`, `medium`, `high` or `ultra`, and changes in play.
+- **Say as an asset what an asset can say.** A menu or a meter is a `.screen`, what a character says a `.talk`, how a common creature behaves a `.mind`, a gate with a key or a checkpoint a rule of a `.logic`, and items with prices a `.table`. The person can then change each of them by hand in Studio. Write code for what these cannot say, and join the two by `stage.values`, `tell` and `chose`.
+- What a `.screen` cannot draw goes in `hud(panel)`, placed from the panel's edges. Name a font of the assets in `Game(..., font="fonts/name")`.
 - With areas, `arrive(stage, actors)` and `leave(stage, ids)` add and drop what the rules keep for an entity.
 - The world is metres, y up. Yaw 0 looks along +z, and yaw grows toward +x.
 
@@ -99,6 +104,8 @@ With the tools of exojac code:
 
 Save a picture of the game as `cover.png` at the top of the project, and write the listing with `exojac draft <app> --title ... --about ... --tags ...`: it appears in the person's Publish form. They press the button. Read `exojac docs toolchain/publish` first.
 
+To give people an installer, `exojac build <name>_desktop` makes this system's in `dist/`, and `--target windows-x86_64` or `--target linux-x86_64` the others'. It carries what `[spaces.desktop] files` lists in `jac.toml`, so a new folder of files the game reads goes there and in `[spaces.web] files`. A file the game's own code opens is found with `shipped` of `jaclang.files`. Give the app an `icon` and a `version` ([Installing a desktop app](../../apps/installing.md)).
+
 ## Making it good
 
 - **Moving comes first.** If crossing an empty field is fun, the rest will be.
@@ -106,11 +113,30 @@ Save a picture of the game as `cover.png` at the top of the project, and write t
 - **Show the locked way before the key.** A ledge just out of reach is a promise.
 - **Answer every action** at once, with a sound, a squash, a puff, a flash.
 - **A world without music is half a world.** Write a `.tune` for each kingdom, one for the boss and a jingle for what is found, put a `Speaker` with surf, wind or a stream where they belong, and call `stage.music` with the kingdom the hero is in. `exojac docs games/sound` has the notes, the instruments and chords for each mood.
-- **The sky is half of every picture.** Write a `.sky` for each kingdom, with its colors and clouds, and call `stage.sky` as the hero crosses into one. `exojac docs games/worlds#the-sky` has the keys.
+- **The sky is half of every picture.** Write a `.sky` for each kingdom, with its colors and clouds, and call `stage.sky` as the hero crosses into one. `exojac docs games/worlds#the-sky` has the keys. For a natural sky leave `Sky` out and give an entity `Weather`: clouds with volume that shade the ground, and mist. Where kingdoms differ, let the rules' `air(scene)`, `sun()` and `look()` mix one mood into the next as the hero crosses.
+- **Let things give light.** A lantern, a moon to find, a mushroom, a spell: `stage.light(id, Lamp(...))` for each. Thousands cost little, and a dark place is made of them.
+- **Choose how the camera takes it.** The rules' `look()` sets exposure, color, vignette, a soft background for a talk or a film (`focus`, `aperture`) and motion blur (`shutter`), and may change at every picture. `exojac docs games/index#the-look-of-the-picture` has the fields. Give what is close a material that suits it: `coat` for paint and glaze, `cloth`, `leaf`, `skin`.
 - **Teach by placing.** What is gathered marks the way; the first creature stands where there is room.
-- **Large shapes, few colors, soft edges.** A strong silhouette with three colors beats detail.
+- **Cover what is seen from close by.** Give every shape of a `.clay` a `texture`, cliffs and boulders a `crag`, and a hero's hair or a sheep's wool `leaves` that `stand`. `exojac docs games/sculpting#textures` has the names.
+- **Fill the ground.** A field is grass by the thousand patches, and over it flowers in drifts, ferns, bushes and stones, each a `Scatter`. Return the hero from the rules' `treads()` and the grass parts for them.
+- **Give it weight.** Stretch the hero as it leaps and squash it as it lands (`stage.place` takes a size), lean it into a turn, stop everything for three steps when a blow lands, and widen the view a little in a dash.
+- **Large shapes, few colors, soft edges.** A strong silhouette with three colors beats detail. Take greens, sands and skies from nature and keep the bright colors for what matters.
 - **Original characters, names and places.** Make the kind of game that was asked for, never someone else's characters.
 
-## A 2D game, or one for the desktop
+## A 2D game
 
-2D games draw on JacGame's `Canvas`: `exojac docs games/canvas`. The same project runs on the desktop: `exojac dev window` opens the starter's program in a window of its own.
+A game seen from the side is painted in layers, with the same scene, rules, tests and Studio. **Read `exojac docs games/painting` whole first.**
+
+1. Start with `exojac create hollow --game-2d`, or `exojac create --game-2d` in a project that holds only its first `main.jac`. Read its rules, its scene, one `.sheet` and one `.puppet`.
+2. **Keep the plane of play at z = 0** and give depth to the rest: a far backdrop at 20 to 30 metres, two or three rows of shapes behind at 3 to 10, plants within half a metre of the hero, and dark blurred leaves at -1.5. One `Ambience` gives them light, haze and wind.
+3. **Ground is a `Bank` with a `Body`,** drawn by its points. Use `Tiles` where the art is a set of tiles. A plank to leap up through has `oneway = true`.
+4. **The hero is a `Puppet`** with a `.moves` file, or a `Sprite` with a sheet if its art is frame by frame. Move it with a `Runner` that has a `lane`, and look with a `Side`.
+5. **Hits come from the art:** a box in the sheet or the puppet, `stage.struck` in the rules, and `halt`, `dye`, `puff` and `shake` in the same step.
+6. Pictures that must exist and do not: ask the person for them, or draw them as text the engine reads, a `.draw` for a picture and a `.grain` for a texture. Where that is not enough, paint them with **a program of your own in Jac**, never in Python, that saves PNG with a clear background, at 100 to 200 pixels a metre. Keep it as a project of its own in `art/`, so that the game needs none of its packages. With NumPy or Pillow, its space is a `cpython` one (`using-python-packages`). `leaf_normal.png` beside `leaf.png` lets lamps shape it.
+7. Look at it in Studio from the front, hide the depths one by one, and check that the hero is the clearest thing in the picture.
+
+For a small screen of whole pixels, use `exojac docs games/canvas`.
+
+## For the desktop
+
+The same project runs on the desktop: `exojac dev <game>_desktop` opens it in a window of its own.

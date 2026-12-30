@@ -123,7 +123,9 @@ import from c {
 
 with entry {
     rest = ptr[u8]();
-    print(strtol("42abc", &mut rest, 10), chr(rest[0]));
+    unsafe {
+        print(strtol("42abc", &mut rest, 10), chr(rest[0]));
+    }
     n = -5;
     total: int = abs(n) + 1;
     print(total, chr(toupper(ord("a"))), atof("2.5") * 2);
@@ -178,9 +180,11 @@ import from c {
 
 with entry {
     at = strchr("key=value", ord("="));
-    if not at.is_null() {
-        n = int(strlen(at + 1));
-        print(bytes((at + 1).view(n)).decode());
+    unsafe {
+        if not at.is_null() {
+            n = int(strlen(at + 1));
+            print(bytes((at + 1).view(n)).decode());
+        }
     }
     print(strchr("key", ord("=")).is_null());
 }
@@ -227,7 +231,9 @@ import from c {
 with entry {
     wide = ptr[u16]("héllo");
     four = ptr[u32]("ok");
-    print(wide[0], wide[1], wide[5], four[0], four[1], four[2]);
+    unsafe {
+        print(wide[0], wide[1], wide[5], four[0], four[1], four[2]);
+    }
     made = ("abc" + str(3) + "\0").encode("utf-16-le");
     print(memcmp(made, ptr[u16]("abc3"), u64(10)));
 }
@@ -762,17 +768,19 @@ import from c {
 }
 
 def descending(a: ptr[i32], b: ptr[i32]) -> i32 {
-    return b[0] - a[0];
+    return unsafe { b[0] - a[0] };
 }
 
 with entry {
     nums = calloc(4, 4);
-    nums[0] = 5;
-    nums[1] = 30;
-    nums[2] = 10;
-    nums[3] = 20;
-    qsort(nums, 4, 4, descending);
-    print(nums[0], nums[1], nums[2], nums[3]);
+    unsafe {
+        nums[0] = 5;
+        nums[1] = 30;
+        nums[2] = 10;
+        nums[3] = 20;
+        qsort(nums, 4, 4, descending);
+        print(nums[0], nums[1], nums[2], nums[3]);
+    }
     free(nums);
 }
 ```
@@ -971,11 +979,11 @@ with entry {
         s = op.run(Duo(a=i32(1), b=i32(2)));
         print(s.a, s.b);
     }
-    t: Callable[[Duo], i32] | None = Callable[[Duo], i32](ptr(total));
+    t: Callable[[Duo], i32] | None = unsafe { Callable[[Duo], i32](ptr(total)) };
     if t is not None {
         print(t(Duo(a=i32(3), b=i32(4))));
     }
-    gone: Callable[[Duo], i32] | None = Callable[[Duo], i32](ptr());
+    gone: Callable[[Duo], i32] | None = unsafe { Callable[[Duo], i32](ptr()) };
     print(gone is None, ptr(gone).is_null());
     print(signal(i32(15), None) is None);
 }
@@ -1019,13 +1027,17 @@ def tripled(n: i32) -> i32 {
 
 with entry {
     slot = ptr[Callable[[i32], i32] | None](malloc(u64(sizeof(ptr))));
-    slot[0] = tripled;
-    f = slot[0];
+    unsafe {
+        slot[0] = tripled;
+        f = slot[0];
+    }
     if f is not None {
         print(f(i32(4)));
     }
-    slot[0] = None;
-    print(slot[0] is None);
+    unsafe {
+        slot[0] = None;
+        print(slot[0] is None);
+    }
     free(slot);
 }
 ```
@@ -1060,7 +1072,7 @@ def negated(n: int) -> int {
 
 with entry {
     slot = ptr(negated);
-    back = Callable[[int], int](slot);
+    back = unsafe { Callable[[int], int](slot) };
     m = Op(run=Callable[[int], int](negated));
     print(back(4), m.run(5), slot.is_null());
 }
@@ -1100,7 +1112,7 @@ def negated(n: int) -> int {
 }
 
 def descending(a: ptr[i32], b: ptr[i32]) -> i32 {
-    return b[0] - a[0];
+    return unsafe { b[0] - a[0] };
 }
 
 def sort_by(xs: ptr[i32], n: int, cmp: Callable[[ptr[i32], ptr[i32]], i32]) {
@@ -1111,11 +1123,15 @@ with entry {
     m = Op(run=negated);
     copied = Op(run=Callable[[int], int](m.run));
     nums = calloc(3, 4);
-    nums[0] = 5;
-    nums[1] = 30;
-    nums[2] = 10;
-    sort_by(nums, 3, descending);
-    print(copied.run(2), nums[0], nums[1], nums[2], ptr(copied.run) == ptr(negated));
+    unsafe {
+        nums[0] = 5;
+        nums[1] = 30;
+        nums[2] = 10;
+        sort_by(nums, 3, descending);
+        print(
+            copied.run(2), nums[0], nums[1], nums[2], ptr(copied.run) == ptr(negated)
+        );
+    }
     free(nums);
 }
 ```
@@ -1181,7 +1197,9 @@ with entry {
     limit += 1;
     weights[2] = f32(3.5);
     w = addressof(weights);
-    print(limit, addressof(limit)[0], weights[2], w[4]);
+    unsafe {
+        print(limit, addressof(limit)[0], weights[2], w[4]);
+    }
 }
 ```
 
@@ -1215,7 +1233,9 @@ with entry {
     seen = journal.span;
     seen.hi = 7;
     print(window.lo, window.hi, journal.span.lo, journal.span.hi, journal.n, seen.hi);
-    print(addressof(window)[0].hi, addressof(journal)[0].span.lo);
+    unsafe {
+        print(addressof(window)[0].hi, addressof(journal)[0].span.lo);
+    }
 }
 ```
 
@@ -1299,15 +1319,22 @@ import from c {
 
     def abs(x: i32) -> i32;
     def printf(fmt: str, *args: VaList) -> i32;
-    def qsort(base: ptr[i32], n: int, size: int, cmp: Callable[[ptr[i32], ptr[i32]], i32]) -> None;
+    def qsort(
+        base: ptr[i32], n: int, size: int, cmp: Callable[[ptr[i32], ptr[i32]], i32]
+    ) -> None;
 }
 
 with entry {
     n = 5;
     print(abs(i64(n)));
-    qsort(
-        ptr[i32](), 0, 4, lambda (a: ptr[i32], b: ptr[i32]) -> i32 { return a[0] - b[0] + i32(n); }
-    );
+    unsafe {
+        qsort(
+            ptr[i32](),
+            0,
+            4,
+            lambda (a: ptr[i32], b: ptr[i32]) -> i32 { return a[0] - b[0] + i32(n); },
+        );
+    }
     printf("%d\n", [1, 2]);
     print(addressof([n]));
     f = FILE();

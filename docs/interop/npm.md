@@ -125,7 +125,12 @@ graph import {
   ([Declared wires](../language/modules-wiring.md#declared-wires---)).
 - Under an `archwire.jac` the file is not imported by its path: `import from "./kit/loud.js"
   { shout }` is E1144, whose message gives the wire to write. A path import stays for what is no
-  module: a stylesheet or an asset a browser space's bundler takes.
+  module: a stylesheet or an asset a browser space's bundler takes, or a JSON file.
+- **A JSON file is imported by its path**, relative to the Jac file:
+  `import from "./sizes.json" { default as sizes, small, * as all }`. `sizes` is the file's value,
+  `small` its key `small`, and `all` a namespace with each key and `default`. In a Node space the
+  program loads the file as Node's `import sizes from "./sizes.json" with { type: "json" }` does,
+  and a build copies it beside the program.
 - **A file imports the space's Jac modules** as JavaScript modules: `tone.jac` is the module
   `tone.js` beside it, so `kit/echo.js` writes `import { tone, bump } from "../tone.js";`, which
   the wire `tone --> kit.echo { tone, bump }` declares, and its names are held to the Jac module.
@@ -438,12 +443,17 @@ objects with the same properties are not equal. `copy.copy` of one is that same 
 | any other Jac object | a JavaScript object wrapping it; on a JavaScript host the object itself, its fields its properties |
 | a `JsObject` | what it holds |
 
-The table holds wherever a Jac value is handed to JavaScript, on every host: as an argument of a
-JavaScript function, as what a Jac function JavaScript calls returns, and as what is stored on a
-JavaScript object, by an attribute (`window.state = {"score": 3};`), an item (`o["d"] = d;`) or
-`js_set_item`. What is handed over is a copy: a change to the dict afterwards is not seen in the
-object JavaScript holds. Between Jac and Jac nothing crosses, so a component's props keep their
-Jac types ([Components](../apps/components.md)).
+The table holds wherever a Jac value is handed to JavaScript, on every host: as an argument of
+a JavaScript function, as what a Jac function JavaScript calls returns, and as what is stored
+on a JavaScript object, by an attribute (`window.state = {"score": 3};`), an item
+(`o["d"] = d;`) or `js_set_item`. What is handed over is a copy: a change to the dict afterwards is not
+seen in the object JavaScript holds. What an operation of `js` is made on is not handed over: a
+list or a dict of Jac's that `js_method(xs, "push", x)`, `js_array_append`, `js_set_item`,
+`js_delete` or `js_spread` changes is the one that changes, on every host, and a method that
+returns its object returns that list or dict. A native program takes the change as the call
+ends, so what outlives the call (the iterator `js_method(xs, "values")` gives) reads the items
+as they were. Between Jac and Jac nothing crosses, so a component's props keep their Jac types
+([Components](../apps/components.md)).
 
 An array that is JavaScript's own (one JavaScript gave, or `js_array` made) is such an object:
 held as an `any`, what is put into it is handed over likewise, by JavaScript's `push`, by
@@ -898,9 +908,39 @@ copy, as [above](#jacs-values-in-javascript).
 
 In a Node or browser space, a `class` without a base is a JavaScript class. Its `init`
 runs when JavaScript calls `new`, including when the caller is a file that stays JavaScript.
-Calling the class from Jac constructs it the same way, and an argument given by its name goes
-to `init`'s parameter of that name. An `obj` without a base keeps
-Jac's field constructor and value equality.
+A class whose chain has no `init` and no JavaScript base is made from its `has` fields, as
+[everywhere in Jac](../language/archetypes.md#classes): they are the constructor's arguments, the
+base's first. JavaScript gives them by position, as `new Label("a", 2)`. A
+[private field](#private-names) is not one of them.
+
+A call from Jac is held to the parameters of `init`, or to the fields, as any call is. Each
+argument is checked against its type, can be given by its name, and arrives as the Jac value it
+is. `super.init(...)` of a class whose base is one of Jac's is such a call too.
+
+<!-- example: not checked: runs in a node space -->
+```jac
+class Label {
+    has text: str,
+        size: int = 1,
+        wide: int = self.size * 2;
+}
+
+class Title(Label) {
+    def init(text: str) {
+        super.init(text, size=4);
+    }
+}
+
+with entry {
+    print(Label("a").wide, Label("b", wide=9).wide, Title("c").wide);
+}
+```
+
+This prints `2 9 8`. A class declared in JavaScript with fields and no constructor takes no
+arguments, so `exojac port` gives it `def init(*args: any) { }`, which takes what a call gives
+and drops it.
+
+An `obj` without a base keeps Jac's own constructor and value equality.
 
 A concrete public method on the constructor can share its name with a
 method on the prototype. For example, `Lexer.lex(text)` calls `static def lex`,
@@ -924,7 +964,8 @@ field read keeps the Jac function, so Jac passes `self` explicitly.
 Assigning a JavaScript function to the field preserves its identity.
 
 An instance field initializer can use `self` to read earlier fields or call a method.
-JavaScript initializes fields in declaration order for each new object. A base
+Fields are initialized in declaration order for each new object, and the initializer of a field
+given as an argument does not run. A base
 class initializes them before the constructor body runs. A subclass initializes
 its own fields immediately after `super.init(...)` returns. A closure created in
 an initializer keeps that instance even when called later.
@@ -1000,6 +1041,55 @@ as JavaScript classes. A membership test such as `` `#instance in value `` check
 without reading a property or asking a proxy for its prototype. In application code, declare
 JavaScript private names on a `class`.
 
+### Members of a computed key
+
+A `class` that JavaScript makes can name a member by a value: `def [key](...)`, `has [key]: T`,
+and `static` before either. The key is any expression. It is how a class answers one of
+JavaScript's symbols, or has a member whose name is only known as the program runs.
+
+<!-- example: not checked: runs in a node space -->
+```jac
+import from js { js_global, js_invoke, js_item, js_method }
+
+glob grow: any = js_invoke(js_global("Symbol"), "grow");
+
+class Size {
+    static has [grow]: str = "by adding";
+    has `#n: int = 3;
+
+    def [grow](step: int = 1) -> int {
+        self.`#n += step;
+        return self.`#n;
+    }
+
+    has [js_item(js_global("Symbol"), "toStringTag")]: str {
+        getter -> str {
+            return "Size " + str(self.`#n);
+        }
+    }
+}
+
+with entry {
+    size: any = Size();
+    print(js_method(size, grow), js_method(size, grow, 4));
+    print(js_invoke(js_global("String"), size), js_item(Size, grow));
+}
+```
+
+This prints `4 8` and `[object Size 8] by adding`.
+
+- **When:** the class is made where its declaration stands, as one over a JavaScript value is.
+  Each key is evaluated once, in the order the members are declared, and then the static fields
+  are initialized in that order, those with names among them.
+- **What it is:** the member JavaScript would make of `[key]() { }`. Its body reaches the
+  class's private names, `self` and `super` as a named one's does.
+- **Who can name it:** a value. `js_item(o, key)` and `js_method(o, key, ...)` reach it, and so
+  does JavaScript; no name of Jac's does. A field of a computed key is no argument of the
+  constructor, and an `impl` has no name to give its body by, so the body stands in the class.
+
+Outside a class that JavaScript makes, such a member is
+[E5287](../reference/diagnostics/e51-2.md#e5287).
+
 ## A class with a JavaScript base
 
 On a JavaScript host, a class whose base is a JavaScript class (a global such as `Error`, or one an
@@ -1012,7 +1102,8 @@ are JavaScript's, so `instanceof`, a stack trace and the base's own methods see 
   set `self` after the call (E2252), including in the expressions that compute arguments.
   A lambda can capture `self` or `super` before the call. If you invoke it early and it needs
   that receiver, JavaScript raises a `ReferenceError`.
-- **Its `has` fields are the object's**, its methods the class's, and the base's are inherited as
+- **Its `has` fields are the object's**, and no arguments of its constructor: a class with no `init`
+  hands what it is called with to the base. Its methods are the class's, and the base's are inherited as
   JavaScript inherits them.
 - **It derives from the JavaScript class alone** (E2251).
 - **`js_new_target()`** of `js` gives the class or function JavaScript called with
@@ -1258,7 +1349,7 @@ exojac npx tsc --version
 ```
 
 - Node is built from source by exojac, and exojac carries it once, as one shared library
-  (`libneojac-node.so`, `libneojac-node.dylib` on macOS, `libnode.dll` on Windows): its own C++
+  (`libexojac-node.so`, `libexojac-node.dylib` on macOS, `libnode.dll` on Windows): its own C++
   and libuv compiled by exojac, V8, ICU with every locale's data, and the OpenSSL, zlib,
   Zstandard, SQLite and libffi the toolchain also gives CPython, which the library keeps to
   itself. The release's build links it, so nothing is linked on your machine. exojac runs it as

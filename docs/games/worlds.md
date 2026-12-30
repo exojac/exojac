@@ -1,6 +1,6 @@
 ---
 description: Building a large game world with jacgame - land with hills and caves, standing things on the ground, what is solid, water, grass and trees, areas that load near the camera, sky and light, skies painted from text, terrain from a height image, and what a world costs.
-keywords: open world, land, island, terrain, water, sea, grass, trees, Scatter, Stand, Body, Instance, Water, biome, kingdom, sky, Sky, clouds, sunset, stars
+keywords: open world, land, island, terrain, water, sea, grass, trees, Scatter, Stand, Body, Instance, Water, biome, kingdom, sky, Sky, Weather, clouds, mist, sunset, stars
 ---
 # An open world
 
@@ -44,7 +44,7 @@ A model is solid by its mesh. Something that moves is solid as the hull around i
 
 ## What grows
 
-A `Scatter` covers ground with a model. `ground` names the entity it grows on: a land, any other model, or a [terrain](#ground-from-a-height-image).
+A `Scatter` covers ground with a model. `ground` names the entity it grows on: a land, any other model, or a [terrain](#ground-from-a-height-image). On a model, `texture` keeps it to one [texture](sculpting.md#textures): grass on `grass`, and none on a stone floor. Nothing grows through what stands there with a `Body`. It grows on every floor there is, so also under an arch and in a cave, wherever the model has the room to stand. What should keep out of a cave says so with `texture` or `lowest`. `clump` gathers it into clumps with clearings between them, from 0, evenly spread, to 1, and `breadth` is how wide those are in metres. Two scatters with the same `seed` and `breadth` gather in the same places, such as ferns around bushes. Give a clumped one two or three times the `density`, since its clearings stay empty. `foot` keeps it within so many metres of the foot of something steep: chips and fallen slabs under a cliff, which also hide the line where the two meet.
 
 ```toml
 [[entity]]
@@ -67,6 +67,7 @@ sway = 0.05
 | `density` | How many there are on 100 square metres. Trees 0.5, tufts of grass 60 to 200 |
 | `lowest`, `highest` | Between which heights of the world it grows. Above the beach, below the snow |
 | `steep` | The steepest slope it grows on, in degrees |
+| `tint`, `drift` | A color that whole patches turn toward, and how far, from 0 to 1: dry grass among green. They differ in height too |
 | `trunk` | Metres across of the post in the middle that is solid. 0 lets things through |
 | `seed`, `size`, `vary` | Another arrangement, how large each is, and how much they differ, from 0 to 1 |
 | `sway` | How far the wind bends them, from 0 to 1. Grass 0.8, a tree 0.05. 0 for stones |
@@ -84,8 +85,8 @@ One scatter has 20,000 things at most, and thins out beyond that. Grass over a l
 Place nothing by guessing. A map shows the ground, the water, a grid in metres and everything the scene places, by its id:
 
 ```sh
-exojac run window -- --map map.png        # all of it
-exojac run window -- --map map.png 120    # 120 metres across the middle
+exojac run isles_desktop -- --map map.png        # all of it
+exojac run isles_desktop -- --map map.png 120    # 120 metres across the middle
 ```
 
 It needs no window. `x` grows to the right and `z` upward, so what the camera sees at yaw 0 is up. A line closes each 5 metres of height. In a test, `trial.map("map.png", across=60.0, around=(40.0, -20.0))` draws one part. Look at it after each change to the land and before you place what stands on it.
@@ -109,6 +110,8 @@ size = [2000.0, 1.0, 2000.0]
 | `clear` | Metres you can see into it. The bottom shows through where it is shallower |
 | `waves` | From 0, a mirror, to 1 |
 | `foam` | How deep it still is where it turns white at the shore |
+
+Water reflects the sky, and the shore, the bridge and the boat that are in the picture. What lies under it wavers with the waves.
 
 `stage.wet(at)` is how far a point is under water. What water does to the hero is the rules': the starter wakes it at the last bench.
 
@@ -167,7 +170,7 @@ override def sun -> Sun {
 }
 ```
 
-`power` is the sun, `sky` how bright the sky is beside it, `fill` how light it is in the shade, `haze` how soon the distance fades, and `radius` how far shadows reach. A game starts with a `fill` of 1.8, which is cheerful: 1 is what the sky and the ground would do, for a night or a grave place. A hero who is lost to sight under an arch wants more of it, not a brighter `sky`, which pales the whole picture. A `color` in full light looks as it was written, so choose colors for noon and let the light change them. Give each kingdom three colors that no other has, and a landmark to see from afar.
+`power` is the sun, `sky` how bright the sky is beside it, `fill` how light it is in the shade, `haze` how soon the distance fades, and `reach` how far from the camera shadows reach. A game starts with a `fill` of 1.8, which is cheerful: 1 is what the sky and the ground would do, for a night or a grave place. A hero who is lost to sight under an arch wants more of it, not a brighter `sky`, which pales the whole picture. A `color` in full light looks as it was written, so choose colors for noon and let the light change them. Give each kingdom three colors that no other has, and a landmark to see from afar.
 
 ## The sky
 
@@ -203,6 +206,50 @@ stage.sky("dusk", fade=3.0);
 ```
 
 The sky and its light go over to the new one in that many seconds. `stage.sky("")` goes back to the scene's own. `Sky.light` is how much a sky lights the scene beside how bright it looks. An `.hdr` or `.exr` panorama is used in the same ways. Without a `Sky` the air itself is the sky, blue at noon and red when the sun is low.
+
+## The weather
+
+Without a `Sky`, give one entity the component `Weather` for clouds with volume. They drift, are lit through by the sun, redden with it and shade the ground:
+
+```toml
+[[entity]]
+id = "weather"
+name = "Weather"
+
+[entity.Weather]
+clouds = 0.45
+thick = 1.0
+mist = 0.003
+```
+
+| Field | Is |
+|---|---|
+| `clouds` | How much of the sky they cover, from 0 to 1 |
+| `thick` | How dense they are: 0.4 for wisps, 2 for a storm |
+| `base`, `height` | Where they begin and how tall they are, in metres |
+| `breadth` | Metres across which their pattern repeats, and so how large each is |
+| `wind` | Metres a second at which they drift, along X and Z |
+| `mist`, `settles` | How thick the mist is at the entity's height, with shafts of light through it, and the metres above it over which it thins out |
+| `tint` | What the sky's own red, green and blue are multiplied by: a violet night, a golden desert |
+| `stars` | How bright the stars are, from 0 to 1, in a dark sky |
+
+**A kingdom has an air of its own.** Give each a `Sun`, an `Air` and a `Look`, and mix them a little at every step toward the kingdom the hero is in. Nothing is prepared again, so the weather turns as the hero crosses:
+
+<!-- example: not checked: methods of a game's `Rules`, whose fields they use -->
+```jac
+impl Wander.tick(stage: Stage, pad: Pad) {
+    land = self.lands[self.nearest(stage)];
+    self.sky = self.sky.mixed(land.air, 0.02);
+    self.light = self.light.mixed(land.sun, 0.02);
+    self.taken = self.taken.mixed(land.look, 0.02);
+}
+
+impl Wander.air(scene: Air) -> Air {
+    return self.sky;
+}
+```
+
+A `Sky` with clouds painted on it covers these. Its mist still shows.
 
 `Light` and `glow` make a cave worth entering: glowing shards, a lamp by a bench, mushrooms.
 

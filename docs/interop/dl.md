@@ -24,8 +24,10 @@ def libm -> str {
 
 with entry {
     m = dl.open(libm());
-    cos = Callable[[f64], f64](m.symbol("cos"));
-    ldexp = Callable[[f64, i32], f64](m.symbol("ldexp"));
+    unsafe {
+        cos = Callable[[f64], f64](m.symbol("cos"));
+        ldexp = Callable[[f64, i32], f64](m.symbol("ldexp"));
+    }
     print(cos(0.0), ldexp(1.5, 4));
     m.close();
 }
@@ -95,7 +97,7 @@ def libc -> str {
 
 with entry {
     lib = dl.open(libc());
-    div = Callable[[i32, i32], div_t](lib.symbol("div"));
+    div = unsafe { Callable[[i32, i32], div_t](lib.symbol("div")) };
     d = div(i32(17), i32(5));
     print(d.quot, d.rem);
 }
@@ -125,7 +127,7 @@ def load -> Driver {
     name = "/usr/lib/libSystem.B.dylib" if sys.platform == "darwin" else "libm.so.6";
     try {
         lib = dl.open(name);
-        return Driver(scale=Callable[[f64], f64](lib.symbol("sqrt")));
+        return unsafe { Driver(scale=Callable[[f64], f64](lib.symbol("sqrt"))) };
     } except OSError {
         return Driver(scale=halved);
     }
@@ -155,7 +157,7 @@ with entry {
     } except OSError as e {
         print("OSError");
     }
-    absent = Callable[[f64], f64](ptr());
+    absent = unsafe { Callable[[f64], f64](ptr()) };
     try {
         absent(1.0);
     } except TypeError as e {
@@ -174,8 +176,10 @@ TypeError: 'NoneType' object is not callable
 with entry {
     p = ptr();
     f = Callable[[f64], f64](3);
-    g = Callable[[list[int]], int](p);
-    k = Callable[..., int](p);
+    unsafe {
+        g = Callable[[list[int]], int](p);
+        k = Callable[..., int](p);
+    }
 }
 ```
 

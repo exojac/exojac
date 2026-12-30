@@ -577,7 +577,8 @@ A file that is not listed is not served. A path that names nothing, or leads out
 is E5158. A policy the space's headers give says where such a file may come from, as it does for
 scripts and styles: `font-src 'self'` for a font, `img-src 'self'` for a picture. The program of
 a wasm space takes the same list as the files it starts with
-([Hosts](hosts.md#a-program-in-a-page)).
+([Hosts](hosts.md#a-program-in-a-page)), and a native space's is what its program is
+[delivered with](installing.md#the-files-it-is-delivered-with).
 
 ## npm packages and style sheets
 

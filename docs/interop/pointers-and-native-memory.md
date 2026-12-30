@@ -1,6 +1,6 @@
 ---
 description: ptr[T], a pointer into C memory - indexing, arithmetic, bounds-checked views, put, take and end for values of any type in raw memory, pin and Pinned for addresses C keeps, hold, held, held_at and release for Jac objects and callables C keeps, addressof, disown and adopt for who ends an object of a C++ class, and load, store and vector for packed, aligned, volatile and streaming accesses.
-keywords: ptr, ptr[T], pointer, null pointer, is_null, PtrView, ptr.put, ptr.take, ptr.end, slot, uninitialized memory, container of raw memory, pin, Pinned, hold, held, held_at, user data, callback C keeps, addressof, disown, adopt, delete this, C plain data, native memory, volatile, nontemporal, unaligned access
+keywords: unsafe, unsafe block, unsafe def, unsafe code, ptr, ptr[T], pointer, null pointer, is_null, PtrView, ptr.put, ptr.take, ptr.end, slot, uninitialized memory, container of raw memory, pin, Pinned, hold, held, held_at, user data, callback C keeps, addressof, disown, adopt, delete this, C plain data, native memory, volatile, nontemporal, unaligned access
 ---
 # Pointers and native memory
 
@@ -21,12 +21,14 @@ import from c {
 with entry {
     raw = calloc(64, 1);
     nums = ptr[i32](raw);
-    nums[0] = 10;
-    nums[1] = 20;
-    nums[2] = nums[0] + nums[1];
-    print(nums[2], raw[0], raw[4]);
-    q = nums + 2;
-    print(q[0], q[-1], q - nums, q == nums + 2);
+    unsafe {
+        nums[0] = 10;
+        nums[1] = 20;
+        nums[2] = nums[0] + nums[1];
+        print(nums[2], raw[0], raw[4]);
+        q = nums + 2;
+        print(q[0], q[-1], q - nums, q == nums + 2);
+    }
     print(nums.is_null(), ptr[i32]().is_null(), int(nums) == int(raw));
     free(raw);
 }
@@ -111,12 +113,14 @@ import from c {
 
 with entry {
     pairs = calloc(2, sizeof(Pair));
-    pairs[1].a = 9;
-    pairs[1].b = 2.5;
-    kept = pairs[1];
-    pairs[1].a = 10;
-    pairs[0] = pairs[1];
-    print(kept.a, pairs[1].a, pairs[0].a, pairs.view(2)[0].b);
+    unsafe {
+        pairs[1].a = 9;
+        pairs[1].b = 2.5;
+        kept = pairs[1];
+        pairs[1].a = 10;
+        pairs[0] = pairs[1];
+        print(kept.a, pairs[1].a, pairs[0].a, pairs.view(2)[0].b);
+    }
     free(pairs);
 }
 ```
@@ -124,6 +128,72 @@ with entry {
 ```output
 9 10 10 2.5
 ```
+
+## Unsafe code
+
+What nothing checks is written in an `unsafe` block, or in the body of an `unsafe def`:
+
+```jac
+import from c {
+    def malloc(n: int) -> ptr[u8];
+    unsafe def free(p: ptr[u8]) -> None;
+}
+
+unsafe def total(p: ptr[i32], n: int) -> i32 {
+    t: i32 = 0;
+    for i in range(n) {
+        t += p[i];
+    }
+    return t;
+}
+
+def total_of(xs: array[i32, 3]) -> i32 {
+    p = addressof(xs);
+    return unsafe { total(p, 3) };
+}
+
+with entry {
+    print(total_of(array[i32, 3](1, 2, 3)));
+    raw = malloc(4);
+    unsafe {
+        raw[0] = 7;
+        print(raw[0]);
+        free(raw);
+    }
+}
+```
+
+```output
+6
+7
+```
+
+| Needs `unsafe` | Does not |
+|---|---|
+| `p[i]`, read or written | Holding a pointer, passing it, returning it |
+| `p + n`, `p - n`, `p += n` | `addressof(x)`, a cast `ptr[T](p)`, `int(p)`, `p - q` |
+| `p.view(n)`, `p.load()`, `p.store()`, `p.vector()`, `p.put()`, `p.take()`, `p.end()` | `p.is_null()`, comparing pointers, an item of a view |
+| `__mem_load_i64(a)` and the other [memory intrinsics](pointers-and-native-memory-intrinsics.md) | `__mem_clear_cache` |
+| `__atomic_load_i64(a, 5)` and the other [atomic intrinsics](../language/numbers-atomics.md#atomics-on-an-address) | `__atomic_fence`, the methods of `Atomic` |
+| `Callable[[P], R](p)`, a function made of an address | Calling that function |
+| Calling an `unsafe def`, or taking it as a value | Calling any other function, C's among them |
+
+- **An `unsafe` block checks nothing less.** Types and ownership are checked in it as anywhere: it
+  only allows the operations above. It is a [`do` block](../language/control-flow.md#do-blocks), so
+  `unsafe { p[0] }` is an expression, and its variables are the function's. It costs nothing at run
+  time.
+- **`unsafe def` says that the caller must make sure of something** the types do not say: that `p`
+  points at `n` items. Its body needs no block of its own. `async unsafe def` and `static unsafe
+  def` are written in that order. A function defined inside another says it for itself, and a lambda
+  is as unsafe as the code around it.
+- **A C function is declared either way.** `unsafe def` in `import from c` makes each call say
+  `unsafe`; a plain `def` is the declaration's word that any call is safe.
+- **An override cannot be `unsafe`** where the method it overrides is not (E2199): a caller of the
+  first would not know.
+- **An intrinsic that uses an address needs `unsafe` in a generic body too,** whether or not
+  anything in the program gives the body its types.
+- Outside an `unsafe` block each of these is an error, E1351. A block that needs no `unsafe` is a
+  warning, E1352.
 
 ## Values of any type: `put`, `take` and `end`
 
@@ -163,18 +233,22 @@ obj Stack[T] {
         used: int = 0;
 
     def push(value: own T) {
-        (self.slots + self.used).put(value);
+        unsafe {
+            (self.slots + self.used).put(value);
+        }
         self.used += 1;
     }
 
     def pop -> own T {
         self.used -= 1;
-        return (self.slots + self.used).take();
+        return unsafe { (self.slots + self.used).take() };
     }
 
     def __del__ {
         for i in range(self.used) {
-            (self.slots + i).end();
+            unsafe {
+                (self.slots + i).end();
+            }
         }
         free(ptr(self.slots));
     }
@@ -190,7 +264,9 @@ def locks {
         s.push(Lock(n=n));
     }
     top: own Lock = s.pop();
-    print("popped", top.n, "first", (&s.slots[0]).n);
+    unsafe {
+        print("popped", top.n, "first", (&s.slots[0]).n);
+    }
 }
 
 with entry {
@@ -210,6 +286,8 @@ a word 8 1
 ```
 
 - `put` consumes an owner it is given: a later use is E1301. It takes no borrowed object (E1306),
+  nor a value that borrows a local or a parameter
+  ([Values that carry a borrow](../language/ownership-borrows.md#values-that-carry-a-borrow)),
   and no managed place of a value whose drop runs code (E1637), as an `own` parameter takes none.
 - Nothing knows which slots hold a value. A slot that is not ended leaks its value. A slot ended
   twice, or taken from and then ended, or read before it is put in, is undefined, as a freed
@@ -235,7 +313,7 @@ import from c {
 }
 
 def total(p: ptr[f32], n: int) -> float {
-    v = p.view(n);
+    v = unsafe { p.view(n) };
     acc = 0.0;
     for i in range(len(v)) {
         acc += float(v[i]);
@@ -245,16 +323,20 @@ def total(p: ptr[f32], n: int) -> float {
 
 with entry {
     p = calloc(4, 4);
-    v = p.view(4);
+    v = unsafe { p.view(4) };
     v[0] = 1.5;
     v[-1] = 2.5;
-    print(len(v), p[3], total(p, 4));
+    unsafe {
+        print(len(v), p[3], total(p, 4));
+    }
     try {
         print(v[4]);
     } except IndexError as e {
         print("IndexError:", e);
     }
-    print(bytes(ptr[u8](p).view(4)));
+    unsafe {
+        print(bytes(ptr[u8](p).view(4)));
+    }
     free(p);
 }
 ```
@@ -360,16 +442,20 @@ def add(data: ptr, n: int) -> int {
 }
 
 def register(h: ptr[Handler]) {
-    h[0].run = add;
-    h[0].data = hold(Tally());
+    unsafe {
+        h[0].run = add;
+        h[0].data = hold(Tally());
+    }
 }
 
 with entry {
     h = calloc(1, 16);
     register(h);
-    print(h[0].run(h[0].data, 5), h[0].run(h[0].data, 7));
-    print(held[Tally](h[0].data).total);
-    release(h[0].data);
+    unsafe {
+        print(h[0].run(h[0].data, 5), h[0].run(h[0].data, 7));
+        print(held[Tally](h[0].data).total);
+        release(h[0].data);
+    }
     print("released");
     free(h);
 }
@@ -400,12 +486,10 @@ released
 `held_at` is for an object C holds from where it gets it to where it lets it go, as a C++ object is
 held from its `new` to its `delete`: the program keeps the object as a Jac reference and gives C
 its address each time, with no new reference, and releases it once at the end. This is how
-`exojac port` writes a C++ class whose objects' addresses go to C ([Porting C++](port-cxx.md)),
-and a Rust crate's own struct that the crate hands C by raw pointer
-(`Box::into_raw(Box::new(v))` is `hold(v)`, `&*p` is `held[T](p)`, `drop(Box::from_raw(p))` is
-`release(p)`: [Porting Rust](port-rust.md)), and a `CString` whose pointer the crate hands C is
-the `rust` module's `CString`, whose bytes stay at the address `as_ptr()` gives while the string
-lives.
+`exojac port` writes a C++ class whose objects' addresses go to C ([Porting C++](port-cxx.md)).
+A Rust crate's own struct behind a raw pointer is a slot of a `ptr[T]` instead
+([Porting Rust](port-rust.md)), and a `CString` whose pointer the crate hands C is the `rust`
+module's `CString`, whose bytes stay at the address `as_ptr()` gives while the string lives.
 
 ```jac
 obj Hub {
@@ -542,7 +626,9 @@ obj Tally {
 
 def bump(q: ptr[Pair]) -> int {
     t = held[Tally](pair=q);
-    t.n += int(q[0].a);
+    unsafe {
+        t.n += int(q[0].a);
+    }
     return t.n;
 }
 
@@ -578,7 +664,8 @@ TypeError: held[Tally]() of an address C does not hold
 place's type. A place is:
 
 - a `glob`, a C global of an import block among them;
-- a local variable or a parameter;
+- a local variable or a parameter. One that borrows a struct (`item: &Row`) names the struct's own
+  place, whatever the struct's fields are: `addressof(item)` is where the lent `Row` lies;
 - a mutable struct borrow returned by a call. If `pick(&mut row)` returns
   `&mut Row`, both `addressof(pick(&mut row))` and
   `addressof(pick(&mut row).items)` refer to storage in the original row.
@@ -587,7 +674,9 @@ place's type. A place is:
 - a field of a place: `addressof(p.x)` of a struct `p`, a C record's field wherever the record is,
   and a field of an `obj` or of a C record it keeps in its own memory (`addressof(t.pair)`, [An object found by a record it keeps](#an-object-found-by-a-record-it-keeps)).
   The field may be of any type, as an item in a pointer's memory may: `addressof(e.v)` of
-  `v: str` is a `ptr[str]`, the field's slot, which `take`, `put` and `end` work on;
+  `v: str` is a `ptr[str]`, the field's slot, which `take`, `put` and `end` work on. A generic
+  `obj`'s field `v: T` has such a slot where a method of the class takes an address by `T`
+  (`def at -> ptr[T]`). Where none does, the field is boxed, and its address is E1154;
 - an item of an `array` place, `addressof(a[i])`, or of a pointer, `addressof(p[i])`. An item of a
   pointer, and a struct's field in one, may be of any type
   ([Values of any type](#values-of-any-type-put-take-and-end)).
@@ -613,7 +702,9 @@ struct Point {
 glob calls: i32 = i32(0);
 
 def bump(p: ptr[i32]) {
-    p[0] = p[0] + i32(1);
+    unsafe {
+        p[0] = p[0] + i32(1);
+    }
 }
 
 with entry {
@@ -625,7 +716,9 @@ with entry {
     xs = array[i32, 3](i32(1), i32(2), i32(3));
     bump(addressof(xs[1]));
     first = addressof(xs);
-    first[2] = i32(30);
+    unsafe {
+        first[2] = i32(30);
+    }
     memset(addressof(n), 0, 4);
     print(n, calls, pt.n, xs[1], xs[2]);
 }
@@ -900,29 +993,37 @@ import from c {
 with entry {
     # Packed data: a u16 and a u32 at odd bytes.
     pk = calloc(16, 1);
-    ptr[u16](pk + 1).store(0, u16(0x1234), align=1);
-    ptr[u32](pk + 3).store(0, u32(0x12345678), align=1);
-    print(
-        ptr[u16](pk + 1).load(0, align=1),
-        ptr[u32](pk + 3).load(0, align=1),
-        pk[1],
-        pk[2],
-    );
+    unsafe {
+        ptr[u16](pk + 1).store(0, u16(0x1234), align=1);
+        ptr[u32](pk + 3).store(0, u32(0x12345678), align=1);
+        print(
+            ptr[u16](pk + 1).load(0, align=1),
+            ptr[u32](pk + 3).load(0, align=1),
+            pk[1],
+            pk[2],
+        );
+    }
     # Vectors: four bytes at an odd address, and two u32s.
     for k in range(16) {
-        pk[k] = u8(k);
+        unsafe {
+            pk[k] = u8(k);
+        }
     }
-    print(pk.vector(3, 4), ptr[u32](pk + 1).vector(0, 2));
-    pk.store(0, pk.vector(8, 4));
-    print(pk[0], pk[3]);
+    unsafe {
+        print(pk.vector(3, 4), ptr[u32](pk + 1).vector(0, 2));
+        pk.store(0, pk.vector(8, 4));
+        print(pk[0], pk[3]);
+    }
     free(pk);
     # Over-aligned memory, a streaming store and a volatile access.
     al = aligned_alloc(64, 128);
     d = ptr[f64](al);
-    d.store(0, 0.25, align=64, nontemporal=True);
-    reg = ptr[u32](al + 64);
-    reg.store(0, u32(1), volatile=True);
-    print(d.load(0, align=64), reg.load(0, volatile=True));
+    unsafe {
+        d.store(0, 0.25, align=64, nontemporal=True);
+        reg = ptr[u32](al + 64);
+        reg.store(0, u32(1), volatile=True);
+        print(d.load(0, align=64), reg.load(0, volatile=True));
+    }
     free(al);
 }
 ```
@@ -974,19 +1075,21 @@ with entry {
     bare = malloc(8);
     print(bare[0]);
     bare[0] = 1;
-    print(len(bare.view(1)));
-    boxes = ptr[Box](calloc(1, 8));
-    print(boxes[0]);
-    boxes[0] = Box();
-    f = ptr[f32](calloc(4, 4));
-    f[0] = "x";
-    print(f.load(0, align=3));
-    print(f.load(0, nontemporal=True));
-    f.store(0, 1.0);
-    pairs = ptr[Pair](calloc(2, 8));
-    print(pairs.load(0, align=4));
-    print(ptr[bool](calloc(4, 1)).vector(0, 4));
-    print(f.vector(0, 3));
+    unsafe {
+        print(len(bare.view(1)));
+        boxes = ptr[Box](calloc(1, 8));
+        print(boxes[0]);
+        boxes[0] = Box();
+        f = ptr[f32](calloc(4, 4));
+        f[0] = "x";
+        print(f.load(0, align=3));
+        print(f.load(0, nontemporal=True));
+        f.store(0, 1.0);
+        pairs = ptr[Pair](calloc(2, 8));
+        print(pairs.load(0, align=4));
+        print(ptr[bool](calloc(4, 1)).vector(0, 4));
+        print(f.vector(0, 3));
+    }
     lent = hold(5);
     held[Pair](bare);
     held[Box](v=bare);

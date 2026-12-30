@@ -85,7 +85,12 @@ The same functions run in the kernel and in ordinary code.
   `&T | None`), `&ps[0]` is the address the array starts at, so the function
   reads the items that follow it, as C++'s `f(ps)` does. Such an array is held
   by a local: a field of a struct, an `obj` or a sum's member that would hold
-  one is `E1651`, and `in` over it is `E1111`, as over any array.
+  one is `E1651`, and `in` over it is `E1111`.
+- `for x in a` gives each item. A builtin or a method that takes an iterable
+  (`list(a)`, `sorted(a)`, `sum(a)`, `enumerate(a)`, `reversed(a)`,
+  `s.update(a)`), `[*a]` and `x in a` take the list of the items as they are at
+  that point, each copied, so a later store to the array changes none of them.
+  A parameter typed `list[T]` still takes a list alone: give it `list(a)`.
 - `N` is a nonnegative compile-time int (`E1421`). It may be a literal, a `comptime`
   name or arithmetic on them. A run-time value is `E0033`.
   A global whose value is compile-time data counts it, written `_`
@@ -219,12 +224,18 @@ struct Keys {
 
 with entry {
     k = ptr[Keys](calloc(sizeof(Keys) + 4 * 4, 1));
-    k[0].refs = 7;
-    for i in range(4) {
-        k[0].indices[i] = i32(i * 10 + 1);
+    unsafe {
+        k[0].refs = 7;
     }
-    first = addressof(k[0].indices);
-    print(sizeof(Keys), k[0].indices[3], first[2], k[0]);
+    for i in range(4) {
+        unsafe {
+            k[0].indices[i] = i32(i * 10 + 1);
+        }
+    }
+    unsafe {
+        first = addressof(k[0].indices);
+        print(sizeof(Keys), k[0].indices[3], first[2], k[0]);
+    }
     free(ptr[u8](k));
 }
 ```
@@ -487,8 +498,12 @@ def scaled(x: int) -> int {
 
 with entry {
     print(codes, len(codes), greeting, steps);
-    call = Callable[[int], int](slots[1]);
-    print(slots[0][0], call(5), int(slots[2]), int(addressof(lanes)) % 64, len(lanes));
+    unsafe {
+        call = Callable[[int], int](slots[1]);
+        print(
+            slots[0][0], call(5), int(slots[2]), int(addressof(lanes)) % 64, len(lanes)
+        );
+    }
 }
 ```
 

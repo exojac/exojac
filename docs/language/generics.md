@@ -223,6 +223,42 @@ qualifier. In `[T, Item = imm T, Saved = Item]`, choosing `Buffer` for
 `T` makes both remaining arguments `imm Buffer` by default. An alias
 such as `type Stored[T] = Box[T];` passes the qualifier on to the class.
 
+### Borrows as type arguments
+
+A type argument `&T` or `&mut T` makes each field, parameter and result of the
+parameter's type that [borrow](ownership-borrows.md), as if it were written there.
+`Box[&Page]` holds a page it is lent, so the page is not changed while the box is
+used (E1303) and the box does not outlive it (E1306). Reading `box.v` gives the page.
+
+```jac
+obj Page {
+    has n: int = 0;
+}
+
+struct Box[T] {
+    has v: T;
+}
+
+with entry {
+    page = Page(n=3);
+    seen = Box[&Page](v=page);
+    print(seen.v.n);  # 3
+    held = Box[&mut Page](v=&mut page);
+    held.v.n += 1;
+    print(page.n);  # 4
+}
+```
+
+`Box[Page]` and `Box[&Page]` are two types, and a call that infers `T` from a page
+finds `Page`: write `[&Page]` for the borrow. Inside the class, `&T` of either borrow
+is the shared borrow, and `&mut T` of a shared one is refused (E5090).
+
+A borrow conforms to what its type conforms to, so `named[&mut Page](&mut page)` meets a
+bound `T: Named` that `Page` meets. The exception is a `&mut T` and an interface with a method
+that gives a new `Self`, as Rust's `Clone` does: no second `&mut T` can be made of a
+first, so the bound is not met (E1283), and an `impl Box[T: Clone](Clone)` gives
+`Box[&mut Page]` no `clone`.
+
 ## Type parameter packs
 
 In native Jac, a type parameter written `*Ts` is a pack: it stands for the types of every

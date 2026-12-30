@@ -155,6 +155,11 @@ An ability may itself spawn another walker. That inner walk runs to its end,
 as any spawn does, before the ability continues; the two walkers have separate
 queues and separate state.
 
+An ability may also spawn its own walker, `n spawn self`. That too is a new walk
+with a queue of its own, which ends where it ends: a `disengage` in it stops that
+walk alone. The walk it was spawned from then goes on with what it had left to
+visit. The two share the walker's fields and its reports.
+
 An exception raised in an ability ends the walk and propagates out of the
 `spawn` expression like an exception from a call.
 

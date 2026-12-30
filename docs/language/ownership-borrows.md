@@ -37,10 +37,11 @@ moves.
   it, a task it was lent to), `del p` is E1304, and reading `p` after it is
   E1301 until it is assigned again. Taking an owner with `take(w.p)` or
   `take(x)` while it or its container is borrowed is E1304 too, except for
-  the transfer into a fresh list described below. A declared
-  field always exists. Clearing an optional owned field with `w.p = None`
-  drops its old value at the assignment. A live shared borrow of the
-  field prevents that write (E1303).
+  the transfer into a fresh list described below. Clearing an optional
+  owned field with `w.p = None`, or [deleting](fields.md#deleting-a-field)
+  one with `del self.p`, drops its old value at that statement. A live
+  shared borrow of the field prevents the assignment (E1303) and the
+  `del` (E1321).
 - **A direct borrow can follow a managed object into a fresh local list.**
   Given `item: own Job | None` and `view: &Job | None = &item` (or a
   mutable borrow), the statement `jobs.append(take(item))` transfers
@@ -175,10 +176,14 @@ moves.
   (`get(&self, k: &Did) -> Option<&V>` by the receiver alone,
   `out_of<'a>(&self, of: &'a Table<V>, k: &Did) -> Option<&'a V>` by `of`
   alone).
-- **A borrow starts at a local, a parameter, `self` or another borrow**,
-  never at a temporary, which ends with its statement, nor at a module's
-  `glob` that is not `comptime`, which anything may assign (E1323). The
-  local it starts at is under the borrow's loan while the borrow is used: a
+- **A borrow starts at a local, a parameter, `self` or another borrow, or at
+  a value made in place, for as long as the statement that makes it.** See
+  [A borrow of a value made in place](#a-borrow-of-a-value-made-in-place). A
+  module's `glob` that can change is lent for one statement too. A borrow kept
+  past the statement is E1323. A `comptime` constant, and a `glob:priv` that its
+  module only reads, last as long as the program (see
+  [A borrow of a global](#a-borrow-of-a-global)). The
+  local a borrow starts at is under the borrow's loan while the borrow is used: a
   managed local (`b = Buf(n=1); r: &Buf = &b;`) is not assigned or grown
   while `r` lives (E1303, and E1302 under a `&mut` borrow), nor deleted
   (E1304), and `r` is not returned, kept in a global or a container that
@@ -187,6 +192,13 @@ moves.
   value is: changing the local while a mutable borrow of it is live is
   E1302, keeping the borrow past the local's block E1304, and returning it
   E1306.
+- **What a container holds in place is the container's.** Writing an item
+  of a list or a dictionary, or a field of a struct it holds, writes the
+  container: `seats[0] = Seat("a")` and `seats[0].row = 1` are E1303 while
+  `&seats`, `&seats[0]`, or a borrow a call made from either is used. A
+  field of another struct in it is not (`&seats[0].left` and
+  `seats[0].right.row = 1`). An object the list holds is shared, not held in
+  place, so `buffers[0].n = 1` writes the object and is accepted.
 - **One mutable borrow at a time** (E1302), and no change through the owner
   while a shared borrow is live (E1303). **While a `&mut` borrow lives, what
   it lends is reached through it alone**: reading the owner, lending it by
@@ -223,6 +235,34 @@ moves.
   not a second loan of its owner, and does not conflict with the borrow's
   own: a range `for` over a C++ container whose `begin()` lends begins its
   two iterators through its `&mut` range, and both live.
+- **What one of two borrows lends on is apart from the other.** After
+  `(a, b) = state.split_at(2)`, which lends two parts of `state` side by side,
+  `(c, d) = b.split_at(1)` and `c = &mut b[1:]` pass while `a` is in use. What
+  was lent through `b` conflicts with `b` and with `state`: `b[0] = 5` while `d`
+  is in use is E1302, and so is `state.split_at(1)` while `a` is.
+- **A second name of a borrowed object is the same borrow.** After `b = a` of an
+  `a` that is a `&mut list[int]`, or `b = view.rows` of such a field, either name
+  may be used. What one of them lends is lent by both: with `c = first(b)`,
+  using `a` or `view.rows` while `c` is in use is E1302, as using `b` is. Once
+  either name is bound to something else they are apart. `b = a` of a borrowed
+  struct is a copy, and what it lends is its own. The names of `a = b = first(xs)`
+  are second names of each other, and `a = b = &mut point` of a struct, which
+  would lend one place twice, is E1302.
+- **A view's exclusive borrows are separate from each other.** Where one struct or
+  tuple holds several `&mut`, each may be lent on while another is live: with
+  `struct Halves { has left: &mut Count, right: &mut Count; }`,
+  `h = whole.halves(); a: &mut Count = h.left; b: &mut Count = h.right;
+  add_both(a, b)` passes, as it does for two items of a tuple of such structs
+  read by constant indexes (`pair[0].at`, `pair[1].at`). The method that made
+  the view already proved that the two do not overlap. Lending `h.left` twice is
+  E1302, and so are two fields that hold objects (`h.x.at` and `h.y.at`, where `x`
+  and `y` are of an `obj` class), which may be one object.
+- **A copy of what holds an exclusive borrow is a second one.** With
+  `struct Nest { has bird: &mut Bird; }`, each of `list(nests)`, `nests[:]`,
+  `nests + nests`, `nests.copy()`, `sorted(nests, key=rank)`, a comprehension
+  that gives the items on and `nests.append(nests[0])` reads one `&mut` into two
+  places, and using both is E1302. `nests * 2` is E1302 as it stands.
+  `more = nests` is the same list, and `nests.pop()` takes the item out of it.
 - A method may update its receiver and return an exclusive view of a field.
   The returned loan starts after the update. Packing the view in an enum and
   extracting it in a pattern continues the same loan. While the extracted view
@@ -241,24 +281,55 @@ moves.
   E1302 and a method that writes its object called as `a.copy_from(&a)` is
   E1303; an owner given to an `own` parameter after a loan of it in the same
   call (`take(&a, a)`) is E1304. Loans of different fields
-  (`f(&mut t.left, &t.right)`) do not conflict.
+  (`f(&mut t.left, &t.right)`) do not conflict. Neither do loans of different
+  fields of a container's items (`f(&mut rows[i].left, &mut rows[j].right)`),
+  whichever items `i` and `j` name, where each field holds a value. Loans of
+  one field of two items (`rows[0].left` and `rows[1].left`) are E1302.
   A loan that an argument's own call takes ends when that call returns, unless
   its result carries the loan: `add_to(halve(&mut a), &mut a)` is accepted where
   `halve` returns a number, and is E1302 where it returns a borrow of `a`.
-  When a parameter takes `&mut T` and the argument is a local name, the
-  call reserves that local while it evaluates the remaining arguments.
-  For example, `set_value(s, s.n + s.items[0])` can read the old values
-  before the function gets exclusive access to `s`. A later argument
-  cannot change or move `s`, or keep another borrow of it into the call.
-  Writing `&mut s` explicitly starts exclusive access immediately, so
-  `set_value(&mut s, s.n)` is E1302.
-  The same rule applies to a mutable receiver passed as an argument.
-  In a method, `set_value(self, self.n)` reads the old value before
-  the call, while `set_value(&mut self, self.n)` is E1302.
-  An explicit borrow stays live while later arguments run.
-  For example, `read_after(&a, a.change())` is E1302 when `change` takes
-  a mutable receiver. In `read_after(n=a.change(), r=&a)` the change
-  finishes before the borrow begins. Keyword arguments run in source order.
+  What a call lends to a `&mut T` parameter is reserved while the remaining
+  arguments run, and lent exclusively when the call begins. Reading it in a later
+  argument is accepted, whether the argument is a local, a field or an item, and
+  whether it is written `s` or `&mut s`:
+
+  ```jac
+  struct Tally {
+      has n: int = 2,
+          items: list[int] = [5];
+  }
+
+  struct Board {
+      has first: Tally = Tally();
+  }
+
+  def set_value(tally: &mut Tally, n: int) {
+      tally.n = n;
+  }
+
+  with entry {
+      board = Board();
+      set_value(&mut board.first, board.first.n + board.first.items[0]);
+      print(board.first.n);
+  }
+  ```
+
+  ```output
+  7
+  ```
+
+  A later argument cannot change or move what is reserved, or keep another borrow
+  of it into the call: `set_value(&mut s, s.change())` is E1302 when `change` takes
+  a mutable receiver. So is `read_after(&a, a.change())`, beside a shared borrow.
+  In `read_after(n=a.change(), r=&a)` the change finishes before the borrow
+  begins. Keyword arguments run in source order.
+  A span is lent the same way: in `fill(&mut xs[:], len(xs))` and, where `part` is a
+  `&mut span[T]`, `fill(part, len(part))`, the later argument reads.
+  A later argument that may change it by another name is E1322:
+  `mark(&mut a.stubs[0], b.empty())` is refused when `empty` clears `stubs`, for `a` and
+  `b` may be one object, and `mark` would then write to an item the list has let go.
+  So is `size(a.first(), b.empty())` where `first` returns a borrow of the struct
+  `a.stubs[0]`: only what an argument reads from a place itself is held for the call.
   A borrow returned by a call on the way to a method's receiver is
   already live when its arguments run. If `p.inner_mut()` lends
   `&mut p.inner`, then `p.inner_mut().set_value(p.inner.n)` conflicts
@@ -275,25 +346,331 @@ moves.
   call.
 - **A shared borrow only reads.** Through `&x`, a `self: &T` receiver or
   the element a shared `flow for` lends, assigning a field is E1320 and
-  calling a method that may change the object is E1318. A method called on
+  calling a method that changes the object is E1318. A method called on
   an object may be any class's override of it, so what it may do to the
   object is what its declaration says: one whose receiver is written
   `self: &T` only reads it, and its body is held to that; one that does
-  not say so may change it. A method of a struct, and one called through
+  not say so may change it, and calling it is E1349. A method of a struct, and one called through
   its class (`Counter.get(c)`), is the one method, and is judged by its
   body: it changes its object when it assigns the object's fields, changes
   a builtin container the object holds (`append`, `pop`, `clear`, ...), or
-  calls a method that does.
+  calls a method that does. On a frozen object, writing anything the
+  object reaches counts as well (see `exojac docs ownership`, "lin and imm").
+  What a name is bound to is still what was lent: with `r: &Gadget`, a
+  write through `g = r`, `x: any = r`, `(r as Gadget)` or
+  `case Gadget() as g` is E1320 or E1318 as one through `r` is. So is one by a
+  tuple target
+  (`(r.n, k) = (1, 2)`), by `+=` on a container or on an object whose
+  `__iadd__` changes it, and one inside a closure that captures `r`. A
+  closure that writes through a captured local which may hold what `r` lends
+  is E1303 where it is made. A method called through an `any` is judged by
+  every method of that name in the program, and by the builtin containers'
+  (`append`, `update`, ...). A managed object that a field or an item holds
+  is a value of its own when a local takes it: `r.dial.level = 9` is E1320,
+  and `d = r.dial; d.level = 9` changes the dial, which others may hold.
+- **What a closure writes of the locals it captured is written where the
+  closure runs.** That is an assignment to the local or to a part of it, a
+  method that changes it, `&mut` and a move, in the closure's own body or in a
+  closure that one calls. A call may run the closure it calls, one it is given for
+  a parameter the function calls, one an object given to it keeps, and, where the
+  compiler cannot say what the call runs, one kept in a global. A call that is given a
+  closure, or an object that has one, may keep it there where the function puts it in a
+  global. A value whose type can hold no closure keeps none, and neither does a crate's
+  function that only walks the iterator it is given. While `held = &meter` is
+  still used, such a call is E1303, and `read(&meter, change)`, where `change`
+  writes `meter`, is E1302. Between the borrows a closure writes what it likes,
+  whether it is called by name or kept in an object. A call
+  holds the object, list or dict it is given, so a closure given to it may replace the local that
+  named the object, and may call the methods of an object that change it.
+  A generator runs where its items are drawn, not where it is made. After
+  `made = (add(k) for k in ks)`, `made = map(add, ks)` or `made = count()` of a nested
+  `def count -> Iterator[int]`, a borrow of what `add` writes is E1303 at the `next(made)`,
+  the loop or the `list(made)` it is used after. A generator that yields closures counts as
+  running them.
+
+  ```jac
+  # expect: E1302, E1303
+  struct Meter {
+      has n: int = 0;
+  }
+
+  def read(meter: &Meter, change: Callable[[], None]) -> int {
+      change();
+      return meter.n;
+  }
+
+  with entry {
+      meter = Meter();
+      def change {
+          meter = Meter(n=meter.n + 1);
+      }
+      change();
+      print(meter.n);
+      print(read(&meter, change));
+      held = &meter;
+      change();
+      print(held.n);
+  }
+  ```
+  A closure lends a local it captured as a function lends its own. Inside
+  the closure, `held = &meter; meter = Meter()` is E1303 while `held` is used,
+  `swap(&mut twin.left, &mut twin.left)` is E1302, and `twin.left` may be
+  lent while `twin.right` is written, `self.twin` the same.
+  A closure it captured, or was given by the function that made both, writes
+  there too: with `def renew { meter = Meter(); }` beside it, `held = &meter; renew()`
+  is E1303 while `held` is used.
+  What a closure reads of the locals it captured is read where it runs, too. While
+  `held: &mut Meter = &mut meter` is still used, a call that runs a closure that reads
+  `meter` is E1302, and so is `change(&mut meter, show)` where `show` reads it. An object
+  the call itself is lent may be read there, as its methods may be called.
 - **What a borrow reads through stays put.** While `cur = &head.next` is
   live, writing the field `next` is E1321: on `head`, on an
-  alias of it, or on any other object of its type, which may be `head`.
-  A call that may write that field is E1322. What a function writes is
+  alias of it, or on any other object of the class that declares the field or
+  of a class under it, which may be `head`.
+  A borrow a call gives reads through what the function went through to
+  reach it: after `held = first(&values)`, where `first` returns
+  `&values[0]` or a struct that holds it, `values[0] = Point(7)` is E1321
+  while `held` is used. The borrow begins when the call returns, so what `first`
+  itself wrote on the way is no conflict. The same goes for what a closure returns and what a
+  generator yields. A call that may write that field is E1322. What a function writes is
   found from its body and the functions it calls. A `Callable` parameter it
   calls writes what the function given for it does: `repeat(3, lambda (i: int)
   -> int { return i; })` writes nothing, and a lambda that assigns the field
-  is E1322. A call of any other `Callable` (one read from a field, or one the
-  caller was given itself) may write anything, as may a call of an interface's
-  method, or of a method on an object where the program has an override of it. A method
+  is E1322. That holds too where a lambda in the function calls the parameter.
+  A parameter that is a `dyn` of an interface is judged the same way:
+  `drained(CountDown(left=4))`, which calls the parameter's `step`, writes what
+  `CountDown.step` does. A call of any other `Callable` (one read from a field, or
+  one the caller was given itself) may run any function of the program, and so may
+  a call of an interface's method, or of a method on an object where the program
+  has an override of it. Such a call is E1322 when both of these hold:
+
+  - something in the program assigns the field after its object is made, lends it as
+    `&mut`, or sets it with `setattr`;
+  - the call can reach an object that has the field.
+
+  An item held in the list itself, which a struct is and which any `&mut xs[i]` lends, moves
+  when the list grows or is put in another order. After `d = &xs[0]` a call of `append`,
+  `extend`, `insert`, `sort`, `reverse` or `reserve`, a dict's `setdefault`, or `+=` on what may
+  be the same list is E1322 while `d` is used. A list made in the function that no other name or
+  object holds is not the same list as another, and neither is what a `&mut` parameter lends.
+  A call is judged by the list it changes there: `other.fill()`, whose body appends to the `own`
+  list of its `self`, moves nothing of another `&mut` parameter, and a function that grows only a
+  list it made moves nothing of the caller's. What a function reaches through a global may be
+  any object, also the one a `&mut` parameter lends. An
+  item that is an object stays where it is, so `d = &people[0]` outlives an `append`.
+
+  A function that adds to one parameter's list while it reads an item of another's is right
+  only when the two are apart, so each of its calls has to give it two objects. These are:
+
+  - a list, or an `own` object, made in the caller, beside anything else;
+  - an object made in the call itself, beside anything else, unless its class has an `init` or
+    a `postinit`, which may have stored it;
+  - two objects the caller made and holds by two names. One that is not `own` is not told
+    apart from a parameter or a global: declare it `own` to lend it beside one;
+  - two `&mut` parameters of the caller, whose own callers are then held to the same;
+  - two places that a test before the call tells apart, as below.
+
+  Any other call is E1322:
+
+  ```jac
+  # expect: E1322
+  struct Tin {
+      has n: int = 0;
+  }
+
+  obj Tray {
+      has tins: own list[Tin] = [Tin(n=1)];
+  }
+
+  def refill(tray: &Tray, out: &mut list[Tin]) {
+      first = &tray.tins[0];
+      out.append(Tin(n=2));
+      print(first.n);
+  }
+
+  def both(a: Tray, b: Tray) {
+      refill(&a, &mut b.tins);
+  }
+
+  with entry {
+      made: list[Tin] = [];
+      refill(&Tray(), &mut made);
+      tray = Tray();
+      both(tray, tray);
+  }
+  ```
+
+  **A test of identity tells two places apart.** Two fields may hold one list, so a write to
+  one is taken to reach the other. After `assert a is not b;`, after `if a is b { return; }`, and
+  in the branch of `if a is not b`, they are two objects, and an item of one may be lent while
+  the other grows:
+
+  ```jac
+  struct Tin {
+      has n: int = 0;
+  }
+
+  struct Pan {
+      has items: list[Tin] = [];
+  }
+
+  struct Shelf {
+      has near: Pan,
+          far: Pan;
+  }
+
+  def restock(shelf: Shelf) {
+      assert shelf.near.items is not shelf.far.items;
+      first = &shelf.near.items[0];
+      shelf.far.items.append(Tin(n=2));
+      print(first.n);
+  }
+
+  with entry {
+      restock(Shelf(near=Pan(items=[Tin(n=1)]), far=Pan()));
+  }
+  ```
+
+  Without the `assert` the `append` is E1303, and a call that appends there is E1322; the
+  error's help gives the test and where to write it. Each place is a local or a parameter, or
+  fields read from one (`shelf.near.items`), not an item or a call. A name given one of the
+  places, `row = shelf.near.items;`, is told apart as the place is. What a test tells lasts
+  until either place, or anything on the way to it (`shelf`, `shelf.near`), may be assigned: by
+  a statement, by a call that may write it, or across an `await` or a `yield`. It is about the
+  two objects alone: lists held in two lists need a test of their own.
+
+  Such a function cannot be taken as a value (E5090), and an override, a lambda or a
+  generator is refused at the `append` itself, since its calls are not all known.
+
+  `for p in &self.pans { self.out.append(p); }` is accepted where `p` is not used after the
+  `append`.
+
+  A field nothing writes stays put whatever is called, and so does a field of an object
+  the call has no way to:
+
+  ```jac
+  obj Limits {
+      has most: int = 3;
+  }
+
+  obj Matcher {
+      has limits: Limits = Limits();
+  }
+
+  def tighten(matcher: Matcher) {
+      matcher.limits = Limits(most=1);
+  }
+
+  def scaled(matcher: &Matcher, scale: Callable[[int], int]) -> int {
+      limits: &Limits = &matcher.limits;
+      return scale(2) + limits.most;
+  }
+
+  with entry {
+      matcher = Matcher();
+      print(scaled(&matcher, lambda (n: int) -> int { return n * 5; }));
+      tighten(matcher);
+      print(scaled(&matcher, lambda (n: int) -> int { return n * 5; }));
+  }
+  ```
+
+  ```output
+  13
+  11
+  ```
+
+  `scale(2)` may run any function given as a `Callable`, but none of them has a `Matcher`.
+  Once one does, `scale(2)` is E1322:
+
+  ```jac
+  # expect: E1322
+  obj Limits {
+      has most: int = 3;
+  }
+
+  obj Matcher {
+      has limits: Limits = Limits();
+  }
+
+  def scaled(matcher: &Matcher, scale: Callable[[int], int]) -> int {
+      limits: &Limits = &matcher.limits;
+      return scale(2) + limits.most;
+  }
+
+  def main {
+      matcher = Matcher();
+      print(
+          scaled(
+              &matcher,
+              lambda (n: int) -> int {
+                  matcher.limits = Limits(most=1);
+                  return n;
+              },
+          ),
+      );
+  }
+
+  with entry {
+      main();
+  }
+  ```
+
+  A call reaches the objects it is given, its receiver among them, and whatever else its
+  code can get at: globals and statics, what a closure captures or keeps in a default,
+  the object of a bound method, what a generator, coroutine or task holds, the nodes,
+  edges and walkers of the graph, exceptions, and what was given to foreign code or made
+  a pointer. From each it reaches what the fields and items hold. This is judged by type
+  and over the whole program, even in modules this one does not import: a closure that
+  captures some `Matcher` counts as one that captures this one, a base class leads to its
+  subclasses, an interface to the classes that conform to it, and `any` or a type
+  parameter to every type it is given. A library other programs link against, and a
+  program of a `cpython` or JavaScript space, count every object as reached.
+
+  What a generator or a coroutine binds as `own` is not reached this way: only its own code
+  gets at the object, and one that is running [cannot be
+  resumed](generators.md#sending-values-in). What the object's fields share with others still
+  is, and so is the object itself where the generator captures it in a closure, or lends it to
+  what it binds, returns or gives to a call that can keep it.
+
+  A struct held in a struct lies in it, and a struct lent as `&mut`, or held by a local no closure
+  captures, is this function's alone while it runs. A call has no way to such a struct but what it
+  is given, so none is refused for a borrow of a struct inside it:
+
+  ```jac
+  struct Lane {
+      has marks: list[int] = [];
+  }
+
+  struct Lanes {
+      has ahead: Lane = Lane(),
+          back: Lane = Lane();
+  }
+
+  def relay(lanes: &mut Lanes, step: Callable[[int], int]) {
+      ahead = &mut lanes.ahead;
+      back = &mut lanes.back;
+      back.marks.append(step(1));
+      ahead.marks.append(step(2));
+  }
+
+  with entry {
+      lanes = Lanes();
+      relay(&mut lanes, lambda (n: int) -> int { return n * 5; });
+      print(lanes.ahead.marks, lanes.back.marks);
+  }
+  ```
+
+  ```output
+  [10] [5]
+  ```
+
+  A borrow that goes on into what the struct holds, such as `&lanes.back.marks`, reads through
+  the list the assignment releases, and is judged as above.
+
+  The same limit holds for a call whose writes are known: one that assigns `limits` only
+  on a `Matcher` it made itself leaves the borrow alone. A field `limits` of a class that is
+  neither a base nor a subclass of `Matcher` is another field, and assigning it changes
+  nothing here. A method
   no class of the program overrides is judged by its body. A builtin method
   that removes items (`pop`) writes them: the items of the container it is
   given, by that container's type. A borrow read through an item of another container
@@ -317,10 +694,21 @@ moves.
   or a parameter where the method it overrides does not is E1343, so a call is
   judged by the method its receiver's type names. A call of a method an
   interface requires lends what it is given.
+- **A result lends only what the function puts into it.** A type that owns a
+  closure may carry a borrow, but `def made(self: &Self, step: int) -> own
+  Watch { return Watch(lambda (k: int) -> int { return step * k; }); }` puts
+  none of its receiver into its result, so a call leaves the receiver free and
+  the result may leave the function that made it.
 - **A `&` parameter the function never names lends its result.** `static def
   of(base: ptr[T], count: int, owner: &mut V) -> Window[T]` makes its result
   from an address, which no rule follows: `owner` is there to say what the
-  address is within, so `owner` stays lent while the window is used.
+  address is within, so `owner` stays lent while the window is used. A
+  parameter given by value says the same where its type can hold a borrow:
+  after `words = tied(made, view)` of a `def tied[S, V](made: S, owner: V) -> S
+  { return made; }`, `words` borrows what `view` does, though `tied` returns only
+  its first argument. A
+  method that overrides another, or that an interface requires, takes its
+  parameters from there, so an unread one given by value lends nothing.
 - **A borrow can be declared before the branches that give it.** `seen: &Pin;`
   borrows nothing until `seen = &b.low;` runs. A read that some path reaches
   with nothing assigned is E1344. A `match` that covers every member of a sum
@@ -337,7 +725,60 @@ moves.
   Returning the same expression from a local owner or a temporary is
   rejected. A cast used by value still copies the struct.
 - **Borrows split by field**: while `&p.name` is held, `p.score` may be
-  written.
+  written, or lent to a call: `v = &mut p.items; bump(&mut p.score); v.append(1)`.
+  A method's receiver splits as an argument does where the field is a struct
+  held in place: with `reader = pair.full.reader();` in use,
+  `pair.spare.put(row)` is accepted. The fields of a `union` share their bytes,
+  so lending the second is E1302.
+  Longer places split in the same way while the owner alone holds what they
+  go through: `both(&mut p.one.half, &mut p.two.half)` is accepted where `one`
+  and `two` are structs or `own` fields. Where they are fields of an `obj`
+  type, both may hold one object, so the two places may be one, and the call
+  is E1302. `&mut p.one.half` beside `&mut p.two.spare` is accepted, as those
+  are two places of one object too.
+- **The same place of two objects may be one place.** Two parameters may be
+  given one object, so `both(&mut a.half, &mut b.half)` is E1302 where `a` and
+  `b` are of one `obj` type or of a type and one under it, and so is one of
+  them bound to a name while the other is lent. Writing `b.half.n` while
+  `&a.half` is used is E1321. The same goes for items of two lists,
+  and for `&mut a.items` beside a borrow of an item in `b.items`. Not
+  reported are a read of `b.half.n` while `&mut a.half` is used, and
+  a call given `&mut a.half` and `b` itself, which may change
+  `b.half`: keep the two objects apart there. The two
+  are apart where the objects are: one is an `own` value, they are of one generic
+  type at different type arguments (`Box[int]` and `Box[str]`), or each local
+  holds an object the function made or was given, and not the same one. A list
+  written out, a comprehension, `a + b` and `a[i:j]` make a list, as a
+  constructor call makes an object:
+
+  ```jac
+  struct Half {
+      has n: int = 0;
+  }
+
+  obj Box {
+      has half: Half = Half();
+  }
+
+  def both(a: &mut Half, b: &mut Half) -> int {
+      a.n = 1;
+      b.n = 2;
+      return a.n;
+  }
+
+  def beside_a_new_one(given: Box) -> int {
+      made = Box();
+      return both(&mut made.half, &mut given.half);
+  }
+
+  with entry {
+      print(beside_a_new_one(Box()));
+  }
+  ```
+
+  ```output
+  1
+  ```
 - **A borrow may walk through managed values**: `cur = &cur.next` in a
   loop, while another field of the managed root is written.
 - **A borrow read through another borrow is of what that one borrows.** With
@@ -357,8 +798,9 @@ moves.
   C, C++ or Rust function (a foreign function's parameter borrows for the
   call unless it is declared `own` or `lin`, or its interface gives it as a
   callable the library keeps: each function of a C++ library, a template's
-  instance among them, is foreign), to a function of another
-  space's module (what crosses is copied), and to `flow for v in &xs`, whose
+  instance among them, is foreign), to a function or a walker of another
+  space's module (what crosses is copied, and what comes back holds nothing
+  of it), and to `flow for v in &xs`, whose
   iterations are joined at its closing
   brace. Stored in a field, a global or a container, returned (unless the
   function declares its result a borrow), given by value to a parameter
@@ -378,10 +820,14 @@ moves.
   does, and its type is `Callable[[&Buffer], int]`; a lambda given where that
   type is wanted takes its unannotated parameter the same way. A call through
   a value of the type, `f(&b)` or `f(b)`, lends `b` for the call, and
-  `f(&mut b)` to a `Callable[[&mut Buffer], None]` lends it mutably (`f(&b)`
-  there is E1328). Storing the parameter beyond the call or returning it
+  `f(&mut b)` or `f(b)` to a `Callable[[&mut Buffer], None]` lends it mutably,
+  a struct too, so the call changes `b` itself (`f(&b)` there is E1328).
+  Storing the parameter beyond the call or returning it
   by value raises E1306. A function that takes its argument by value cannot
   satisfy this signature (E1053).
+- **A method taken as a value keeps its modes**: with `def by_name(self: &Self, other: &Held) -> int`,
+  `Held.by_name` is a `Callable[[&Held, &Held], int]` and `h.by_name` a `Callable[[&Held], int]`, so
+  either is given where a function of those modes is wanted.
 - **A function value takes a struct that holds a borrow, too**: with
   `struct Seen { has at: &Buffer; }`, `f(Seen(&b))` through a
   `Callable[[Seen], int]` lends `b` for the call. What the call returns may
@@ -400,7 +846,15 @@ moves.
   used, and `copied = turn(&mut dial)` is a copy.
 - **A shared borrow is not lent on mutably** (E1331): with `b: &Buffer`,
   `bump(&mut b)` and `bump(b)` to `def bump(b: &mut Buffer)` would change
-  what `b` was lent to read.
+  what `b` was lent to read. Nor does it give away an exclusive borrow it
+  leads to: with `struct Pen { has at: &mut Buffer; }`, a method that takes
+  `self: &Self` cannot return or yield `self.pen`, since two calls would
+  give two exclusive borrows of one buffer. Take `self: &mut Self`.
+  Giving `self.pen` to a parameter taken by value, keeping it in a list or
+  copying it in a closure gives it away too. A `match` that only reads what
+  the shared borrow leads to is a read: `match self.tray { case
+  Tray.Holding(pen): return pen.at.n; ... }` is accepted, and `pen` is a
+  shared borrow there.
 - **A native reference member keeps its own loan.** Suppose a class declares
   `has open: &mut Source;` where `Source` is a class imported from C++.
   Through `self: &Inputs`, a direct call such as `self.open.next()` can
@@ -439,18 +893,19 @@ moves.
   struct made inside a loop over a text made in the same turn, and used in
   that turn, is accepted. A text literal or a compile-time constant lives as
   long as the program, so a struct made of one carries nothing. A temporary
-  (`Cursor(src=&("ab" * n))`) ends with its statement: the struct is used where
-  it stands, or given to a call, and bound to a local it is E1323. So is a
-  module's `glob` that is not `comptime`, a text or an object, given to such a
+  (`Cursor(src=&("ab" * n))`) ends with its statement: the struct is used within
+  it, and bound to a local it is E1323. So is a
+  module's `glob` that can change, a text or an object, given to such a
   field by `&` or by name, or lent to a function or a generator whose result
   keeps it (`cursor_of(&shown)`): anything may assign a global, and nothing
-  bounds how long its value lives. A local is the remedy: `t = shown;` holds
+  bounds how long its value lives past the statement. A local is the remedy: `t = shown;` holds
   the value, and the struct borrows `t`. A field of a
   number or a `bool` (`has n: &int;`) holds a copy of the value, which nothing
   ends.
-- **A mutable borrow reaches storage**: `&mut x` of an `int` local is E1330,
-  since a scalar is copied. Lend what holds it (an object, a list, a struct
-  variable).
+- **A `&mut T` is the place of a T**, for every `T`: a number, a `bool`, a
+  `str`, a list, an object or a struct. With `at: &mut int`, reading `at` reads
+  the place, `at = 3` and `at += 1` store in it, and the caller's variable,
+  field or item changes ([A borrow of a place](#a-borrow-of-a-place)).
 - **A fixed array can be borrowed as a whole.** A parameter, local or result
   of type `&array[u8, 4]` reads the original array. A shared field can hold
   that borrow too. While the borrow is live the array cannot be changed.
@@ -458,6 +913,14 @@ moves.
   caller's elements or replaces the whole array. Assigning the result to
   an ordinary local makes an independent copy. The array must outlive every
   borrow. A field of type `&mut array[u8, 4]` remains unsupported (E5090).
+- **A function value whose result borrows what the value holds carries that borrow**: a closure that
+  returns a view of a local it captured, and a method read from its object
+  (`look = rack.view`, with `def view(self: &Self) -> View` or `-> &Shelf`), whose result borrows the
+  object the value holds. Such a value is held, called, given to a function and returned to who lent it as the
+  view itself is. Returned, or kept in a field, past the local it borrows it is E1306; made of an
+  object no name holds (`look = Rack().view`) it is E1323; and while what a call of it gave is
+  used, the local is not assigned (E1303), deleted, or left behind (E1304). A function value whose
+  result borrows nothing (`-> int`) holds its object by itself, and goes anywhere.
 - **A borrow of a struct is its place**: a local bound to `&mut p` and a
   function declared `-> &mut P` reach the struct they lend, and change it,
   rather than a copy ([Places](structs.md#places)).
@@ -476,15 +939,30 @@ moves.
   items are such iterators carries what they carry, and a generator
   expression inside a closure and a closure inside a generator expression
   are judged alike.
+- An owned value takes what it borrows along when it moves: into a generator
+  or a constructor, or out of a field (`steps = walk.steps`). An object with a
+  field declared `own Iterator[T]` or `own Callable[...]` carries what the
+  iterator or the closure borrows, and one bound `own` ends where its scope
+  does, as one that owns a value with a `__del__`: what only the closure still
+  holds ends then.
+  A field declared `own F`, for a type parameter `F`, does the same for the
+  closure or iterator it is given. So does the result of a function that takes
+  the closure as `own` and only puts it into the object it returns
+  (`def watch_of(seen: own Callable[[int], int]) -> own Watch { return
+  Watch(seen); }`). A function that keeps the closure anywhere else is still
+  refused a borrowing one (E1306).
+  The closure or iterator keeps those loans when it leaves the object again:
+  read out of the field (`seen = watch.seen`), or given back by a function or a
+  method that took the object as `own`. The object keeps them when it moves
+  into another one's `own` field.
 - **A type parameter's value may be borrowed**: `def larger[T: Measure](a:
   &T, b: &T)` lends what each call gives, and `def grow[T: Measure](a: &mut
   T)` reaches it: a class's object, or the struct a variable holds. A borrowed
   parameter of a type that is no type parameter, no `ptr[T]` and no reference, `n: &int`,
-  is E1159; lending `&mut` of a scalar to a `&mut T` is E1330 at the call,
-  as it is anywhere. When a generic class is copied for a scalar type,
-  a method that would return `&mut T` cannot be called or taken as a
-  value on that copy (E1330). Other methods remain available. On a copy
-  for a struct, the same method can still lend its field for mutation.
+  is E1159: take the number itself, or its place with `&mut int`. A method of a
+  generic struct that returns `&mut T` gives the place of the value for every
+  type the struct is used with
+  ([A borrow of a place](#a-borrow-of-a-place)).
 
 ```jac
 obj Player {
@@ -560,6 +1038,396 @@ In `rebound`, `t` is bound in both loops; the second `bump` changes `p`
 while no borrow of it that reaches there is used later: `x` is not used
 after the first loop, and `y` is made after the `bump`.
 
+### A borrow of a value made in place
+
+A value made in place, such as what a call gives, a list display or a text put together, has no
+name. It lives until its statement ends, and it may be borrowed for that long, wherever the borrow
+goes within the statement: to a parameter, through a call whose result borrows it, or into a
+struct, a tuple or a list given to a call.
+
+```jac
+struct Data {
+    has text: str = "",
+        n: int = 0;
+}
+
+def made(text: str) -> Data {
+    return Data(text=text, n=len(text));
+}
+
+def bump(d: &mut Data) -> int {
+    d.n += 1;
+    return d.n;
+}
+
+def shown(pair: tuple[&Data, int]) -> str {
+    return f"{pair[0].text} {pair[1]}";
+}
+
+with entry {
+    print(shown((&made("ab"), 1)));
+    print(bump(&mut made("abc")));
+}
+```
+
+```output
+ab 1
+4
+```
+
+- A borrow that is kept past the statement is E1323: one a local declared `&T` names, one held by
+  a struct, a tuple or a list that a local, a field or a container is given, and one a function
+  returns. `t: tuple[&Data, int] = (&made("ab"), 1);` is refused. Bind the value to a local first and
+  borrow the local.
+- A plain slice, an item of a `str` and what a class's `__getitem__` returns by value are made in
+  place too: a borrow of `rows[1:]`, with a `bytearray` or a tuple, is refused where it is kept. A
+  list's `&rows[1:]` is a [span](collections.md#spans), which borrows the list itself.
+- A module's `glob` is kept for as long as the program runs, so what it begins with may borrow only
+  what lasts as long: a [`glob:priv` its module only reads](#a-borrow-of-a-global), or another
+  `glob`'s own storage, which is a struct held by the `glob` or a
+  struct or an array inside that one. `glob view: Held = Held(&kept);`, of a struct `Held` with a field
+  `at: &Data`, is accepted
+  where `kept` is a `glob` of type `Data`, and `view` sees what `kept` is changed to. A value made
+  in place, an item of a list and a field of an object are E1323 there.
+- The statement is the one the value is made in. The test of an `if` or a `while` is a statement
+  of its own, what the header of a `for`, a `with` or a `match` makes lives until that whole
+  statement ends, and what a comprehension's item makes ends with its turn, as
+  [Memory](memory.md) sets out.
+- `&mut` of a struct made in place lends the copy the call gave, which is read by nothing else
+  once the statement ends. So does calling on it a method that declares `self: &mut Self`, or one
+  that changes it and gives back a borrow of it (`-> &mut Self`), as the calls of a builder do:
+  `Tally().add(1).add(2).total()`. Assigning a field of it (`made("ab").n = 1`), or calling a
+  method that changes it and declares neither, is E1504, for nothing could see the change.
+- A number, a `bool` or a pointer computed in place has no storage a `&mut` could name: `&mut (n +
+  1)` is E1330. Given without `&mut` to a `&mut int` parameter, it is held for the call.
+- What a struct made in place borrows is not the struct's own, so a result that borrows only that
+  may be kept. `Edit(to=&mut rows).place()`, where `place` returns `&mut self.to` of a field
+  `to: &mut list[int]`, lends `rows`, and not the `Edit`, so it may be returned where a borrow of
+  `rows` may.
+- A result kept by count is no borrow. `rows = first(&made())`, where `first` gives `&list[int]`
+  and `rows` has no ownership mark, holds the list itself, so it is accepted.
+
+### A borrow of a place
+
+A `&mut T` parameter or local is the place of a `T`: the variable, field or
+item it was lent. This holds for a number, a `bool`, a `str`, a list or an
+object as it does for a struct.
+
+```jac
+import from jaclang.ownership { swap }
+
+obj Player {
+    has name: str = "",
+        score: int = 0;
+}
+
+def raise_by(at: &mut int, n: int) {
+    at += n;
+}
+
+def put[T](at: &mut T, v: T) {
+    at = v;
+}
+
+with entry {
+    p = Player(name="Ada");
+    raise_by(&mut p.score, 5);
+    put(&mut p.name, "Bea");
+    print(p);
+    counts = [1, 2, 3];
+    raise_by(&mut counts[1], 10);
+    print(counts);
+    (a, b) = (1, 2);
+    at = &mut a;
+    at = 10;
+    at = &mut b;
+    at = 20;
+    print(a, b);
+    swap(&mut a, &mut p.score);
+    print(a, p.score);
+}
+```
+
+```output
+Player(name='Bea', score=5)
+[1, 12, 3]
+10 20
+5 10
+```
+
+- `at = value` stores in the place. `at = &mut other` lends `at` another
+  place, and `at = &mut a if early else &mut b` the one chosen, as does a `do`
+  block that gives a `&mut`. `kept = at` copies what the place holds.
+- Every way to assign the name stores in the place: an unpacking,
+  `kept = at = value`, `at := value`, the target of a `for`, and the name after
+  `as` in a `with` or a `match`. `for at in [1, 2]` leaves 2 in it.
+- What is stored stays where the place is, so a `value` that carries a borrow
+  is held to that: `at = View(&local)` in a function that is lent `at` is
+  E1306, and in the function that owns the place, what `value` borrows is not
+  changed while the place is read (E1303).
+- A list, a dict or an object is reached two ways: `at.append(1)` changes the
+  list the place holds, and `at = [1]` puts another list there. Other names of
+  the first list keep it.
+- `&mut at` lends the place on. A closure that captures `at` stores in it.
+- `at: &mut (T | None)` is the place of an optional, and of a union likewise:
+  `at = None` stores in it. Once a test finds a value there, `&mut at` may be
+  given where a `&mut T` is taken: after `if count is not None`,
+  `raise_by(&mut count, 1)` changes the number inside. Where no type is asked,
+  as in `at = &mut count`, it is the place of the optional whatever it holds.
+- What may be lent is a local, a parameter, a field, a `glob`, an item of a
+  list, of an `array` or of a `ptr`, the value a dict holds for a key, and
+  another `&mut`. A temporary may be lent too; what is stored in it is dropped
+  after the call.
+- **The value of a dict is a place while its key is there**: after
+  `at = &mut counts["wren"]`, `at += 1` changes the dict, which is lent for as
+  long as `at` is used, so `counts["crow"] = 1` before that is E1302. A key the
+  dict does not have is a `KeyError` where it is lent, and adds nothing.
+- A name declared `&mut T` is lent the place its value names, with or without
+  `&mut`: `at: &mut int = counts["wren"]` is `at = &mut counts["wren"]`.
+- **A name declared alone is lent no place yet**: after `at: &mut int;`, the first
+  `at = &mut count` lends it one, in a branch too. `(at, n) = (1, 2)` stores in the place, so
+  before that it is E1344.
+- `at = &mut named`, where `named` is a `&mut` itself, lends the place `named` names, so `at` may
+  outlive `named`, and a tuple or an object it is read out of. It is E1304 where the value itself
+  ends first.
+- One place is lent to one `&mut` at a time: `both(&mut p.x, &mut p.x)` is
+  E1302, and so is `grow(&p.rows, &mut p.rows[0])`. A part of what an `imm`
+  name froze is not lent (E1309), nor a part of what is lent by `&` (E1331).
+- **A receiver is lent its place where the type is no object**: in
+  `impl str(Sink)`, a method declared `self: &mut Self` writes the caller's
+  text. `self` is a keyword and is not assigned, so bind it first:
+  `at = &mut self; at += text;`. `Sink.write(&mut text, "a")` lends it the same.
+- **Some places cannot take a whole value**, and lending one to a function
+  that may store one, or storing one through a name that was lent it, is E1347:
+  an `own` name that is also given on, returned or captured, an `own` parameter,
+  a `glob` or a dict's value
+  of a narrow number, such as `i32` or `f32`, which is kept in a wider word
+  (`counts["wren"] += 1` stores one), and a place declared `T` where an
+  `at: &mut (T | None)` may store a `None`. A function that only
+  reads the number, or changes the object, takes them.
+- **An `own` local takes a whole value** where nothing else is done with its
+  ownership: the store ends the old value, and the scope's end lets go of what the
+  local holds then. That value may be one the function took from somewhere
+  else, which is why such a local cannot be given on (E1347).
+- **A generator and a coroutine keep the place** that a parameter declared `&mut T` is
+  lent, until their last use: after `steps = stepped(&mut n)`, `n = 5` is E1302 while
+  `steps` is used later.
+- A CPython or JavaScript space has no places, so a store of a whole value through a
+  `&mut str`, list or object is E5090 there, and a `&mut` of a number is E1159.
+- A borrow of a place that may be absent is `&mut T | None`:
+  [A borrow that may be absent](#a-borrow-that-may-be-absent).
+- **A task is lent the place too**: `t = flow raise_by(&mut n, 5)` stores in
+  `n`, which is held until `wait t`.
+
+**A result may be a place too.** `-> &mut T` gives the place of a part of what
+the function was lent, and the call is a name for it:
+
+```jac
+struct Page {
+    has lines: int = 0,
+        title: str = "";
+
+    def count(self: &mut Self) -> &mut int {
+        return &mut self.lines;
+    }
+}
+
+def larger(a: &mut int, b: &mut int) -> &mut int {
+    return a if a > b else b;
+}
+
+def raise_by(at: &mut int, by_much: int) {
+    at += by_much;
+}
+
+with entry {
+    page = Page(title="one");
+    at: &mut int = page.count();
+    at = 5;
+    raise_by(page.count(), 2);
+    lines = page.count();
+    lines += 100;
+    print(page, lines);
+    low = 3;
+    high = 9;
+    top: &mut int = larger(&mut low, &mut high);
+    top = 0;
+    print(low, high);
+}
+```
+
+```output
+Page(lines=7, title='one') 107
+3 0
+```
+
+- A `&mut` name bound to the call stores through it, and an argument lends it
+  on. Anywhere else the call is read as the value the place holds, so
+  `lines = page.count()` is a copy.
+- The place is a part of a `&` or `&mut` parameter, a `glob`, or another
+  `&mut` the function was given. A place of a local, or of a parameter given by
+  value, is E1306.
+- What the place is a part of is lent for as long as the name is used: a second
+  one, or a new value for the owner, is E1302. A place of a value made in
+  place ends with the statement: `at: &mut int = Page().count()` is E1323.
+- A method that gives `-> &mut Self` of an object gives the object. It is no
+  place to store another object in, and a store through it raises `TypeError`.
+- A CPython or JavaScript space has no place of a number, so there `-> &mut int`
+  is E1330.
+
+**A field may keep a place.** `has at: &mut T` keeps the place its object is made
+with, for every `T`, and reads and writes go to that place:
+
+```jac
+struct Dial {
+    has at: &mut int;
+
+    def turn(self: &mut Self, by_much: int) {
+        self.at += by_much;
+    }
+}
+
+def dial_of(at: &mut int) -> Dial {
+    return Dial(at);
+}
+
+with entry {
+    low = 1;
+    high = 10;
+    dial = Dial(&mut low);
+    dial.turn(4);
+    dial.at = dial.at * 2;
+    dial.at = &mut high;
+    dial.at = 0;
+    print(low, high);
+    rows = [1, 2, 3];
+    middle = dial_of(rows[1]);
+    middle.turn(40);
+    print(rows);
+}
+```
+
+```output
+10 0
+[1, 42, 3]
+```
+
+- `dial.at = value` stores in the place, and `take(dial.at)` and
+  `swap(&mut a.at, &mut b.at)` exchange what the places hold. `dial.at = &mut
+  other`, or a call that gives a `&mut`, points the field at another place. In
+  `init`, the first assignment gives the field its place: `self.at = at`.
+- `&mut dial.at` lends the place on, and so does the field given where a
+  `&mut T` is taken.
+- The object is a borrower ([A struct that holds a
+  borrow](#a-struct-that-holds-a-borrow)). What the place is a part of outlives
+  it: a place of a local, or of a parameter given by value, is E1306 once the
+  object is returned or kept, and a place of a value made in place is E1323
+  once the object outlives the statement. While the object
+  is used, a second borrow of the place or a new value for its owner is E1302,
+  and a write of a field it goes through, on an alias, is E1321.
+- A function that stores in a field of one parameter a place of another keeps
+  it, so the caller is held to the same: after `aim(&mut dial, &mut n)`, `dial`
+  borrows `n`.
+- A `glob` of a narrow number, such as `glob low: i32 = 0`, has no place to
+  keep, so lending it to a `has at: &mut i32` is E1330.
+- A field given an object that no variable, field or item holds, such as `self`
+  in `return Pen(self)`, is that object: its fields are changed through it, and a class
+  that stores a whole new object in the field is E1347.
+- A generic class with such a field is compiled for each type it is made of.
+- A field may be absent: `has at: &mut T | None = None` is None or a place, as
+  [any borrow that may be absent](#a-borrow-that-may-be-absent) is. It is pointed
+  at another by `x.at = &mut other` and at nothing by `x.at = None`.
+- An item of a list or a tuple, or a value of a dict, may be a place too:
+  [A place as an item](#a-place-as-an-item).
+- A CPython or JavaScript space has no place of a number, so there a field
+  declared `&mut int` is E1330.
+
+### A borrow that may be absent
+
+`&T | None` is a borrow of a `T` or None, and `&mut T | None` is a place of a
+`T` or None. A parameter, a name, a field, an item and a result may be
+declared so.
+
+```jac
+struct Seat {
+    has row: int = 0,
+        taken: bool = False;
+}
+
+def free_seat(seats: &mut list[Seat], row: int) -> &mut Seat | None {
+    for seat in &mut seats {
+        if seat.row == row and not seat.taken {
+            return seat;
+        }
+    }
+    return None;
+}
+
+def row_of(seat: &Seat | None) -> int {
+    return seat.row if seat is not None else -1;
+}
+
+def count_up(at: &mut int | None) {
+    if at is not None {
+        at += 1;
+    }
+}
+
+with entry {
+    seats = [Seat(1, True), Seat(2), Seat(2)];
+    seat = free_seat(&mut seats, 2);
+    if seat is not None {
+        seat.taken = True;
+    }
+    print(free_seat(&mut seats, 1) is None, seats[1].taken);
+    best: &Seat | None = None;
+    print(row_of(best));
+    best = &seats[2];
+    print(row_of(best));
+    found: int | None = 3;
+    count_up(&mut found);
+    count_up(None);
+    print(found);
+}
+```
+
+```output
+True True
+-1
+2
+4
+```
+
+- **`&mut T | None` and `&mut (T | None)` are two types.** The first may hold no
+  place: `at = None` leaves it none, and nothing is stored. The second is always the
+  place of an optional, and `at = None` stores None in it. The first is written
+  without parentheses around the borrow (E1348).
+- **Test it, then use it as a `&T` or a `&mut T`.** After `if at is not None`, `at += 1`
+  and `at = 5` store in the place, and `&mut at` lends it on. Without the
+  test, a read or a store raises where the borrow is absent:
+  AttributeError for a field or a method, TypeError for a whole value.
+- `at = &mut other` points the name at another place. `kept = at` copies the
+  value, or None.
+- Nothing is stored through a `&T | None`, so an assignment always points it at what
+  is given: `best = seat` is `best = &seat`, whether `seat` is a value or a borrow.
+- Through a `&mut T | None`, `at = value` stores the value. What points it elsewhere
+  is `&mut other`, None, or another `&mut T | None`. A bare `at = other`, where `other`
+  is a `&mut T`, is refused (E1328): write `&mut other`.
+- What is given to one is a borrow (`&mut n`), None, or an optional, `&mut found`
+  where `found: int | None`, which lends the place of the value that is there and
+  is None where none is.
+- It is held to all that a borrow is, by the same codes: what it borrows is not
+  changed while it is used (E1302, E1303), it outlives none of it (E1304, E1306, E1323),
+  and an `own` name takes a whole value only where it is a local that is not given on (E1347).
+- An object of a class that derives from `T` is lent to a `&mut T | None` as it is to a
+  `&mut T`, and so is a `&mut` of such a class, or one that may be absent. Its methods
+  and fields are changed through it. A function that stores a whole `T` is not lent one
+  (E1347), for the place holds the derived class.
+- A generator and a coroutine keep the place that a `&mut T | None` gives them, so it
+  is lent until their last use.
+- A CPython or JavaScript space has no places, so a store of a whole value through a
+  `&mut T | None` is E5090 there. A change of the object it borrows is not.
+
 ### Reference loops
 
 `for x in &xs` lends each element shared and `for m in &mut xs` lends each
@@ -567,6 +1435,25 @@ mutably, so a write through `m` changes the list's element. The list
 cannot grow while it is lent mutably (E1302). For a list of
 [structs](structs.md) the loop variable is the element itself; see
 [Packed lists](packed-lists.md).
+
+Through `&mut`, `m` is [the place of the item](#a-borrow-of-a-place), whatever
+its type: `m += 1` over a list of numbers and `m = Buffer()` over a list of
+objects store in the list. An `array` is walked in the same way. The name is
+the loop's: read after the loop, it is E1344, and an assignment there makes
+another variable. A variable that holds a value already can't be that name
+(E1452). A CPython or JavaScript space lends the value and not its
+place, so there a loop over numbers is E1330.
+
+`enumerate`, `zip`, `reversed` and `iter` give the places on: in `for (i, n) in
+enumerate(&mut xs)` and `for (a, b) in zip(&mut xs, &ys)`, `n` and `a` are items of
+`xs`, which is lent for as long as the iterator is used. Any other function that
+would read `&mut xs` as an iterable (`sorted`, `list`, `sum`), and a `&mut` of a set
+or of a dict's view, is E5090: what it gave would be a copy, and the store lost.
+
+A comprehension's clause lends as the statement does, and so does a generator
+expression's: `[bump(&mut m) for m in &mut xs]` changes the elements of `xs`, and
+the list it gives holds the values. `xs` is lent until the comprehension ends,
+or for as long as the generator, or a borrow in the result, is used.
 
 What borrows the variable of `for x in &xs` borrows `xs`. A function that is
 lent the list may return `x` as a `&` result, or a struct that keeps a borrow
@@ -591,12 +1478,66 @@ with entry {
         m.n = m.n * 10;
     }
     print(t, [x.n for x in xs]);
+    counts = [1, 2, 3];
+    for n in &mut counts {
+        n *= 2;
+    }
+    print(counts);
 }
 ```
 
 ```output
 6 [10, 20, 30]
+[2, 4, 6]
 ```
+
+### A borrow of a global
+
+A `glob:priv` with a value of its own that its module only reads lasts as long as the
+program, and so does a borrow of it. It may be returned, kept in a struct, a list or
+another global, and held by a closure.
+
+```jac
+obj Table {
+    has names: list[str];
+
+    def at(self: &Self, i: int) -> str {
+        return self.names[i];
+    }
+}
+
+glob:priv table: Table = Table(names=["one", "two"]);
+
+def shared -> &Table {
+    return &table;
+}
+
+with entry {
+    held: list[&Table] = [shared(), &table];
+    print(held[0].at(0), held[1].at(1));
+}
+```
+
+```output
+one two
+```
+
+The module only reads it when every use of the name, in the module's own file, its
+annexes and its tests, is one of two: under `&` (`&table`, or `&table.names`, a field
+reached through it), or as the receiver of a method declared `self: &Self`. Assigning it,
+deleting it, lending it by `&mut`, calling a method that may change it, or giving it or a
+field of it by value makes it a global that can change, whose borrow is E1323 past its
+statement. So is a `glob` that is not private, and one that is thread local.
+
+What a borrow reaches through an object is under the usual rule, since that object may have
+other names. `table` above was made by its class where it is declared, so no other name
+holds it, and `&table.names` lasts too. `glob:priv found: Table = made_elsewhere();` may be
+held by another name: `&found` lasts, and `&found.names` is E1323. A borrow made from a
+lasting one in a function (`part = shared().view()`) may be used there, where a call that may
+write a field it reads through is E1322, and is E1323 when it is kept past the function.
+
+A borrow says nothing about threads. Giving one to a thread needs a type that threads may
+share, as any borrow does (E1308).
 
 ### Interior mutability
 
@@ -657,6 +1598,12 @@ restrictions as for other shared writes apply to `@reads` and parallel
 work. An object containing such a cell cannot be frozen with `imm`
 (E1311).
 
+A struct or a sum that holds such a cell, at any depth, is one place that every use of
+its name reaches. A function a thread or a task runs, and the body of a parallel
+`flow for`, may not use one held by a global or by a local outside it (E1308).
+An argument is a copy, so `flow work(sample)` gives the task a cell of its own.
+Threads that change one value share it by a `threading.Shared` or an atomic.
+
 ### Pointers
 
 A pointer is not followed: a `ptr[T]` is an address, as C has it, and the rules
@@ -671,6 +1618,13 @@ whatever function takes it, Jac's or foreign: the owner may be moved once the
 call returns. Only a Jac function that returns the pointer it was given, or one
 computed from it, and stores it nowhere gives the loan on: its result is a loan
 of the same object.
+
+What a method reaches through a pointer counts as its receiver's own where the
+receiver is an `own` local. Two owners whose methods each lend a place through a
+pointer (a guard's, through the cell its pool holds) may therefore both be lent
+mutably at once: that the two places differ is for the code that made the
+pointers to see to. Through a field that holds a reference, two owners may reach
+one object, and lending it mutably from both is E1302.
 
 What else a function does with a pointer it was given is not followed. One that
 stores it where it outlives the call has made C's mistake, and nothing refuses
@@ -712,7 +1666,9 @@ struct Bucket {
     has at: ptr[Row];
 
     def row(self: &Self) -> &Row {
-        return &self.at[0];
+        unsafe {
+            return &self.at[0];
+        }
     }
 }
 
@@ -720,7 +1676,7 @@ obj Table {
     has rows: ptr[Row];
 
     def bucket(self: &Self, i: int) -> Bucket {
-        return Bucket(at=self.rows + i);
+        return unsafe { Bucket(at=self.rows + i) };
     }
 
     def get(self: &Self, i: int) -> &Row {
@@ -731,7 +1687,9 @@ obj Table {
 
 with entry {
     t = Table(rows=ptr[Row](malloc(2 * sizeof(Row))));
-    t.rows[1] = Row(n=7);
+    unsafe {
+        t.rows[1] = Row(n=7);
+    }
     print(t.get(1).n);
 }
 ```
@@ -745,7 +1703,10 @@ neither moved nor ended (E1304), and it does not leave a function that owns `t` 
 A pointer made with `addressof(x)` lends `x`: `&addressof(x)[0]` of a local `x` is not returned
 (E1306), and a second `&mut` of `x` beside it is E1302. A function that
 borrows through a `ptr` parameter (`def row_at(p: ptr[Row]) -> &Row { return &p[0]; }`) lends its
-caller what the caller made that pointer from. A pointer that comes from a number, from `malloc`, or
+caller what the caller made that pointer from. Such a borrow reads through the fields the
+pointer's address went through, so a call that may write one of them is E1322 while it lives. The
+item of a pointer is written only by an assignment to it that the program makes (`p[0] = v`), not
+by an unknown call as such. A pointer that comes from a number, from `malloc`, or
 out of memory another pointer reaches was made from no place, so a borrow through it is a loan of
 nothing: how long that memory lasts is the program's to know, as it is for the pointer.
 
@@ -792,7 +1753,29 @@ keeps what `v` borrows when `T` is given a type that carries, `list[Seen]` or `t
 as much as `Seen`, and keeps nothing of a number. `swap(&mut a, &mut b)` keeps in each place what
 the other's value borrows.
 
-A method of an `obj` keeps a borrow in `self` in the same way. A call is judged by the method its
+Memory a pointer names outlives every borrow a function has, so a value put there (`p.put(v)`) is
+kept beyond the call. A function that puts a parameter's value there
+(`def shelve[T](v: own T) -> ptr[T] { p = slot_of[T](); p.put(v); return p; }`), or gives it on to
+one that does, says so to its callers. A call is judged by what its argument borrows:
+
+| Argument of `shelve` | |
+|---|---|
+| A value that borrows nothing | Accepted |
+| `Sight(of=&TABLE)`, of a `comptime` constant | Accepted: a constant never ends |
+| `Sight(of=&xs)`, of a local or a `&` parameter | E1306 at the call |
+| `Sight(of=&rows)`, of a global that can change | E1323 at the call |
+| `Sight(of=&[1, 2])`, of a value made in place | E1323 at the call |
+
+What a function puts there may have come out of a parameter it only borrows, such as a field's
+value or what a closure in a field gives (`def fill(source: &Maker) -> ptr[Sight] { return
+shelve(source.make()); }`): the call is then judged by what the argument holds, and not by the argument
+itself.
+
+What such a value borrowed is not known when it is read back (`p.take()`), and need not be: it
+borrows nothing that ends.
+
+A method of an `obj`, an operator's method among them, keeps a borrow in `self` in the same way,
+and a constructor one in the object it makes or in another parameter. A call is judged by the method its
 receiver's type names, so an override that keeps what the base's method does not is E1345, and so
 is a method inherited beside another base's of the same name. A method that is called through an
 interface does not say what it keeps: its body is judged as any other's, and a store there is
@@ -942,6 +1925,10 @@ is bound from carries, by the same rule:
 - an owner matched by name (`match p` of `p: own Thing`) is lent shared to
   the statement: moved, deleted or replaced while a name bound from it is
   read after, it is E1304 or E1303, as with `x = &p`.
+
+A name that several cases bind reads in each what that case binds:
+`case Many(xs) if len(xs) == 0` and `case Many(xs)` after it both lend from the
+subject, and the second may return `&xs[:]` where the subject may be returned.
 
 ```jac
 obj Thing {
@@ -1258,6 +2245,12 @@ generator holds its loan for the loop. A generator's body is checked as any
 function's: a borrow held across a `yield` stays held, of a struct or a fixed
 array as of anything else, and moving its owner meanwhile is E1304.
 
+A generator, a coroutine or a `with` over a struct keeps what holds the struct:
+the object whose field it is, or the storage of the list or dict it is an item
+of. `for step in shelf.label.steps()` goes on over the same label when the loop
+gives `shelf` another object, and a call lent `shelf.label` reads it to its end
+even if the call empties the list `shelf` came from.
+
 ```jac
 obj Spot {
     has x: float = 0.0;
@@ -1328,6 +2321,51 @@ another iterable's items the same way, only what the generator was lent. A
 generator that yields a borrow of its own local, or a closure over its own
 owner, by `yield` or by `yield from`, is E1306: the local ends with the
 generator, and an item taken from it would outlive it.
+
+A generator may yield the borrows themselves: `Iterator[&T]` gives what it is
+lent, and `Iterator[&mut T]` gives [places](#a-borrow-of-a-place). A loop's
+name is then the borrow, and a name assigned from `next` a value, unless it is
+declared `&T`, as with [an item of a list](#a-borrow-as-an-item):
+
+```jac
+struct Bird {
+    has n: int = 0;
+}
+
+def past(birds: &list[Bird], least: int) -> Iterator[&Bird] {
+    for bird in &birds {
+        if bird.n > least {
+            yield bird;
+        }
+    }
+}
+
+def places(birds: &mut list[Bird]) -> Iterator[&mut Bird] {
+    for bird in &mut birds {
+        yield bird;
+    }
+}
+
+with entry {
+    birds = [Bird(n=1), Bird(n=2), Bird(n=3)];
+    for bird in places(&mut birds) {
+        bird = Bird(n=bird.n * 10);  # stores in the list
+    }
+    first: &Bird = next(past(&birds, 10));  # the borrow
+    print(first.n, [bird.n for bird in past(&birds, 0)]);
+    odd: Iterator[&Bird] = (bird for bird in &birds if bird.n != 20);
+    print(sum([bird.n for bird in odd]));
+}
+```
+
+```output
+20 [10, 20, 30]
+40
+```
+
+A generator expression and `iter(&birds)` give borrows where an iterator of
+borrows is declared, and values elsewhere. What `yield from` gives on is copied
+where the generator yields values. An `AsyncIterator` of borrows is E5090.
 
 ```jac
 struct Cursor {
@@ -1651,6 +2689,11 @@ lending it as `&mut` is E1331. Assigning `r.item = &another;` on a writable
 until its last use, including a borrow held in a later field or stored
 through another name for the same object.
 
+A borrow of a pointer, `&ptr[T]`, lends the address: the pointer is held to its owner's
+loan, and what it points at may be written, whether the pointer is a parameter, a local
+that a call's result is bound to, or a field. A pointer inside a struct that is itself lent by `&` is
+read only, with all the struct reaches: with `room: &Room`, `room.at[0] = v` is E1320.
+
 A field may borrow a pointer, `has base: &ptr[T];`, so that a struct over memory another
 value owns is held to that value's loan. A static function takes the owner beside the
 pointer and returns the struct, which then carries both loans:
@@ -1670,7 +2713,9 @@ impl Window.over[V](base: &ptr[T], count: int, owner: &mut V) -> Window[T] {
 
 impl Window.fill(item: T) {
     for i in range(self.count) {
-        self.base[i] = item;
+        unsafe {
+            self.base[i] = item;
+        }
     }
 }
 
@@ -1732,16 +2777,21 @@ with entry {
 ```
 
 An object is one place its names share, so a field that borrows an object
-only takes borrows: a fresh object, which ends with its statement, is E1323.
+only takes borrows: a fresh object, which ends with its statement, is E1323
+where the object that borrows it is kept.
 A copy of a struct with a `&mut` field borrows from the struct it was copied
 from: `m = l; m.b.n = 1; l.b.n = 2;` is accepted, and using `l` while `m` is
 used later is E1302, as is one struct put twice in a list or another struct
 (`[l, l]`).
+A struct whose fields borrow only with `&` may be copied freely: given to
+another struct's field or put into a tuple or a list, the copy borrows what the
+struct does and not the name it came from. After `walk = Walk(reader=reader);`,
+`reader` may be given another value while `walk` is used.
 
 A place that would hold a borrow of a struct as a copy of the value, where a
-write through it would change the copy, is not built yet (E5090): a `&`
-or `&mut` of a struct as a list's, a set's or a dict's item, a tuple's item, in
-a union or an optional, in an `any`, or as a type argument (`Box[&mut Gauge]`). Nor is a struct's
+write through it would change the copy, is not built yet (E5090): a `&mut` of
+a struct as a list's, a set's or a dict's item or a tuple's item, and a `&` or
+`&mut` of one in a union or an optional, or in an `any`. Nor is a struct's
 field that borrows a function (`has f: &Callable[[], int];`): a struct holds a function as a
 [C function pointer](structs.md#c-function-pointers), and not as the closure it would be lent
 (E5090); an object's field may (`obj Keeps { has f: &Callable[[], int]; }`). Natively and on wasm32 the field is the
@@ -1881,7 +2931,8 @@ parameters, a field `bufs: list[&Buf]` grown by a callee lent the owner, and a l
 and walked are each held no longer than their lenders (E1304 where the owner ends first, E1306
 where the list is returned or kept past it). An item read from one is the value it borrows
 (`xs[0].n`, `for b in xs`). A display takes the declared type: `ds: dict[str, &Buf] = {"a": p}`
-and `ss: set[&Tag] = {p}` hold borrows as `xs: list[&Buf] = [p]` does. A `list[Buf]` is given or assigned where a `list[&Buf]` is declared
+and `ss: set[&Tag] = {p}` hold borrows as `xs: list[&Buf] = [p]` does, and with no type declared
+`{"a": &p}` and `[&p]` do too. A `list[Buf]` is given or assigned where a `list[&Buf]` is declared
 (its values are lent); a `list[&Buf]` given or assigned where a `list[Buf]` is declared is
 E1306. A generic over each is two instances (`first(xs)` is `first[&Buf]`).
 
@@ -1939,6 +2990,207 @@ def moved_while_held {
 }
 ```
 
+### A borrow as an item
+
+The item of a list, a dict's values, a set, a `frozenset` or a tuple may be
+declared `&T`, as a field may. The container then holds what it is lent, and
+no copy of it. An item given by name is lent as one given by `&` is.
+
+```jac
+struct Bird {
+    has n: int = 0,
+        name: str = "";
+}
+
+def loudest(birds: list[&Bird]) -> &Bird {
+    found: &Bird = birds[0];
+    for bird in birds {
+        if bird.n > found.n {
+            found = &bird;
+        }
+    }
+    return found;
+}
+
+def beside(bird: &Bird) -> tuple[&Bird, int] {
+    return (bird, bird.n);
+}
+
+with entry {
+    (wren, crow) = (Bird(n=2, name="wren"), Bird(n=9, name="crow"));
+    birds: list[&Bird] = [&wren];
+    birds.append(&crow);
+    print(loudest(birds).name, len(birds));
+    by_name: dict[str, &Bird] = {"wren": &wren};
+    print(by_name["wren"].n);
+    (seen, n) = beside(&crow);
+    print(seen.name, n);
+    for bird in birds {
+        print(bird.name);  # bird is the borrow the list holds
+    }
+    copied = birds[0];  # a Bird of its own
+    kept: &Bird = birds[0];  # the borrow the list holds
+    print(kept.n);
+    wren.n = 5;
+    print(copied.n, wren.n);
+}
+```
+
+```output
+crow 2
+2
+crow 9
+wren
+crow
+2
+2 5
+```
+
+- **A name that a loop, a comprehension, an unpacking or a `match` binds is the
+  borrow; an assigned name is a value.** `for bird in birds` and `(seen, n) =
+  beside(&crow)` copy nothing, and what they bind is read and not written: a
+  store through it is E1320, and an assignment to it E1331. `copied = birds[0]`
+  copies the struct, as `copied = holder.bird` does where `bird` is a field
+  declared `&Bird`. Declare the name `&Bird` to keep the borrow.
+- **The container borrows what its items borrow** until its last use.
+  `wren.n = 5` while `birds` is used later is E1303, `return birds` where
+  `wren` is a local is E1306, and so is keeping `&wren` in a list that the
+  caller lent. `append`, `insert`, `extend`, `+=`, `|`, `setdefault` and
+  `birds[0] = &wren` add what they are given, and nothing takes a borrow away
+  again: not `pop`, `clear` or `del`. What is taken out of the container
+  (`next`, `pop`, `max`, a slice, `list(birds)`) borrows as the container does,
+  and so does what `*` or `**` takes: `[*birds]`, `(first, *others) = birds`, and
+  what a call keeps of `f(*birds)`.
+- `list[Bird]` and `list[&Bird]` are two types, and neither is given where the
+  other is taken (E1001). A literal without a declared type holds what its items
+  are written as: `birds = [&wren, &crow]` is a `list[&Bird]`, `(&wren, 1)` a
+  `tuple[&Bird, int]`, and `[wren, crow]` holds copies. A borrow beside a value,
+  `[&wren, crow]`, is E5090.
+- Items compare, hash and print as the values they borrow do.
+- A value made in place is an item until its statement ends:
+  `loudest([&Bird(n=1), &crow]).n` is accepted, and a list with a name that
+  holds one is E1323.
+- `&T` of an object, a list, a text or a number is the value itself, held as an
+  item of type `T` is: a copy of the container, or a name for the item, goes on
+  holding the object. An object that ends with its scope (an `own` or `lin` local)
+  is not kept by what holds it, so what was read out of the container borrows it
+  still: with `wren: own Wren` and `birds = [&wren]`, `return [birds[0]]` is E1306,
+  as is storing `birds[0]` where the caller or a global keeps it, and moving `wren`
+  while a list made from `birds` is used later is E1304.
+- An item may be [absent](#a-borrow-that-may-be-absent): `list[&Bird | None]`,
+  `dict[str, &mut int | None]`.
+- **What picks or passes on a list's items gives borrows of them** where a borrow is
+  asked for by a declared type, a parameter or a result: `max`, `min`, `next`, `sorted`,
+  `list`, `iter`, `reversed`, `filter`, `enumerate` and `zip`. With `birds: list[Bird]`,
+  `best: &Bird = max(birds, key=size)` and `few: list[&Bird] = sorted(&birds, key=size)`
+  hold birds of the list, which is not changed while they are used (E1303). Without the
+  `&Bird` they hold copies. `max` and `next` give a `&Bird | None` with `None` as their
+  default. A loop over `enumerate(&birds)` or `zip(&birds, &names)` lends each item, as
+  one over `&birds` does.
+
+#### A borrow as a type argument
+
+A type parameter stands for a borrow where the call's type arguments say `&T`, and an
+iterator, a generator and an `Iterable` give borrows where their item is declared `&T`:
+
+```jac
+struct Bird {
+    has n: int = 0,
+        name: str = "";
+}
+
+struct Nest[T] {
+    has holds: T;
+}
+
+def first[T](items: Iterable[T], other: T) -> T {
+    for item in items {
+        return item;
+    }
+    return other;
+}
+
+def loud(birds: &list[Bird]) -> Iterator[&Bird] {
+    for bird in &birds {
+        if bird.n > 3 {
+            yield &bird;
+        }
+    }
+}
+
+def names(birds: Iterable[&Bird]) -> str {
+    return " ".join([bird.name for bird in birds]);
+}
+
+with entry {
+    birds = [Bird(n=2, name="wren"), Bird(n=9, name="crow"), Bird(n=5, name="jay")];
+    print(names(loud(&birds)), names([&birds[0]]));
+    nest = Nest[&Bird](&birds[1]);
+    print(nest.holds.name);
+    print(first[&Bird](loud(&birds), &birds[0]).name);
+}
+```
+
+```output
+crow jay wren
+crow
+crow
+```
+
+- The struct, the list or the generator that is made borrows what the argument does, until its
+  last use.
+- A `&Bird` conforms to every interface `Bird` does, so `[T: Named]` takes `&Bird` where it
+  takes `Bird`.
+- The type argument is written: `first[&Bird](...)`. A call that leaves it out infers the value's
+  type, `Bird`.
+
+#### A place as an item
+
+An item declared `&mut T` is [a place](#a-borrow-of-a-place), for every `T`, as a
+field declared `&mut T` is:
+
+```jac
+def raised(places: list[&mut int], by_much: int) {
+    for n in places {
+        n += by_much;
+    }
+}
+
+with entry {
+    (low, high, other) = (1, 10, 5);
+    places: list[&mut int] = [&mut low, &mut high];
+    places[0] = 2;  # stores in `low`
+    places[1] = &mut other;  # points the item at another place
+    raised(places, 100);
+    first = places[0];  # an int
+    kept: &mut int = places[0];  # the place
+    kept = 0;
+    print(first, low, high, other);
+    row = [5, 6];
+    by_name: dict[str, &mut int] = {"low": &mut low, "last": &mut row[-1]};
+    by_name["low"] += 7;
+    by_name["last"] = 60;
+    print(low, row);
+}
+```
+
+```output
+102 0 10 105
+7 [5, 60]
+```
+
+- A read of the item reads the place, and a store, `+=` among them, stores in it.
+  Only an item that is assigned a borrow (`places[1] = &mut other`, or a call that gives
+  one) is pointed at another place.
+- The name that a loop, a comprehension, an unpacking or a `match` binds is the place:
+  `n += by_much` stores in what the list was lent. `first = places[0]` is a value.
+  A loop's name can't be a variable that holds a value already (E1452).
+- One place is lent to one item at a time: `[&mut n, &mut n]` is E1302, and so is a
+  copy of the list used beside it. A place of a local that a returned list holds is E1306.
+- A set's item and a dict's key have no place to keep (E5090).
+- A CPython or JavaScript space has no place of a number, so there `list[&mut int]`
+  is E1330. An item of an object is the object, and storing another through it is E5090.
+
 ### Views
 
 An object with a borrow field (`has position: &Position`) is a view. It
@@ -1994,20 +3246,46 @@ with entry {
   (a `&` or `&mut` parameter, a managed value, an owner a closure captured), and
   an object whose class has a `__del__`, inherits one, or has a subclass with
   one: its `__del__` would read the field (E1316 without `take`).
+- **`take(place, value)` gives what the place held and leaves `value` there.**
+  The place is anything `place = value` can store in: a local, a field, a
+  property (read by its getter, then stored by its setter), a global, an item
+  of a `list`, an `array` or a `ptr`, a name that is a `&mut T`, or what a
+  call's `-> &mut T` lends. It needs no `None`, so an `int`, a `str`
+  or a struct is taken as an object is. The parts of the place are evaluated
+  first, each once, then `value`; then the old value leaves and the new one is
+  stored, so a `value` that raises leaves the place as it was. The result owns
+  what the place owned, and `value` is given to the place as an assignment
+  gives it: an `own` place takes an owner. The store is refused where the
+  assignment would be. [Replacing a value](#replacing-a-value) has an example.
 - **Two places are exchanged by `swap(&mut a, &mut b)`.** They must agree in
-  type and ownership.
-  A `&mut` parameter that is a list, a dict or an object is a name of the
-  caller's value and not the place that holds it, so exchanging two of them
-  is E1319: exchange the fields or locals themselves. A `&mut` parameter
-  that is a struct is its place.
+  type and ownership, but one may be a `T | None` and the other a `T`: each then
+  takes what the other held, as an assignment would. Where the first is None,
+  storing it in a `list[int]`, a `str` or a struct raises `TypeError` and leaves
+  both as they were, so test it first: `if c.next is not None { swap(&mut
+  c.next, &mut spare); }`.
+  In native code and WebAssembly a `&mut` parameter is the caller's place, so
+  `swap(&mut a, &mut b)` of two of them exchanges what the caller's places hold.
+  In a Python or Node space one that is a list, a dict or an object is a name of
+  the caller's value, and exchanging it is E1319: exchange the fields or locals.
+  In a generic function or a generic struct's
+  method that gives an owner back (`-> own T`), that place owns its value, so
+  it is exchanged with an `own` local: `kept: own T = other; swap(&mut place,
+  &mut kept); return kept;`. A call lent a managed value leaves the marks out,
+  as one given a managed value does
+  ([An owner of a struct](ownership.md#an-owner-of-a-struct)).
   Both operations evaluate each field receiver once, in source order.
   If your module defines its own `swap`, use
   `import from jaclang.ownership { swap as exchange }` and call
   `exchange(&mut a, &mut b)` with the same type and ownership checks.
   The place `take` empties must be able to hold
   `None`: `take(c.v)` of an `int` field is E1319.
+- **A name with no annotation shares what an owned place holds**: after
+  `old = car.engine`, assigning `car.engine` again, taking or clearing it, or
+  ending `car` ends the engine only once `old` is no longer read, and its
+  `__del__` runs then. So does a name given an owned item, value or part of a
+  tuple. With no such name, the value ends where its place lets it go.
 - **A container may own its elements**: `list[own T]`, `dict[str, own T]`.
-  Overwriting an entry drops the old value at once, `pop` moves one out,
+  Overwriting an entry nothing else shares drops the old value at once, `pop` moves one out,
   and the rest drop with the container. On native targets the remaining
   elements drop from the last slot to the first, including when a generic
   field holds the collection. Each element releases its own fields before
@@ -2026,9 +3304,11 @@ with entry {
   ends the field's value at once ([Ownership](ownership.md#values-whose-drop-runs-code-dropped-where-their-scope-ends)).
 - A [packed list](packed-lists.md) of structs or narrow numbers stores each
   element inline. If `P` names a struct, write `list[P]`. Writing `list[own P]`
-  gives E1521. A generic `list[own T]` can take either kind of list. For
-  example, `items.pop()` moves out an owned class instance when `T` is a
-  class and returns the stored value when `T` is a struct.
+  gives E1521, unless `P` holds a value whose drop runs code
+  ([An owner of a struct](ownership.md#an-owner-of-a-struct)). A generic
+  `list[own T]` can take either kind of list. For example, `items.pop()` moves
+  out an owned class instance when `T` is a class and returns the stored value
+  when `T` is a struct.
 
 ```jac
 obj Cell {
@@ -2073,6 +3353,49 @@ with entry {
 `take` and `swap` work on any place, owned or not: `take(o.item)` of an
 optional field, `swap(&mut p.a, &mut p.b)` of two fields,
 `swap(&mut x, &mut y)` of two locals.
+
+### Replacing a value
+
+```jac
+import from jaclang.ownership { take }
+
+obj Part {
+    has n: int;
+}
+
+obj Machine {
+    has part: own Part,
+        log: list[str] = [],
+        turns: int = 0;
+
+    def refit(self: &mut Self, part: own Part) -> own Part {
+        self.log.append(f"turn {take(self.turns, self.turns + 1)}");
+        return take(self.part, part);
+    }
+}
+
+def replace[T](at: &mut T, value: T) -> T {
+    return take(at, value);
+}
+
+with entry {
+    m: own Machine = Machine(part=Part(n=1));
+    old: own Part = m.refit(Part(n=2));
+    print(old.n, m.part.n, m.turns);
+    print(replace(&mut m.log, []), m.log);
+    row = [1, 2, 3];
+    print(take(row[1], 20), row);
+}
+```
+
+```output
+1 2 1
+['turn 0'] []
+2 [1, 20, 3]
+```
+
+In a method of a struct or a sum, `self: &mut Self` is a place too:
+`take(self, value)` gives what the receiver held and leaves `value` there.
 
 ### Moving a field out of its owner
 
@@ -2295,17 +3618,20 @@ def cut_by_call(head: Link, other: Link) -> Link | None {
 | E1315 | A view that owns nothing whose end runs code is bound `own`. |
 | E1316 | An owned field of an object the function does not own, or whose class has a `__del__`, is moved out without `take()`. |
 | E1317 | An owned container element is moved into another owner in place. |
-| E1318 | A method that changes its object is called through a shared borrow. |
-| E1319 | `take()` of a place that cannot hold `None`. |
+| E1318 | A method that changes its object, by its declaration or its body, is called through a shared borrow. |
+| E1319 | `take(place)` of a place that cannot hold `None`, or `take` of what is no place. |
 | E1320 | A field is assigned through a shared borrow. |
 | E1321 | A field is written while a borrow reads through it. |
 | E1322 | A call may write a field while a borrow reads through it. |
-| E1323 | A borrow starts at what nothing holds while it is used: a temporary, or a global that can change. |
-| E1328 | `&x` is lent to a `&mut` parameter. |
-| E1330 | `&mut` of a scalar, which is copied. |
+| E1323 | A borrow of a value made in place, or of a global that can change, outlives its statement. |
+| E1328 | `&x` is lent to a `&mut` parameter, or a `&mut T \| None` is assigned a `&mut T` by its bare name. |
+| E1330 | `&mut` of a copied value where nothing can hold its place: a computed result, an object's narrow field kept in a field, a parameter's default. |
 | E1331 | A shared borrow is lent on mutably. |
 | E1345 | A method keeps a borrow that the base's method it overrides does not. |
 | E1346 | A function that may keep what a parameter borrows is used as a value. |
+| E1347 | A place that cannot take a whole value is lent to a function that may store one, or to a name that stores one. |
+| E1348 | A borrow that may be absent is written with parentheses around the borrow. |
+| E1349 | A method that does not say it only reads is called through a shared borrow. |
 
 ## Differences from Python and the reference design
 

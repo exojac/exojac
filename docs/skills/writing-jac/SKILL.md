@@ -1,12 +1,26 @@
 ---
 name: writing-jac
-description: Use when writing or changing Jac code that exojac compiles, in any project or file: the loop of looking up, writing, checking, formatting, building and testing, and the rules that prevent most first-try errors.
+description: Use when writing any code in an exojac project, scripts, tools and generators included, which are Jac and not Python, JavaScript or shell, and when writing or changing Jac code in any file: the loop of looking up, writing, checking, formatting, building and testing, and the rules that prevent most first-try errors.
 ---
 # Writing Jac with exojac
 
 ## When to use this
 
-Use it for any Jac you write or edit: a new module, a fix, a feature. Every other exojac skill builds on it. For narrower tasks continue in the sibling skill:
+Use it for any Jac you write or edit: a new module, a fix, a feature. Every other exojac skill builds on it.
+
+**Everything you write is Jac,** and not only the program. A script that makes the project's pictures, sounds, levels or data, a tool, an importer, a benchmark, a check you run once and throw away: each is a `.jac` file. Do not add a `.py`, `.js`, `.ts` or `.sh` file to a project because it is quicker to write or because it is "only a script". The next person has to read it, and it is outside what `exojac check` sees.
+
+| You were about to write | Write |
+|---|---|
+| A Python or shell script, to run once or now and then | A `.jac` file no project holds: `exojac run make.jac -- <arguments>` compiles it and runs it. It has `os`, `subprocess`, `json`, `re`, `struct`, `zlib` and the rest of `exojac docs library` |
+| A script that is part of a project | An app of the project, beside its others in `archwire.jac`: `exojac run <app> -- <arguments>` (`building-an-app`) |
+| Python, for NumPy, SciPy, Pillow or another package | Jac in a `cpython` space, which calls the package as Python does (`using-python-packages`) |
+| JavaScript, for an npm package | Jac that imports it (`using-npm-packages`) |
+| C or Rust, for speed or a library | Jac first, which is compiled. Then `using-c-and-rust` |
+
+What stays in its own language: code that is already there and that you were not asked to port, vendored code, and a file another tool reads in its language (a CI workflow, a Dockerfile). If something can't be written in Jac, say what stopped you in your last message: it is a fault of exojac's to fix.
+
+For narrower tasks continue in the sibling skill:
 
 | Task | Skill |
 |---|---|
@@ -17,6 +31,7 @@ Use it for any Jac you write or edit: a new module, a fix, a feature. Every othe
 | Tests, formatting, lint rules | `testing-and-formatting` |
 | Code written for the reference design | `porting-from-the-reference-design` |
 | A Python module to translate | `porting-from-python` |
+| A Python package to call | `using-python-packages` |
 
 ## Before you start
 
