@@ -17,7 +17,7 @@ right, except `**`, which groups right to left, and the comparisons, which chain
 | Operators | Meaning | Page |
 |---|---|---|
 | `lambda`, `x if c else y` | A function value; the conditional expression | [Functions](functions.md), below |
-| `flow e`, `wait e` | Start a task; wait for one | [Async](async.md) |
+| `flow e`, `flow own e`, `wait e` | Start a task; start one on a thread of its own; wait for one | [Async](async.md) |
 | `:=` | Assignment expression | [Variables](variables.md) |
 | `by` | Delegation: what answers a `by` function, and a `visit` statement's chooser. Anywhere else it is E5090 | `exojac docs by`, [visit](visit.md#visit--by) |
 | `\|>` | Forward pipe | below |

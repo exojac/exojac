@@ -19,5 +19,10 @@ plugin = "dom"
 title = "Cube Shooter"
 lang = "en"
 
+[apps.shooter]
+desktop = true
+name = "Cube Shooter"
+category = "games"
+
 [memory]
 enforce = ["arena", "world", "swarm"]

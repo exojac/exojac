@@ -98,12 +98,16 @@ A local's type is the type of its first binding, unless the binding is annotated
 | `d = {"k": [1]}` | `dict[str, list[int]]` |
 | `t = (1, "a")` | `tuple[int, str]` |
 | `mixed = [1, "a"]` | `list[any]`: items of different types make the element type `any` |
+| `keyed = {1: 2, "a": 3}` | `dict[any, int]`: a dict's keys, and its values, join as a list's items do |
 | `joined = [1] + ["a"]` | `list[int \| str]` for the [freshly joined list](types-any.md#an-any-reaching-a-typed-place) |
 | `r = f()` | What `f` is declared to return |
 | `c = Cat()` | `Cat` |
 | `sq = [x * x for x in range(3)]` | `list[int]` |
 
-A local keeps that type: a later binding of another type is an error (E1452, E1001). The rule, and
+A local keeps that type: a later binding of another type is an error (E1452, E1001). A `None` is
+not, for a local of a class or a built-in type other than a number: after `word = "a";`, a
+`word = words.get(key);` makes it a `str | None` from there on. The items of a display that holds a
+`None` may be `None` too: `["a", None]` is a `list[str | None]`. The rule, and
 how to declare a local that holds more than one type, is in [Variables](variables.md).
 
 Some first bindings give no type, and need an annotation (W1051):
@@ -138,12 +142,19 @@ code the test guards:
 | `isinstance(v, (str, list))` | Either of the listed types |
 | `v is None`, `v is not None` | `None`, or the type without `None` |
 | `a is not None and a.field > 0` | The right side of `and` sees the narrowed type |
+| `v`, `v := f()` | `v` without `None` where it holds, for a local that is a `str`, a list or another built-in type but a number, or `None` |
 | A `match` class pattern | The class, in its case. See [Pattern matching](pattern-matching.md). |
+
+An assignment narrows a local too: after `v = [];`, and after `if v is None { v = []; }`, a
+`v: list[int] | None` is a list. Neither `v or []`, `v ?? []` nor `[] if v is None else v` is ever
+`None`.
 
 The narrowing lasts until the code assigns the variable. The assigned value is worked out
 first, so in `if n is not None { n = n.next; }` the `n` of `n.next` is still narrowed, and the
 code after it sees `n` as it was declared. A loop's condition narrows its body the same way, on
-each turn: `while n is not None { n = n.next; }`. An assignment in a branch ends the narrowing after the
+each turn: `while n is not None { n = n.next; }`. A comprehension's condition narrows its
+variables in what it makes: `[w for w in words if w is not None]` is a `list[str]` for a
+`words: list[str | None]`. An assignment in a branch ends the narrowing after the
 `if` or the `match` that holds the branch. One inside a loop, a `try` or a `with` ends it before
 that statement, since the code there may run after the assignment.
 
@@ -189,7 +200,83 @@ the value's actual type when it runs, and raises `TypeError` or `AttributeError`
 does not support it. A field read through a union whose members other than `None` are classes
 (structs, objects) that all have the field at one type has that field's type, so
 `q: Reserve | Spare` gives `q.more` as the `i64` both declare; where their fields differ in type,
-or a member has no such field, the read is `any`.
+or a member has no such field, the read is `any`. A field or a method that no member other than
+`None` has is E1030, narrowed or not:
+
+```jac
+# expect: E1030 x2
+struct Held[T] {
+    has value: T;
+}
+
+def told(one: Held[int] | None, other: Held[int] | str) {
+    if one is not None {
+        print(one.value, one.absent);
+    }
+    other.gone();
+}
+```
+
+Given where a type is wanted, a union value fits when one of its members other than `None` does,
+and the value is checked when it runs: `n: int = v;` for `v: int | str` raises `TypeError` where
+`v` is a `str`. A union with no such member is refused as any other value is (E1001, E1002, E1053):
+
+```jac
+# expect: E1002
+def show(v: int | None) -> str {
+    return v;
+}
+```
+
+A `T | None` fits a `T` the same way. Given as an argument, a field, an item, a result or a local
+of type `T`, it is tested where it is given, on every host, and a `None` raises `TypeError` there.
+Nothing is tested where the value is narrowed, and a place declared `T | None` takes the `None`. An
+object of a class is not tested where it is given: a `None` in its place raises `AttributeError`
+where an attribute or a method of it is used.
+
+```jac
+def longest(words: list[str]) -> int {
+    return max([len(w) for w in words], default=0);
+}
+
+with entry {
+    held: dict[str, list[str]] = {"tea": ["green", "black"]};
+    print(longest(held.get("tea")), longest(held.get("milk") or []));
+    try {
+        longest(held.get("milk"));
+    } except TypeError as e {
+        print("TypeError:", e);
+    }
+}
+```
+
+```output
+5 0
+TypeError: expected list[str], found None
+```
+
+That test is of one value. A `None` **among the items** of a container is part of the container's
+type, whatever the items are and however deep: `list[str | None]`, `dict[str, Cat | None]` and
+`list[list[int] | None]` do not fit where `list[str]`, `dict[str, Cat]` and `list[list[int]]` are
+wanted, and are refused as any other item type is (E1001, E1002, E1053). Nor does a `list[str]` fit
+a `list[str | None]`, whose holder may write a `None` into it. A place that only reads takes a type
+that gives no `None` for one that may: an `Iterable[str]` for an `Iterable[str | None]`, a tuple's
+items, and a `Callable` whose result is never `None`. A `Callable` that takes no `None` does not fit
+where one is called with it, and an override of a method is held to the same two rules (E2199).
+Leave the `None`s out to make the other list:
+
+```jac
+# expect: E1053
+def total(words: list[str]) -> int {
+    return sum([len(w) for w in words]);
+}
+
+with entry {
+    words: list[str | None] = ["green", None];
+    print(total([w for w in words if w is not None]));
+    print(total(words));
+}
+```
 
 `==` and `!=` between a `T | None` and a `T`, either side first, compare values without narrowing:
 `None` is equal only to `None`, so for `maybe: str | None = None`, `maybe == "#"` and
@@ -219,7 +306,7 @@ obj Dog {
     has name: str = "rex";
 }
 
-def name_of(pet: Cat | Dog) -> str {
+def name_of(pet: Cat | Dog | None) -> str {
     if pet is None {
         return "no pet";
     }
@@ -227,7 +314,7 @@ def name_of(pet: Cat | Dog) -> str {
 }
 
 with entry {
-    pet: Cat | Dog = None;
+    pet: Cat | Dog | None = None;
     print(name_of(pet));
     pet = Dog();
     print(name_of(pet));
@@ -239,20 +326,35 @@ no pet
 rex
 ```
 
-A number and a `struct` are never `None`, and neither is a union of them:
+`None` is a value of `T | None`, of `any` and of no other type: a `str`, a list, a function or an
+object is never `None`, as a number is not. Written where the type does not include it, it is
+E1001, in a default as anywhere else (E1053 as an argument, E1002 as a result):
 
 ```jac
-# expect: E1001 x3
-struct Point {
-    has x: int = 0;
+# expect: E1001 x4, E1053
+obj Cat {
+    has name: str = "rex",
+        toys: list[str] = None;
+}
+
+def greet(name: str = None) -> str {
+    return f"hello {name}";
 }
 
 with entry {
     n: int = None;
-    p: Point = None;
-    either: Point | int = None;
+    cat: Cat = None;
+    print(greet(None), n, cat);
 }
 ```
+
+Declare the place `T | None` where the value may be absent (`name: str | None = None`), and give a
+real default where it is not (`toys: list[str] = []`, made anew for each object).
+
+One default is written `None` for a type that is not: a parameter typed by a type parameter alone
+(`key: K = None`). Left out, it makes `K` the type of `None`, which `comptime if K is None` tells;
+given, the default is not used. `K`'s bound, where it has one, includes `None`. See
+[How generic code is compiled](generics-compiling.md).
 
 A member of a class value that holds `None`, read, assigned, deleted or called where nothing
 narrowed it, raises `AttributeError` with Python's text, as Python does, on every host:
@@ -293,8 +395,54 @@ A call of a value that may be `None` (a field typed `Callable[[int], int] | None
 narrowed it, raises `TypeError` (`'NoneType' object is not callable`) when it holds `None`, as
 Python's call of `None` does, on every host.
 
-A local narrowed by `is not None`, or by a guard that returns where it `is None`, is not tested
-again where its members are used.
+Any other operation that is given a `T | None`, or a class value, which holds `None` where nothing
+narrowed it raises `TypeError` with Python's text, on every host: `len`, an item or a slice read,
+stored or deleted, `in`, a loop or a comprehension, `*` and `**`, taking apart into targets,
+arithmetic and augmented assignment, `<` and the other orderings, `with`, `await`, `next`, `raise`,
+and the conversions (`list`, `float`, `sum`, `"".join`). It is raised where Python raises it: after
+the operands written after the value have run. `dict.get(k)` gives a `T | None`, and what it did not
+find is tested the same way:
+
+```jac
+def total(prices: list[int] | None) -> int {
+    return sum(prices);
+}
+
+def first(prices: list[int] | None) -> int {
+    if prices is None {
+        return 0;
+    }
+    return prices[0];
+}
+
+with entry {
+    print(total([3, 4]), first(None));
+    held: dict[str, list[int]] = {"tea": [3]};
+    for read in [
+        lambda { print(total(None)); },
+        lambda { print(held.get("milk")[0]); },
+    ] {
+        try {
+            read();
+        } except TypeError as e {
+            print("TypeError:", e);
+        }
+    }
+}
+```
+
+```output
+7 0
+TypeError: 'NoneType' object is not iterable
+TypeError: 'NoneType' object is not subscriptable
+```
+
+`==` and `!=` never raise for `None` itself. Where one side is `None` and the other an object whose
+class writes `__eq__`, that `__eq__` is asked, as Python asks it.
+
+A narrowed local is not tested again where it is used. What it was found to hold is known until its
+place is lent as one that takes a `None`, as `&mut v` given to an `at: &mut (T | None)` is, or a
+nested function that assigns it is there: a read after that is tested, and a `None` raises.
 
 Write `| None` where a value may be absent: it says so to the reader, and it is what narrowing
 and a function's missing `return` go by ([Functions](functions.md)).
@@ -379,7 +527,8 @@ names are the same type. An alias may take type parameters.
 Put an [ownership](ownership.md) modifier on the binding that uses an alias.
 For example, declare `type Rows = list[int];` and use `rows: imm Rows` for
 a frozen list or `rows: &mut Rows` for a mutable borrow. Putting the modifier
-on the alias itself, as in `type Rows = imm list[int];`, is E1163.
+on the alias itself, as in `type Rows = imm list[int];`, is E1163. The `&` or `&mut` of a
+[span](ownership-borrows.md) is part of its type, so `type Part = &span[int];` is an alias.
 
 ```jac
 type Pair = tuple[int, int];

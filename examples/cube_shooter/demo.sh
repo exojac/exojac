@@ -82,7 +82,7 @@ fi
 jac_program="$OUT/shooter_jac"
 build_players() {
   if [[ "$MODE" == jac || "$MODE" == bench ]]; then
-    "$EXOJAC" build shooter --release -o "$jac_program" >&2
+    "$EXOJAC" build shooter --program --release -o "$jac_program" >&2
   fi
   if [[ "$MODE" != jac ]]; then
     cc_flags=(-std=c11 -O3 -Wall -Wextra)

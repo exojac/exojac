@@ -1,7 +1,7 @@
 ---
 description: Declaring an archetype's fields with has (types, defaults, static fields, postinit fields), the init and postinit constructors, and properties with getters and setters.
-keywords: has, static has, init, postinit, getter, setter, deleter, property, properties, field, fields, default value, static field, hasattr of a property, Self property
-grammar: has_stmt, has_var, accessor
+keywords: has, static has, delete a field, deleted field, init, postinit, getter, setter, deleter, property, properties, field, fields, default value, static field, hasattr of a property, Self property
+grammar: has_stmt, has_var, accessor, member_key
 ---
 # Fields
 
@@ -13,9 +13,11 @@ archetype writes its own with `def init`.
 ## Syntax
 
 ```ebnf
-has_stmt ::= "static"? "has" access_tag has_var ("," has_var)* ";"?
+has_stmt ::= decorators "static"? "has" access_tag has_var ("," has_var)* ";"?
 
-has_var ::= (PRIVATE_NAME | NAME) ":" pipe (":" expression)? ("=" expression | "postinit")? ("{" accessor* "}")?
+has_var ::= (member_key | PRIVATE_NAME | NAME) ":" pipe (":" expression)? ("=" expression | "postinit")? ("{" accessor* "}")?
+
+member_key ::= "[" expression "]"
 
 accessor ::= ("deleter" | "getter" | "setter") func_signature? (block | ";")
 ```
@@ -24,10 +26,13 @@ accessor ::= ("deleter" | "getter" | "setter") func_signature? (block | ";")
 - One `has` declares several fields, separated by commas.
 - The statement ends with `;`, except after a property's closing `}`, where
   a `;` is an error (W3013).
+- `has` takes [decorators](decorators.md), each of them of every field it declares.
 - `has` takes an [access tag](access.md): `has:priv token: str;`.
 - A field's name follows the rules for names: a reserved word is written
   with a backtick where it is declared (`` has `type: str; ``) and read as
   an ordinary attribute (`x.type`).
+- In a class that JavaScript makes, `has [key]: T` names the field by a value; see
+  [Members of a computed key](../interop/npm.md#members-of-a-computed-key).
 
 ## Fields and their defaults
 
@@ -407,6 +412,76 @@ with entry {
 top True False
 ```
 
+## Deleting a field
+
+A method of a class deletes one of its fields with `del self.f;`, as in Python. What the field
+holds is dropped at that point: an `own` value ends there, and a value held by reference ends if
+this was the last reference. The object's own end then has nothing to do for the field.
+
+Until the field is assigned again it is missing: reading it, borrowing it (`&self.f`) or deleting
+it once more raises `AttributeError`, and so do the class's `repr` and `==`, which read it.
+`hasattr` is `False`, `vars` and `dir` leave it out, and a class pattern that names it does not
+match.
+
+```jac
+obj Lock {
+    has name: str;
+
+    def __del__ {
+        print("end of", self.name);
+    }
+}
+
+obj Door {
+    has lock: own Lock;
+
+    def open {
+        del self.lock;
+        print("open");
+    }
+
+    def refit(name: str) {
+        self.lock = Lock(name);
+    }
+}
+
+with entry {
+    door = Door(lock=Lock("the first lock"));
+    door.open();
+    try {
+        print(door.lock.name);
+    } except AttributeError as e {
+        print(e, hasattr(door, "lock"));
+    }
+    door.refit("the second lock");
+    print(door.lock.name);
+}
+```
+
+```output
+end of the first lock
+open
+'Door' object has no attribute 'lock' False
+the second lock
+end of the second lock
+```
+
+`del` is for a field that must hold a value while the object is in use and gives it up at one
+point, as a `close` method does. A field that is empty as a normal state says so in its type,
+`T | None`, and is given `None`: its readers then test for `None`, which the compiler checks.
+
+What can be deleted is known from the class's own declaration, so only the reads of such a field
+are checked as the program runs, and every other field costs what it did. These are E0083:
+
+- a field with nothing to end: a number, a `bool`, an enum's member, a struct;
+- a field whose type has `None`, `any` among them: give it `None`;
+- a field of a struct, which is a value;
+- a field of another object, `del door.lock`, or one a base declares: a method of the class that
+  declares it does it.
+
+`delattr(self, "f")` is `del self.f`. A borrow of the field that is still read after the `del` is
+E1321, as it is where the field is assigned.
+
 ## Fields and inheritance
 
 A subclass has its bases' fields followed by its own. It may declare a
@@ -523,6 +598,7 @@ a property in the base, and give the subclass its own accessors.
 | E1209 | Reading a property that has no getter |
 | E0080 | A property with a default value |
 | E0081 | A property with no accessor |
+| E0083 | `del` of a field that cannot be deleted ([Deleting a field](#deleting-a-field)) |
 | W3004 | `def __init__` or `def __post_init__` |
 | W3043 | `@property` on a method |
 | W3013 | A `;` after a property's `}` |
@@ -635,6 +711,8 @@ joins them. See `exojac docs combine-has`.
   accessors**, and `@property` is refused (W3043).
 - **In Python an attribute assigned on an instance shadows a class
   attribute; here a static field is assigned only through the class.**
+- **In Python any code may delete an attribute of any object; here a field is deleted by a method
+  of the class that declares it** ([Deleting a field](#deleting-a-field)).
 - **`has` declares the fields of a `class` too.** A `class` is Python's plain class, constructed
   as an `obj` is but printed and compared by what it defines (see
   [Archetypes](archetypes.md#classes)).

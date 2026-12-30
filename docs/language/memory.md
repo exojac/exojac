@@ -70,6 +70,26 @@ Under `managed` and `rc` a value is freed as soon as nothing holds it:
   value an argument reads from a field when a later argument replaces that
   field. A parameter's default, made for a call that leaves it out, goes
   when the statement of that call ends.
+- **An object made in place and lent lives until its statement ends**, and
+  objects one statement lends that way end the last made first, before the
+  statement's locals do:
+  - The test of an `if`, an `elif`, a `while` or a counted `for`, and a
+    case's guard, is a statement of its own: what it makes ends once the test
+    is decided, before the body, on every turn.
+  - What the header of a `for` or a `with`, or the subject of a `match` or a
+    `switch`, makes lives until that whole statement ends, however it is left:
+    `for x in made().rows()` walks the rows of an object that is still there.
+  - What the first `for` of a comprehension walks lives as long as the
+    statement. What a filter, an inner `for` or the item makes ends with
+    that turn.
+  - What an operand of `and` or `or`, or an arm of a conditional expression,
+    makes ends with the statement, if it was made. Rust ends what the second
+    operand of `&&` or `||` makes with that operand; a `do` block written there
+    does the same, for its statements are statements.
+  - What a struct made in place holds by count, in a field an object with a
+    `__del__` is in, ends by its count when the statement does: two such
+    structs' objects end in the order they were made, for a field may share
+    its object.
 - **A value returned through `try` and `finally` is the one `return`
   evaluated**: a `finally` that rebinds the local it came from changes
   nothing the caller gets.
@@ -127,6 +147,46 @@ returned
 value when `r` is rebound and its second after its last use, and the popped
 item as soon as `pop()` gives it. `__del__` runs as its object is freed. A
 `__del__` that stores `self` somewhere reachable keeps the object alive.
+
+An object made in place ends with its statement, or with the test that made it:
+
+```jac
+obj Rack {
+    has name: str,
+        rows: list[str] = ["x", "y"];
+
+    def __del__ {
+        print("  end", self.name);
+        self.rows.clear();
+    }
+
+    def all(self: &Self) -> &list[str] {
+        return &self.rows;
+    }
+}
+
+def count(a: &Rack, b: &Rack) -> int {
+    return len(a.rows) + len(b.rows);
+}
+
+with entry {
+    for row in Rack("walked").all() {
+        print("row", row);
+    }
+    if count(&Rack("a"), &Rack("b")) == 4 {
+        print("body");
+    }
+}
+```
+
+```output
+row x
+row y
+  end walked
+  end b
+  end a
+body
+```
 
 `__del__` runs once for an object. When the last reference to an object its
 `__del__` kept alive goes, the object is freed and `__del__` does not run

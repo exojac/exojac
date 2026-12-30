@@ -120,7 +120,8 @@ For each app, from its archwire:
    ([A package's browser spaces](archwire.md#a-packages-browser-spaces)).
 5. Assembles the artifact in `dist/`. A desktop app's program is assembled in
    `.jac/build/<app>/app-<platform>/`, and what its platform installs is made of it in `dist/`
-   ([Installing a desktop app](installing.md)).
+   ([Installing a desktop app](installing.md)). What a native app is
+   [delivered with](installing.md#the-files-it-is-delivered-with) is put beside its program.
 
 The work in between is the exojac's that builds the app, in `.jac/build/<builder>/<app>/` in the
 project ([What exojac writes](../toolchain/projects.md#what-exojac-writes)), and a JavaScript
@@ -187,8 +188,8 @@ where the call needs one and `x-jac-key` where it is the project's own.
 | The app | Its artifact |
 |---|---|
 | Native spaces and the pages they serve | `dist/<app>-<platform>`: one program, with every page it serves inside it |
-| A window: a [desktop app](hosts.md#desktop-apps) | What its platform installs: `dist/<app>-<platform>.deb` on Linux, `dist/<app>-<platform>-setup.exe` on Windows, `dist/<app>-<platform>.dmg` on macOS ([Installing a desktop app](installing.md)). Its program, with every page it shows inside it, is in `.jac/build/<app>/app-<platform>/`, where `exojac run` and `exojac dev` run it. `exojac build <app> --program` writes the program as the artifact, as the rows of an app with no window say, and no installable |
-| Native spaces that run a cpython or node space, or use npm or Python packages, or load shared libraries | `dist/<app>-<platform>/`: the program `<app>` and what it reads, beside it |
+| A window, of a page or of its program's own: a [desktop app](hosts.md#desktop-apps) | What its platform installs: `dist/<app>-<platform>.deb` on Linux, `dist/<app>-<platform>-setup.exe` on Windows, `dist/<app>-<platform>.dmg` on macOS ([Installing a desktop app](installing.md)). Its program, with every page it shows inside it, is in `.jac/build/<app>/app-<platform>/`, where `exojac run` and `exojac dev` run it. `exojac build <app> --program` writes the program as the artifact, as the rows of an app with no window say, and no installable |
+| Native spaces that run a cpython or node space, or use npm or Python packages, or load shared libraries, or have [`files`](installing.md#the-files-it-is-delivered-with) | `dist/<app>-<platform>/`: the program `<app>` and what it reads, beside it |
 | One node space | `dist/<app>/`: the launcher `<app>`, and in `@app/` its modules, Node and the project's npm packages |
 | One cpython space | `dist/<app>/`: the launcher `<app>`, and in `@app/` its code with the pages it serves, CPython and its home |
 | One hermes space | `dist/<app>/`: the phone app's bundles, as Expo exported them |
@@ -200,7 +201,7 @@ holds, as its app needs:
 |---|---|
 | `<app>` | The program |
 | `libgeom.dylib`, `libhalf.so` | Each shared library the program loads from beside itself: a C module built `shared`, and a library of the project's own that an import names (built with `exojac cc`) |
-| `libneojac-python.so`, `libneojac-node.so` | CPython and Node, each the one library exojac carries of it, for an app that uses Python or npm (`.dylib` on macOS) |
+| `libexojac-python.so`, `libexojac-node.so` | CPython and Node, each the one library exojac carries of it, for an app that uses Python or npm (`.dylib` on macOS) |
 | `lib/python315.zip` | CPython's standard library, compressed |
 | `lib/python3.15/site-packages/` | The project's Python packages |
 | `eco/web/package.json`, `eco/web/node_modules/` | The packages of an npm tree its code requires (here the tree `eco/web`), with their production dependencies, where the tree is in the project |
@@ -210,7 +211,7 @@ holds, as its app needs:
 On Windows the program is `<app>.exe` and its libraries are `.dll` files, and CPython's home is
 laid out as CPython lays one out there: `python315.zip` and `python315.dll` beside the program, and
 the project's Python packages in `Lib/site-packages/`. There the two libraries are
-`neojac-python.dll` and `libnode.dll`.
+`exojac-python.dll` and `libnode.dll`.
 
 The launcher of a node or cpython space's `dist/<app>/` is a shell script on Linux and macOS. On
 Windows it is a program, `<app>.exe`, that
@@ -462,9 +463,14 @@ no process runs them.
   a process group of its own, and on Windows in a job object.
 - **Stopping.** Ctrl-C, or SIGINT or SIGTERM to `exojac dev`, stops the program, whole, and the
   dev server it started; `exojac dev` then exits with 128 plus the signal's number.
+- **One an agent started ends with the agent's turn.** An `exojac dev` run by a coding agent of
+  [`exojac code`](../toolchain/code.md#running-an-app) stops as on Ctrl-C when the turn ends, and
+  exits with 0. An app that should stay up is started on the App card.
+- **Tests make room for the app.** While it runs, `exojac test` uses
+  [half the processors](../toolchain/test.md#beside-another-run-or-an-app).
 - **`dist/`** holds the app's program as `exojac dev` built it, which does not carry the page a
-  dev server serves (below). A desktop app's is in `.jac/build/<app>/app-<platform>/`, and `dist/`
-  is left as it was. `exojac build <app>` builds the artifact again with that page: it is
+  dev server serves (below). A desktop app's is in `.jac/build/<app>/app-<platform>/`, and so is that
+  of an app whose native space has `files`, and `dist/` is left as it was. `exojac build <app>` builds the artifact again with that page: it is
   not a build `exojac dev` made, and links the program again.
 
 ### A page from its bundler's dev server

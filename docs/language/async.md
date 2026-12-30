@@ -16,7 +16,7 @@ async_element ::= ability | archetype
 
 await_expr ::= "await" pipe_call | pipe_call
 
-concurrent ::= ("flow" | "wait") concurrent | walrus
+concurrent ::= "flow" "own"? concurrent | "wait" concurrent | walrus
 ```
 
 `async` comes right before `def` (and after `static`, `override` or `class` on a method; see
@@ -62,6 +62,8 @@ A coroutine also has `throw(exc)` and `close()`:
 | `c.throw(exc)` | Raises `exc` where `c` is paused. If `c` does not catch it, it propagates out of `throw` and `c` is finished. |
 | `c.close()` | Finishes `c`: a paused one silently, one not yet started without running it |
 | `c.send(None)` on a finished or closed coroutine | Raises `RuntimeError: cannot reuse already awaited coroutine` |
+| any of these, or an `await`, of a coroutine that is running | Raises `ValueError: coroutine already executing` |
+| an `await` of a coroutine another is awaiting | Raises `RuntimeError: coroutine is being awaited already` |
 
 A `StopIteration` a coroutine's body lets out (a `next` of an iterator that has ended, not
 caught) is not read as the coroutine's end: it leaves the coroutine as `RuntimeError: coroutine
@@ -333,7 +335,9 @@ with entry {
 An async generator also has `__anext__()`, `athrow(exc)` and `aclose()`, each awaited.
 `await g.athrow(exc)` raises `exc` at the paused `yield`; uncaught, it propagates out of `athrow`
 and finishes the generator. `await g.aclose()` closes it. A finished or closed async generator's
-`__anext__()` raises `StopAsyncIteration`.
+`__anext__()` raises `StopAsyncIteration`. While one of these is under way, a second, from the
+generator's own body or another task, raises `RuntimeError: anext(): asynchronous generator is already
+running` (`athrow()` and `aclose()` name themselves).
 
 ```jac
 async def ticker(n: int) -> AsyncIterator[str] {
@@ -437,6 +441,12 @@ A task of a call, `flow f(a, b)`, runs beside the code that made it:
   non-consuming method on an owner, as in `flow a.size()`, borrows the receiver.
   A method declared with `self: own T` consumes the receiver. Joining the task does
   not give the caller back its old binding.
+- **What a task was lent is used only once the task is done.** The caller waits before the
+  next statement that uses the value, at each turn of a loop too, whether the handle is
+  discarded or kept in an object. Two uses in one statement cannot wait for each other, so
+  `keep(Job(flow raise_by(&mut n, 1)), n)` is E1302. While a local or a list holds the
+  handle, using the value before `wait` is E1302: `t = flow raise_by(&mut n, 1); print(n);
+  wait t;`.
 - **A task with no loans can outlive its maker.** A task given a number or a uniquely
   transferred owner can keep running until another task waits for it or the program exits.
 - **Under `--memory nogc` a task runs to its end at its `flow`.** A task that runs beside its
@@ -499,7 +509,11 @@ together: True
   `a` to the task for as long as the task is still to be waited for: writing `a` meanwhile is
   E1303, and borrowing it with `&mut` E1302. Once `wait` has given the result `a` may be written
   again;
-  `flow consume(a)` moves an owner into the task, and using `a` after it is E1301; an `imm` value
+  `flow raise_by(&mut n, 5)` lends the task the place of `n`, a number, a `str`, a struct or an
+  object, so what the task stores is in `n` once `wait` has given the result;
+  `flow consume(a)` moves an owner into the task, which ends it, and using `a` after it is E1301.
+  An owner may carry a borrow (`flow checks_out(s)` of `s: own Stay = Stay(lodge=&l)`): the task
+  is lent `l` until it is waited for, and `s`'s `__del__` runs in the task. An `imm` value
   may be sent. A value that [carries a borrow](ownership-borrows.md#values-that-carry-a-borrow)
   (`flow read(l)` of `l = Lens(b=&a)`, a struct with a borrow field) lends the task what it
   carries, as `&a` does, and the task is done before what it borrows is; so does a closure
@@ -585,6 +599,62 @@ from the task: in the task
 Task True False
 ```
 
+### A thread of a task's own: `flow own`
+
+`flow own f(a)` is a task of the same type, waited for the same way and held to the same
+[borrow rules](#tasks-flow-and-wait). Two things differ:
+
+- **The call runs on a thread made for it,** and never on the thread that waits, so
+  `wait flow own f(a)` runs `f` on another thread too. It has the thread's own `threading.local`
+  values and its own `threading.get_ident()`, and any number of such tasks can block on one
+  another: there is no pool whose threads they can use up. Starting one costs a thread, so use
+  `flow` where the thread does not matter. A thread that cannot be started raises
+  `RuntimeError` at the `flow own`.
+- **The task ends before the function that starts it does,** waited for or not, and also when an
+  exception leaves the function. A task started by a module's own code ends before the program
+  does. What an unwaited task raised is dropped, as with `flow`.
+
+```jac
+import threading;
+
+def meets(at: threading.Barrier, seen: threading.ConcurrentList[int]) {
+    at.wait();
+    seen.append(threading.get_ident());
+}
+
+def met(count: int) -> int {
+    at = threading.Barrier(count);
+    seen = threading.ConcurrentList[int]();
+    for _ in range(count) {
+        flow own meets(at, seen);
+    }
+    return count;
+}
+
+def threads_met(count: int) -> int {
+    at = threading.Barrier(count);
+    seen = threading.ConcurrentList[int]();
+    tasks = [flow own meets(at, seen) for _ in range(count)];
+    for t in tasks {
+        wait t;
+    }
+    return len(set(seen.snapshot()));
+}
+
+with entry {
+    print(met(40), threads_met(40));
+}
+```
+
+```output
+40 40
+```
+
+With `flow` the forty calls would wait for one another on at most 32 threads, and none would
+finish. `flow own` is E5192 where the task cannot have a thread: in a JavaScript or a wasm
+space, under `--memory nogc`, of an expression that is not a call, and in a generator or a
+coroutine, which can be left before its end.
+
 `flow for` is a different construct, the parallel loop; see
 [Parallel loops](flow-for.md) (`exojac docs flow for`).
 
@@ -600,6 +670,7 @@ Task True False
 | E2194 | `yield` in an `async def` without an async generator return type |
 | E2337 | `yield from` in an `async def` without the three-argument JavaScript generator type |
 | E1208 | `wait` of something that is not a task |
+| E5192 | A `flow own` that cannot have a thread of its own |
 | E5090 | An `async def` nested inside a function on a host other than CPython or JavaScript |
 
 ```jac

@@ -73,6 +73,9 @@ at the foot of the pane applies to the selected project.
   permanently removes its log and attachments after confirmation. A running turn must
   finish or stop before you can archive or delete its session. You can manage sessions
   in another expanded project while it is running. Open it first if it is offline.
+- **A git worktree made of an open project opens beside it,** within some seconds, whoever made
+  it: an agent, a terminal, or **Create worktree**. The worktrees a repository had when it was
+  first opened are not added. One you close stays closed, and one that is removed leaves the list.
 - **Right-click a project heading** to start a session, copy the folder path or expand
   or collapse its sessions. You can close a different project from its heading.
 - **A project is open from when it is opened,** from a page or in
@@ -88,7 +91,10 @@ at the foot of the pane applies to the selected project.
 - **Other projects show their activity** with labels like `2 working` while their agents
   have turns running or `needs you` when one waits for your answer.
   Unfolded, a session that is working or waiting is marked so. The page asks every four
-  seconds while it is visible, and its server asks each other open project's own `exojac code`.
+  seconds while it is visible, and its server asks each other open project's own `exojac code`,
+  which answers at once, also while it reads a project its agents are changing. One that does not
+  answer is shown as it last said. The project you go to
+  lists its own sessions from the same answer until its page has read them.
 - **Projects with the same name** show enough of each folder path to distinguish them.
   Hover over a label to see the full path.
 - **A row's button closes its project,** shown when the pointer is on the row. The project
@@ -235,7 +241,8 @@ choose **Reopen project** to reconnect or **Open Welcome** to choose another.
 actions, a file offers path and repository actions, and a symbol offers navigation.
 Right-click a message to copy it or reuse its text in a draft. The App card heading
 offers preview and run controls. A terminal offers copy, paste, select all and clear
-scrollback. Text fields retain their editing menu.
+scrollback. In the app, **Paste** pastes as ⌘V or Ctrl+V does, with nothing to
+confirm. Text fields retain their editing menu.
 
 With an item focused, press **Shift+F10** or the context menu key. Use the arrow
 keys, Home or End to move, Enter to choose and Escape to return to the item.
@@ -262,8 +269,11 @@ keys, Home or End to move, Enter to choose and Escape to return to the item.
   A project that is opened, from a page, from a menu, by a folder dropped on a window, by
   `exojac code --window` or by a second start, is shown in the window that asked for it, or in
   the window in front where none did. The window goes to it, and the project it showed stays
-  open. A window is made where the app has none, and by **File > New Window**. A file that is
-  dropped opens the folder it is in.
+  open. A window is made where the app has none, and by **File > New Window**.
+- **A file dropped on a window goes to the conversation it shows,** as an image or by its path
+  ([Working with an agent](#working-with-an-agent)), and so does a folder dropped with one. Folders
+  alone open as projects. The welcome has no conversation, so a file dropped there opens the folder
+  it is in.
 - **The desktop owns the window's page.** Each project runs in its own frame. After a
   switch, reloading the window opens the selected project even if the first project
   has closed. Switching between open projects keeps their pages and unsent drafts.
@@ -271,6 +281,10 @@ keys, Home or End to move, Enter to choose and Escape to return to the item.
   is opened, or first shown after the app starts, and ends when the project is closed and no
   window shows it. It runs whether a window shows the project or not: an agent goes on working
   in a project you are not looking at, and the project's row says so.
+- **A window says what it is opening.** `Opening <name>…` stands at the top of the window from
+  when you choose a project until the project is shown, however it was chosen: **Open a folder**,
+  Recent, a menu, a folder dropped on the window. A large project's server can take some
+  seconds to start, and the window goes on showing what it showed until then.
 - **If a project's server stops,** choose **Reopen project** to start it again in
   the same window, or **Open Welcome** to choose another project. A slow project can
   still finish opening while you wait.
@@ -281,7 +295,10 @@ keys, Home or End to move, Enter to choose and Escape to return to the item.
 - **An Exojac whose windows a tool shows is one of its own.** Started where `JAC_DEV_FRAMED`
   names a tool ([A program's windows](#a-programs-windows)), as the App card starts it, it
   neither finds the Exojac that runs for you nor is found by it: its windows are that tool's
-  to draw, and it ends when the tool does.
+  to draw, and it ends when the tool does. It starts its own server for a project that one has
+  open already, so its page is the build being run. It keeps its own list of projects, and its
+  sessions in `.jac/arch-framed/`, so that it never writes to a session that is at work in the
+  other. Your agents and preferences are the same in both.
 - **The welcome is shown where a window has no project to show,** on an `exojac code --welcome`
   the app starts for it. A project opened from it takes its place in the window, and **File >
   Welcome** shows it there again.
@@ -358,8 +375,8 @@ sessions.
   project servers and their agents running. Open the desktop again to return to an
   active conversation, including any question or permission request waiting for you.
   Once all turns finish, the app exits if no window is open. Stop and close ends the
-  turns, project shells and any app running in a project’s App card. Cancel leaves
-  the window open.
+  turns, project shells and any app running in a project’s App card; the turns are not
+  gone on with when the app next starts. Cancel leaves the window open.
   A project server started separately from a terminal keeps its own lifetime.
 - **A release that is ready is said at the top of every window:** `Exojac <version> is ready.
   Restart to use it: it takes over when no other exojac command is running.`, with **Restart**.
@@ -367,8 +384,12 @@ sessions.
 - **Restart** closes the app's windows, ends its servers and starts the app again on the
   projects the windows showed, the one in front last, so its window shows that one; the release
   takes over as that start begins. Where a turn, project shell or app is running it
-  asks first, as closing does. Where another exojac command is still running, the app comes
-  back as it was and the line stays: the release takes over once none is.
+  asks first, as closing does. A turn that was running is gone on with after the restart
+  ([Working with an agent](#working-with-an-agent)). Where another exojac command is still running, the app comes
+  back as it was and the line says what was, by its command and its process: `Exojac <version> is
+  ready, and did not take over as the app started: exojac dev (process 4711) was running. Restart
+  to try again.` On Windows it says the process alone. End what it names, or wait until it has
+  ended, then choose **Restart**. A release that could not be put in place says why the same way.
 
 ### The app in the system
 
@@ -600,7 +621,10 @@ opens [the welcome](#the-welcome-no-project) and no project.
   again. A layer that is chosen takes the card's place until nothing is chosen.
 - **Changes** always carries the lines added and removed since the revision it compares with,
   whatever is shown. Pressed, it marks [what has changed](arch.md#what-has-changed---diff) on the
-  picture. Hover over **Changes** to see the comparison point and file count.
+  picture. Beside it the toolbar then says what is compared, such as *On disk now, compared with
+  the start of turn 2*, and **Show current** goes back to the project as it is on disk. The boxes
+  drawn solid are always the project on disk; a dashed red one is gone since. Commits that a
+  pull brings in during a turn are not among its changes. Hover over **Changes** to see the file count.
   - Toggle **Changes** while exploring a Jac module or body to keep your place.
     The same marks follow you from a module to a declaration and into a body.
     An amber `~ +8 −2` means eight lines were added and two removed. A type’s totals
@@ -621,7 +645,7 @@ opens [the welcome](#the-welcome-no-project) and no project.
   close Settings and to modules you open later. Source code opens the original
   source pane alongside the wiring diagram. In both Code and Files, the source pane
   renders a scrolling window for large files. The language server still sees the
-  entire working Jac file. Switching to Swarm and back keeps your reading position
+  entire working Jac file. Switching to Zen and back keeps your reading position
   when the project is unchanged.
 - **Double-click a Jac module** or press Enter to open it in your preferred view.
   In the program graph, each archetype’s node lists its fields. Its methods and abilities branch off as
@@ -674,7 +698,7 @@ The pressed button on the right of the top bar shows which workspace is open.
 |---|---|
 | **Code** | The picture with its code, and one session's conversation beside it. It is what the page opens on |
 | **Studio** | [JacGame Studio](#jacgame-studio), in a project that uses JacGame |
-| **Swarm** | [The swarm](#the-swarm): the sessions' conversations side by side, in place of both |
+| **Zen** | [Zen](#zen): conversations over the whole page, in panes you split, in place of both |
 | **Repo** | [The repository](#the-repository): its changes, files, history and branches, and its host's pull requests, issues and runs, in place of both |
 | **Docs** | [The docs](#the-docs), in place of the picture |
 
@@ -690,7 +714,8 @@ You can also run `exojac dev` followed by the app name in that directory.
 | Star Catch | `examples/starcatch` | `starcatch` | `starlight` |
 | Cube Shooter | `examples/cube_shooter` | `shooter` | `bullseye` |
 | Perihelion | `examples/perihelion` | `perihelion` | `observatory` |
-| Little Isle | what `exojac create --game` makes | `window` | `isle` |
+| Little Isle | what `exojac create --game` makes | `isle_desktop` | `isle` |
+| Little Hollow | what `exojac create --game-2d` makes | `hollow_desktop` | `hollow` |
 
 Both apps of a game run the same program and import the same modules. The page adds
 [`jacgame.player`](../games/index.md#in-a-page-jacgameplayer), which plays it.
@@ -758,7 +783,8 @@ the failure to the agent when it is not already working.
 
 When the turn ends, a card names what changed. **Before** and **After** switch the world
 between the two. **Side by side** plays the same moments of both, of the world or of the asset that is open. **Keep** accepts the
-change and **Drop** returns the scene to where it was. Dropped steps stay in the strip,
+change and **Drop** returns the scene to where it was. What you changed yourself meanwhile stays: only a step of
+yours that stood on one of the agent's goes with it, and a notice names it. Dropped steps stay in the strip,
 **set aside**, until you remove them.
 
 #### Pointing and changing things yourself
@@ -796,28 +822,50 @@ Press **I** or choose **Details** for the drawer. The world stays in view beside
 |---|---|
 | Scene | The scene's entities under the name of its file, then the other objects the game lists. **Add…** puts a light, a sound, a decal, a sky, a terrain or one of the game's own components where the camera is looking. Select an entity to edit its name, placement and components, to add or remove a component, or to copy it, add a child or remove it. What is in a [placed scene](../games/worlds.md#a-large-world) is listed while that or a part of it is selected, and [is changed there](#scenes-in-the-scene). With several selected, a field shows what they share and an edit changes them all. |
 | Assets | A picture of each asset of a [`Level`](../games/index.md) under its kind, how many times the scene uses a model, and **New** on those the last build added or changed. Choose one to [open it by itself](#one-asset-by-itself), or drag it into the world. Then mesh triangle counts, buffer sizes, surface properties and shared colors, the GPU passes with their bindings, and the project's files. Preview an image, audio clip or video the browser supports, up to 12 MiB. **Open file** takes you to Repo. |
-| Play | The sequence's tracks, the events of the run, the next objective and your takes. Click a crossing time to rewind. **Open rules** shows the source. |
+| Rules | The sequence's tracks, the events of the run, the next objective and your takes. Click a crossing time to rewind. **Open rules** shows the source. |
 | Build | Build status, draw counts, memory, frame intervals and GPU pass times. **Frame interval p95** and the graph use time between frames, including browser scheduling. The budget comes from the game's tick rate. **No timestamp** means the device did not report a duration for that pass, and a zero is a measured value. |
 
 A game without a scene keeps its own camera and controls, and the drawer inspects it.
+
+#### A 2D game
+
+A scene with [painted layers](../games/painting.md) is worked on from the front. **Front** turns the view straight
+again, and **Snap** moves things a quarter of a metre at a time.
+
+| To | Do this |
+|---|---|
+| Pan | Drag where there is nothing, or **Shift**-drag anywhere. Scroll goes nearer. **Alt** and a drag turn the view |
+| Select what is beneath | Click again. A click takes what is painted there, not the clear part of a picture |
+| Move | Drag it. It stays at its depth, which is the third number of **at** |
+| Bring forward, send back | **]** and **[** change its `order` among what is at the same depth |
+| Flip | **X** shows a sprite the other way round |
+| Shape the ground | Select a `Bank` and drag its points. A cross between two adds one, and **Delete** takes away the point you chose. The grass and what is solid follow as you drag |
+| Paint tiles | Select a `Tiles`, choose a tile in **Details** and drag. Outside its edge the map grows. **Fill** changes what is alike and joined, and **Erase** takes tiles away |
+| Work on one depth | **Depth**, at the top of **Scene**, hides what is in front, in the plane of play, behind or far, or locks it so that clicks go through it. The game still shows it |
+
+**Add…** has **Sprite**, **Ground**, **Tiles**, **Puppet**, **Pool** and **Ambience**. New ground and tiles look like those
+nearest to them. An image, a sheet or a puppet dragged from **Assets** stands where you let it go.
 
 #### Assets and importing
 
 A [`Level`](../games/index.md#assets) reads its models, materials, images and sounds from the project's assets
 folder. In **Assets**, choose **Import…**, or drop the files on the world.
+In the app, choose **Import…**: a file dropped on its window goes to the conversation.
 
 - **A model from another tool** is kept as you made it, and Studio writes a `.glb` of the same name
   beside it. It reads `.fbx` and `.obj` itself. For a `.blend` it runs the Blender installed on this
   machine, or the one the `BLENDER` environment variable names. Without Blender, export glTF there and import that.
+- **Aseprite's files are read as they are.** A Photoshop `.psd` becomes a scene of its layers, and the `.json` that
+  Spine exports, with its `.atlas`, a puppet. Studio writes the `.scene` or the `.puppet` beside it.
 - **Save the model in its own tool and the game shows it,** with nothing to import again. Studio watches the model
   files of the folder while the project is open. It does not watch the `.mtl` file or the images beside
   a model, so save the model itself after you change those.
 - A `.glb` you replace with your own is left alone. A notice names images that were not found.
 - Commit both files. A build reads only the `.glb`, so a machine without Blender can build the game.
 
-**New material** makes one, and **New effect…** starts a stream of particles from fire, smoke, sparks and
-others. Drag a material onto an object to put it on, an image onto a field of a material, and a model, an
-effect, a sound or a scene into the world.
+**New…** makes any asset that Studio [edits by hand](#making-things-by-hand): a material, fire or smoke, a menu, a drawing, a
+model of clay, a song, a sound, a creature's behavior, a talk, rules, a table. Drag a material onto an object to put it on, a behavior onto the creature that is to
+have it, a talk onto whom it is with, an image onto a field of a material, and a model, an effect, a sound or a scene into the world.
 
 What you make or change in an asset is one of the scene's steps, like any other: it has a picture in the
 strip, **Undo** takes it back, and **Save** writes it with the scene. The notice after a save names each file.
@@ -833,7 +881,9 @@ to go nearer, and press **F** to fit it to the view.
 |---|---|---|
 | Material | It on a ball, a cube, a floor or one of the game's models | Its fields and images |
 | Model | It lit, or its triangles, its normals, a checkerboard or its skeleton, with a person of 1.78 metres to compare. Its clips play | Its [fitting](../games/index.md#assets): size, turn, place, a material for each part and what is bumped into. **Make an act graph** starts its `.moves` |
-| Image | It flat, one channel of it, repeated, or its smaller copies | **Crop** and **Resize** it, keep it as PNG or as KTX2, and **Combine channels** of up to three images into a new one |
+| Image | It flat, one channel of it, repeated, or its smaller copies | **Crop** and **Resize** it, keep it as PNG or as KTX2, and **Combine channels** of up to three images into a new one. **Cut into frames** makes a sheet of it |
+| Sheet of frames | Its picture with each frame numbered, the clip playing beside it, and its frames in a strip as wide as they are long | Cut it into an even grid, by hand, or with **Find frames**. Drag a frame in the strip to move it, its right edge to keep it longer, and say what happens at it. Drag the boxes and the pivot on the picture. **,** and **.** go from frame to frame |
+| Puppet | It from the front, its clips and its bones | What plays and at what speed. Its file, or Spine, has the rest |
 | Moves | The acts as a graph while the model plays them, with a slider or a button for each value the rules would set | Drag from one act to another for a turn. Choose either for its fields, and blend clips along a value |
 | Effect | It running, slower if you like, or moved around to see its trail | Its fields. Draw size and alpha over a particle's life, and pick its colors |
 | Sound | Its wave. **Space** plays it, as near or as far as you stand | Drag its ends and its fades. **Trim silence** and **Level it** |
@@ -841,11 +891,43 @@ to go nearer, and press **F** to fit it to the view.
 | Scene | It alone, and its entities | [Everything in it](#scenes-in-the-scene) |
 | Font | Your text at the sizes a game writes | **Use it for the game's text** asks the agent. It names the letters it lacks |
 
-**Studio does not model, rig or paint textures.** **Open in Blender**, or in the tool the original came
-from, opens the file it was made with. What you save there shows here.
+A model, a picture or a sound that came from another tool is opened there with **Open in Blender**, or in the tool it came from.
+What you save there shows here. What Studio itself makes is [text you and the agent both edit](#making-things-by-hand).
 
 The prompt carries the asset that is open. Click a spot on a model, a moment of a clip or an act, and the
 agent is told that too.
+
+#### Making things by hand
+
+A whole game can be made here, with no other tool. Every kind of asset has an editor, and **each writes the same text the agent
+does**, so what one of you makes the other can change. The buttons at the top say what your hand does, and **Look** only looks.
+
+| Open | Then | To |
+|---|---|---|
+| A model or a puppet | **Animate** | Pose it: drag a hand or a foot and the limb follows, or turn one joint by its rings. A pose is a key at the time where the playhead is. The timeline below has the keys of each joint: drag them, drag the ends of the clip to cut it, choose how one goes on to the next, and draw its curve. **K** keys the pose. A mark says what happens at a moment, a step or a blow, for the game to hear. A clip can begin with another model's |
+| A puppet | **Build** | Put it together from pictures: place and order its parts, add bones, and give a part weights so that it bends |
+| A model of clay (`.clay`) | **Sculpt** | Choose a shape and move, turn or size it, **Add** clay where you drag, **Carve** it away, **Paint** it, place its joints. **X** mirrors |
+| A texture (`.grain`) | its layers | Stack patterns, and see it on a ball as you go |
+| A drawing (`.draw`) | the brushes | Draw with a pen or a mouse, in layers and frames, with the frames around this one showing through. Filling stops at the lines, and closes small gaps in them. A lasso takes strokes to move, turn or color |
+| A screen (`.screen`) | its items | Drag menus and meters where they belong. They snap to one another, and other shapes of screen show how they hold |
+| A tune (`.tune`) | **Compose** | Click notes onto the roll, drag them and drag their ends. The faint notes after a voice's own are its repeats: change one, or place a note among them, and they are written out, so the rest sounds as before. **M** and **S** silence a voice or hear it alone. A short sound plays after each change |
+| A mixer (`.mixer`) | the faders | Say how loud each group of sounds is, and drag a sound to another group |
+| A talk (`.talk`) | the board | Write lines and answers, and drag from an answer to the line it leads to. **Try it** plays it beside the board |
+| A behavior (`.mind`) | the board | Lay out what a creature does and drag from state to state for a turn. While the game runs, the state each creature is in lights up |
+| Rules (`.logic`) | the cards | Choose what happens and what is done then. A card says how often its rule has done it, and what went wrong |
+| A table (`.table`) | the grid | Type into it, or paste cells from a spreadsheet |
+
+Each change is a step in the strip, with **Undo** and **Save**, like one in the world. **Space** plays, **[** and **]** size a brush, and **Escape**
+lets go of what is chosen, then goes back to the world. The prompt carries what you have chosen: a joint at a second, two notes, a
+rule. So *make this one slower* is enough.
+
+**Work while the agent works.** You can edit anything meanwhile. If it writes a file you have unsaved changes in, both are kept: yours are laid over its new
+version, and a notice says which no longer fit. To have it to yourself, choose **Take over** beside the agent's name. It stops, a card
+says where, and your changes go on being yours. **Hand back** saves them, tells the agent what you changed, and lets it go on with what
+you had asked, or with what you write first. **Not now** leaves it stopped, and the agent is told of your changes when you next ask it something.
+
+**What you have not saved is kept.** Studio writes your unsaved steps to `.jac/studio` as you make them. If the app, the browser or the machine stops, they are
+back in the strip when you next run the game, and a notice says how many.
 
 #### Scenes in the scene
 
@@ -946,6 +1028,7 @@ in view. Press the shortcut again to hide it and return to the prompt.
   runs, three once it has ended. Unfold the command for all of it.
 - Choose **View command output** on a command in the conversation to read the
   agent's output in a separate tab. Opening that tab never runs the command.
+- In [Zen](#zen), each pane opens a terminal of its own below its conversation.
 
 A terminal shows UTF-8 text. Where your environment sets none of `LC_ALL`, `LC_CTYPE` and
 `LANG`, as in an app opened from the Dock or a menu, the shell starts with
@@ -956,29 +1039,34 @@ shells. Switching projects takes you to that project's shells. Ending the
 project server ends its shells. The terminal is available in Desktop and on a
 local project page served on loopback. A recording has no shell.
 
-## The swarm
+## Zen
 
-**Swarm** shows conversations side by side as tiles, over the picture and the one conversation
-beside it. The pane that lists the sessions stays where it is. The address keeps it
-(`stage=swarm`).
+**Zen** gives the whole page to conversations, over the picture and the one conversation beside
+it. It opens on one pane, which holds the conversation you used last. The list of sessions stays
+where it is. The address keeps the view (`stage=zen`).
 
-- **Each open session is a tile:** its whole conversation, with its own form, answers and
-  buttons, as it is beside the picture. Every tile goes on by itself, so several agents are
-  asked, answered and read at once.
-- **The other tiles are new sessions that have not begun.** One is no session, and is listed
-  nowhere, until something is asked in it; what is asked there begins a session in that tile,
-  which the pane then lists with the others. There is always one to begin in.
-- **The tiles fill the page,** up to four across and two down by the room there is, and scroll
-  when the sessions are more.
-- **A tile's head names its session,** and holds two buttons: one puts an idle session away, as
-  its row in the pane does, and the other shows that conversation beside the code.
-- **A click on a session in the pane goes to its tile,** opening the session again if it was put
-  away.
-- **Code shows the picture again,** with the conversation of the tile used last beside it. So do
-  **Review** and a file an agent names in a tile: they are shown on the picture, with that tile's
-  conversation.
-- **The picture follows no agent while the swarm is shown.** It follows the session beside it
-  again once the page shows the code.
+- **Split a pane to put another beside it,** or **add a row** to open one across the page below
+  it. Both buttons are in the head of every pane. Each new pane holds a new session, which
+  begins when you ask something in it. Panes of a row share its width, and rows share the height.
+  **Split** is off when the row has no room for another pane. The page scrolls when the rows need
+  more than its height.
+- **A click on a session in the list shows it in the pane you used last.** If a pane shows it
+  already, you go to that pane. An archived session opens again.
+- **Every pane goes on by itself.** It has its whole conversation, with its own form, answers and
+  buttons, so you can ask, answer and read several agents at once.
+- **Terminal opens a shell below the conversation of its pane.** **Ctrl + backtick** opens and
+  hides the one of the pane you used last. Hiding it leaves the shell running. The **×** over the
+  terminal ends the shell. The shells are the [project's](#project-terminals), so each is a tab of
+  the terminal in Code too.
+- **Closing a pane leaves its session and its shell running.** Find the session in the list, and
+  the shell in the terminal in Code. The last pane has no close button.
+- **A pane's head names its session.** Point at it to rename the session, archive it while it is
+  idle, or show the conversation beside the code.
+- **Code shows the picture again,** with the conversation of the pane used last beside it. So do
+  **Review** and a file an agent names in a pane. Zen keeps its panes until you reload the page or
+  open another project.
+- **The picture follows no agent while Zen is shown.** It follows the session beside it again
+  once the page shows the code.
 
 ## The repository
 
@@ -997,8 +1085,8 @@ stashing wait until the agent finishes. **Stash all** includes untracked files, 
 outside a filtered view. Commit messages survive tab changes.
 
 Everything it does to the repository is a command of [`exojac git`](git.md) run in the project,
-and what the command said is shown when it is refused. It starts no `git` and no `gh` of the
-machine's, and needs neither.
+and what the command said is shown when it is refused. It starts no `git` of the
+machine's. It asks a `gh` that is there for its [sign-in](#signing-in-to-the-host), and needs neither.
 
 The head of the view says where the work is: the branch, and how far it is ahead of and behind
 the branch it follows, with what closes the distance: **Fetch**, **Pull**, **Push**, and for
@@ -1015,7 +1103,7 @@ revert that stopped part way is said there, with **Go on** and **Abort**.
 | **Branches** | The branches, each with what it follows and how far apart they are: one is switched to, made (**New**), merged into this one, and deleted, one whose commits are nowhere else only by **Delete unmerged**. Below them the stashes (**Apply**, **Drop**), the work trees, the remote branches and the tags |
 | **Pull requests** | The host's pull requests, filtered as the host filters them (`is:open author:@me`). One opened shows its conversation, its review threads, its checks and its files as patches. It is commented on, reviewed (a click on a line of a patch writes a comment there; **Approve**, **Request changes** or **Send as comments** sends them as one review), its threads answered and resolved, its branch updated, and it is made a draft or ready, merged, closed and opened again. **Cancel** beside the checks or on the Checks tab stops a queued or running GitHub Actions workflow after confirmation. If several workflows are active, each has its own button. **Check out** fetches its branch and goes to it. **Architecture** shows the changes since the common ancestor. If the revisions are missing locally, **Fetch for review** gets them without switching branches. **New** opens one for this branch |
 | **Issues** | The host's issues, filtered the same way: one is read, commented on, closed and opened again, and a new one written |
-| **Actions** | The workflow runs, of one workflow or of all, of this branch or of every one, and by status, followed as they go. A run shows its jobs and their steps, and a job its log, opened at what failed. A run is run again, whole or its failed jobs, or cancelled; a run of a contributor's branch that waits is approved, and a deployment that waits for review is approved or rejected. **Run workflow** starts one that can be started by hand, with its inputs, and a workflow is turned off and on |
+| **Actions** | The workflow runs, of one workflow or of all, of this branch or of every one, and by status, followed as they go. A run shows its jobs and their steps, and a job its log, opened at what failed. A run is run again, whole or its failed jobs, or cancelled; a run of a contributor's branch that waits is approved, and a deployment that waits for review is approved or rejected. **Run workflow** starts one that can be started by hand, on the branch or tag you choose, with a field for each input its file declares there: a list for a choice or an environment, a box to tick for a boolean. A workflow is turned off and on there too |
 
 ### Review changes on the architecture
 
@@ -1036,7 +1124,8 @@ to fit the diagram. In a branch comparison each side has its own zoom and positi
 - In **Branches**, **Compare** shows both branches since their common ancestor and lists
   the modules changed on both sides.
 - In a pull request, the same selection filters **Files** and review threads in
-  **Conversation**. In an issue, expand **Link architecture** to insert a layer, module or
+  **Conversation**. Both have the diagram folded under **Architecture**, and say what is
+  selected with **Show all** beside it. In an issue, expand **Link architecture** to insert a layer, module or
   wire into the comment draft. You can edit the comment before sending it.
 - In **Actions**, the diagram uses the workflow file at the run's revision when available
   locally. Arrows show declared job dependencies. A job opens its log when its displayed
@@ -1092,7 +1181,10 @@ load their highlighting from the app. Unknown formats open as plain text.
   close it. Commit snapshots have no live language services.
 - **Move between views**. Choose **••• → Show in architecture** for a Jac file with
   a place in the diagram. The folder button in **Code** reveals the file in **Files**.
-  A file link in a conversation step opens the file at the line the step names.
+  A file link in a conversation step opens the file at the line the step names. A link to a pull
+  request, an issue, a commit, a workflow run, a file at a commit, or the list of any of the first
+  three opens in Repo, where it is of the repository of an open or a recent project. One of another
+  project than the page's takes the window to that project. Any other link opens in the browser.
 - **Explore a revision**. Choose **••• → File history** or right-click a folder and
   choose **Folder history**. Select a commit, then **Browse files** for its tree or
   **Open file** on a diff for that version. A reference from a snapshot includes the
@@ -1112,9 +1204,19 @@ a recording can still read the code shown in the architecture.
 
 ### Signing in to the host
 
-exojac signs in to a host itself. It reads no `gh`, no credential helper and no token from the
-environment, so the view works the same on a machine that has none of them. Until it is signed in,
-each tab that asks the host shows **Sign in** in place of what it would show.
+Where this computer is signed in to the host already, the view uses that and asks for nothing. It
+looks, in this order, for:
+
+1. The sign-in made in exojac itself, by one of the ways below.
+2. A token in the environment: `GH_TOKEN` or `GITHUB_TOKEN` for github.com and `ghe.com` hosts, and
+   `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN` for the host that `GH_HOST` names.
+3. The account the [GitHub CLI](https://cli.github.com) is signed in to that host with, as
+   `gh auth token` gives it.
+
+A sign-in from the environment or `gh` is sent to its own host alone, over `https`, and exojac
+keeps no copy of it. **Project** says which one is in use, beside your account name. None of them is
+needed: where there is none, each tab that asks the host shows **Sign in** in place of what it
+would show, and exojac signs in itself.
 
 - **Through the browser**, where the host knows exojac as an app. **Sign in with a browser** shows
   a code, copies it, and opens the host's page for it; once the code is entered there and exojac
@@ -1137,7 +1239,9 @@ each tab that asks the host shows **Sign in** in place of what it would show.
   ([Signing in to a server](git.md#signing-in-to-a-server)): once signed in, **Push**, **Pull**
   and **Fetch**, and `exojac git push` in a terminal, need nothing more. A transfer the host
   refuses for want of a sign-in shows the same card.
-- **Sign out**, under your account name in **Project**, forgets it.
+- **Sign out**, under your account name in **Project**, forgets it. It also stops exojac using what
+  the environment or `gh` has for that host, which stay signed in themselves. **Use the sign-in
+  of the GitHub CLI**, on the sign-in card, takes it up again.
 - **An organization that asks for its single sign-on** refuses a sign-in that has not been through
   it. The view then shows **Single sign-on** with the address the host gave: **Open its single
   sign-on** opens it, and **Check again** reads once it is done. **Sign in again** forgets the
@@ -1151,14 +1255,16 @@ them as git's own (`user.name` and `user.email`, for every repository of yours) 
 
 ### Saving and sharing a repository
 
-On **Repo → Project**, choose **Save to Exojac** to save the committed branch to your
+On **Repo → Project**, choose **Sign in** if you are signed out of Exojac, then **Save to
+Exojac** to save the committed branch to your
 developer account. You can also select **Connect GitHub** to sign in and create a repository
 under your account or organization. Review the owner, name and visibility before choosing
 **Create and push**. To use an existing repository, connect its Git URL and review the
 destination before pushing. A push to a public GitHub repository is public on GitHub.
 
-Use **Repo → Share project** to share a committed version. Use **Repo → Publish app**
-to distribute an app built from it. See [Sharing and discovery](community.md) and
+**Share project**, on the same tab, shares a committed version. **Publish app**, at the head
+of the [App card](#running-an-app), distributes an app built from it. The **Projects** menu has
+both. See [Sharing and discovery](community.md) and
 [Publishing](publish.md) for visibility options and how to prepare a draft.
 
 The architecture in Repo groups changes by module. The Space and app labels come from the
@@ -1168,7 +1274,7 @@ every staged file, including staged files outside the selection.
 ## The docs
 
 **Docs** in the top bar shows exojac's documentation, the pages [`exojac docs`](docs.md) prints,
-in place of the picture, of the swarm or of the repository. The sessions and the conversation stay
+in place of the picture, of Zen or of the repository. The sessions and the conversation stay
 where they are,
 so a page can be read beside what an agent says.
 
@@ -1324,6 +1430,12 @@ below the picture.
   again if it was put away. The others go on working. Hover over a row or focus it to rename
   the session, put an idle session away or delete it. A second click on **Delete** removes the
   conversation for good. The agent at the pane's foot opens **Agents**.
+  - **A subagent is a row under the session that began it,** indented, and one that a subagent
+    began is indented under that one. Each says whether it is working and how it ended. A click
+    opens [all it did](#working-with-an-agent) in the session's conversation, and a click on
+    the session goes back. The subagents that run are listed under every session. The others of
+    a session's latest turn are listed while it works and while you are in it. Those of earlier
+    turns are in the conversation.
   - **New session** opens a draft. With an agent added, choose **Explain the architecture** or
     **Review the changes** to add a suggested prompt to your draft. Edit the text before sending.
     The session begins when you send the first message.
@@ -1352,21 +1464,37 @@ below the picture.
   the arrow keys move in it, Enter or Tab takes one, and Escape puts it away. The agent's own
   commands and skills are listed as it gives them, after exojac's: `/model`, `/plan`, `/new` and
   `/agents`. `@` finds a file of the project, whose path is put in the text, or a layer or module
-  of the picture, which is added as a chip.
+  of the picture, which is added as a chip. A command of the agent's is sent as you typed it,
+  without what is selected in the picture.
+- **The goal is shown while the agent works towards it.** `/goal` and what is to be reached sets
+  one, with Claude and Codex. It stays in a line under the conversation, with how many checks
+  found it not met yet. A click on it shows the whole goal and what the last check said, and its
+  `×` clears it. Codex can also pause a goal and resume it. When Codex's goal is paused or cleared
+  the turn that runs goes on to its end; clearing Claude's ends its turn. When the goal is met the
+  line goes and the conversation says so. exojac reads Claude's checks from the record Claude
+  keeps of its session on this machine.
 - **The model beside Send chooses what the agent works with:** its model, its effort, its
   permissions and any other setting it offers, with how much of your plan is used where the agent
   says. The arrow keys move in a list and between lists, and typing finds a model. The agent is
-  connected when you begin to type, or when you open this before that.
+  connected when you begin to type, or when you open this before that. One that could not start
+  is tried again when you send, not as you type.
+- **A file dropped on the app's window goes with what is asked:** an image as below, and any
+  other file, or an image of more than 8 MB, by its path in the text.
 - **An image goes with what is asked:** a screen capture or a picture, pasted into the text,
   dropped on the panel, or chosen with the button beside Send. Each is shown small above the
   text until it is sent, and its `×` leaves it out; a click shows it whole. A turn takes eight, a
   PNG, a JPEG, a GIF or a WebP of 8 MB at most, and an agent that takes no images is not sent
   the turn: the panel says so.
+- **What could not be done is a notification,** at the bottom right of the page, as is what the
+  Repo view did: a message that was not sent, a file that is no image. It goes by itself, one that
+  says why something was refused after 12 seconds, and stays while you point at it. Its `×`
+  closes it. What went wrong in a turn stays in the conversation.
 - **A turn is what you asked, the work, and the answer.** While it runs, its line says how long
-  (**Working for 42s**), the steps are listed under it as they are taken, and the last line says
-  what the agent is doing now. When it ends the work folds to **Worked for 1m 12s**, which a click
-  opens, and the answer stays. A turn that was stopped or failed stays open. The time of a
-  message and the button that copies it are shown when the pointer is on it.
+  and what of exojac's the agent is running (**Working for 42s, running tests on 15 of 30
+  processors**, **testing in a browser of its own**), the steps are listed under it as they are
+  taken, and the last line says what the agent is doing now. When it ends the line says
+  **Worked for 1m 12s** and the steps stay listed, with the answer under them. A click on the
+  line folds them, and another opens them again. The time of a message and the button that copies it are shown when the pointer is on it.
 - **A silence is said.** When the agent has sent nothing for twenty seconds the last line says so
   (**Thinking… nothing new for 41s**). An agent says nothing while it thinks, while it writes a
   long command and while a command it started runs, and that can be minutes. The agent's program
@@ -1381,13 +1509,17 @@ below the picture.
 - **Each subagent has a row, and a conversation of its own.** The row says what it is called, what
   it is doing, how long it has run and how it ended. A click opens all it did in the
   conversation's place: what it was asked, its steps and its report. The arrows at the top go
-  to the next one, **Stop** ends it and not the turn, and Escape goes back. A subagent can go on
+  to the next one, **Stop** ends it and not the turn, where the agent can do that (Codex cannot), and Escape goes back. A subagent can go on
   after the turn that began it has ended: the conversation then says how many still work, and
   what its agent says when they finish is shown under that turn.
 - **An image the agent looks at is shown in the conversation,** under the step that read it: a
   screen capture it took, a picture it opened. A click shows it whole.
 - **The conversation stays where you are reading it.** While its end is in view it follows what
-  arrives; scrolled back, it stays, and **Latest** returns to the end.
+  arrives; scrolled back, it stays, and **Latest** returns to the end. Once the message that
+  began what you are reading has scrolled off the top, a line there says it, and a click on the
+  line goes back to it. A long conversation opens at its end at once: what is far from the part you
+  are reading is not on the page, and is drawn as you come near it, so a browser's own search of the
+  page finds only what is around you.
 - **The picture shows where the agent is.** The box of a file it says it is reading is outlined,
   and a box it has been in stays marked for the turn. **What it changes is seen, not taken on its
   word:** while a turn runs, `exojac code` watches which of the project's files differ from where
@@ -1404,12 +1536,19 @@ below the picture.
   forward when one arrives. The permissions chosen beside Send are the agent's own modes of
   asking; exojac adds none and answers nothing by itself. **Stop**, or Escape in an empty
   composer, ends a turn, and answers what is open with a refusal.
-- **What is asked while a turn runs waits.** Sending then queues, and the message is shown
-  above the form. An agent that takes a message while it works (the Claude adapter does) is given
-  it at once: the message then says **Sent**, and it enters the conversation where the agent
-  takes it up, between two steps of its work. For any other agent the message says **Queued**,
-  with a `×` that takes it back, and is asked as the next turn when this one ends, several of
-  them as one. After **Stop**, what was waiting is asked next, sent or not.
+- **A message sent while the agent works steers it.** The button says **Steer**, and the agent
+  reads the message between two steps of its work. The message names the step it was sent
+  during: Claude finishes a command before it reads what you sent, and Codex may not. With
+  Claude the message says **Sent** until the agent takes it up. With Codex it enters the
+  conversation at once.
+- **Or it waits for the next turn.** **Ctrl or ⌘ + Enter** queues a message instead (with
+  **Shift** as well, where that is how you send). It says **Queued**, with a `×` that takes it
+  back and **Send now**, which gives it to the agent after all. A plan and a slash command always
+  wait, and so does every message for an agent that cannot be steered: **Stop and send** then
+  stops the turn and asks that message next. What waits is asked as one when the turn ends.
+- **Stop does not lose what you sent.** What waited is asked next, and so is what Claude had not
+  taken up. Codex does not say whether it read a message, so one that joined a stopped turn says
+  so and offers **Use again**.
 - **Plan first asks for the change as architecture before any of it is built.** With it on, the
   agent is asked to change only `archwire.jac` and the declarations in the modules' files, with
   no bodies, and to stop. What it proposes is then on the picture as any change is: a new layer
@@ -1439,8 +1578,17 @@ below the picture.
   can, is asked for the one it was in, and answers knowing all of it: what it read, what it
   ran, what it decided. One that cannot begins anew and is told what was said, in short, and the
   conversation says so. Opening a session does not count as working in it: the time beside it is
-  when something was last said or done. A turn that was running when `exojac code` stopped is not taken up: it is
-  shown as failed, and is yours to ask again.
+  when something was last said or done.
+- **A turn that was running when `exojac code` stopped is gone on with** when it starts again,
+  whether it was restarted, it crashed or the machine went down. The turn is shown as interrupted,
+  and the agent goes on in a new one, told to look at what it had already done. What you had
+  queued is asked after it. In the app this holds for every open project, shown or not; one in a
+  distribution of WSL goes on when it is first shown.
+  **Continue**, over the message box, leaves it to you where the agent cannot take up its
+  conversation, where it was waiting for your answer, and where exojac crashed three times in a
+  row. What you stopped yourself (**Stop**, **Stop and close**, closing the project, Ctrl-C in a
+  terminal) is not gone on with. **Continue after a restart**, in the Agents dialog, turns it off
+  for every project. [The protocol](turns.md#sessions) says it in full.
 
 An agent is given the project's directory, what was asked, one paragraph that says the
 project is Jac, that `archwire.jac` is its wiring, and how exojac is run here, and exojac's own
@@ -1480,7 +1628,7 @@ dialog for individual platform calls. Keep browser sign-in, sign-out, passwords 
 variable values in the terminal.
 
 Discover the available schemas with `tools/list`. For example, call `platform_explore` with
-`{"query":"game"}`, then `platform_clone` with `{"ref":"river/arena@3","directory":"my-game"}`.
+`{"query":"game"}`, then `platform_clone` with `{"ref":"river/arena@3f2a91c","directory":"my-game"}`.
 Pass `{"workspace":"my-game"}` to `platform_projects_lineage` to trace the clone's origin or
 to `platform_publish_targets` to see what you can publish. Check the signed-in developer with
 `platform_account` and available storage with `platform_account_usage`. Platform tools return
@@ -1514,18 +1662,21 @@ command's diagnostics in `stderr`. The report also includes `exitCode`. A partia
 failed report is a successful preview. An invalid request or a command that produced
 no usable report sets `isError`.
 
-In `exojac code`, the agent also has the following tools for the current session.
+In `exojac code`, the agent also has the following tools for the current session. `look`, `input`,
+`observe`, `act` and `wait` need the session on your screen. While the window shows another project
+or session, or is covered, minimised or closed, they say so, and the agent goes on without them. A
+question from `ask` waits for you.
 
 | Tool | Does |
 |---|---|
 | `look` | Shows the agent the picture the person sees: `of` `app` (unless it says otherwise) is the running app as it is drawn now, `exojac` the whole window. In a plain browser, which gives no picture of itself, it is the app's largest canvas |
 | `input` | Sends a `do` operation to the desktop or, with `of=app`, the running app. Use a mark from the outline, a name or a selector in `on`. The running app also accepts `eval` and `reload`. |
-| `observe` | Lists actions, arguments and availability alongside desktop state. Set `read` to `graph`, `outline`, `console` or `errors` to inspect a page. Use `of=app` for the running app and `of=exojac` (the default) for the desktop. Supply `on` to narrow the outline to one element. |
+| `observe` | Lists actions, arguments and availability alongside desktop state. Set `read` to `graph`, `outline`, `console` or `errors` to inspect a page. Use `of=app` for the running app and `of=exojac` (the default) for the desktop. Where the app shows its page in a frame that fills its window, as Exojac itself does, `of=app` is the page in that frame. Supply `on` to narrow the outline to one element. |
 | `act` | Runs a named `command` with an `args` object. The viewer reports `applied` with its state, `paused` if following has stopped, or an error |
 | `wait` | Waits for desktop state in `until`, or for a visible element (`on`) or text (`text`) on the selected page. |
 | `ask` | Presents a `question` with up to twelve optional `choices`. You can pick a suggested answer, write your own or skip the question. |
 | `app` | Runs the project's apps in the page's [App card](#running-an-app), by `do`: `list` says the apps, what each shows and which is running; `start` runs one (`app`, `args`), waits until it is built and up and says how that went with what it printed; `stop` ends it; `output` is what it has printed; `calls` lists what of it can be called from outside; `call` calls one (`name`, and `given`, its arguments as a JSON object) and gives the status and the answer. `start` refuses a project that has [just taken in another game engine](#games-are-made-with-jacgame) |
-| `repo` | Reads [the repository](#the-repository) and its host as the Repo view shows them, with exojac's sign-in, by `ask`: `state`, `log`, `commit`, `diff`, `branches`, and of the host `about`, `found`, `pull`, `pull_files`, `issue`, `workflows`, `runs`, `run` and `job_log`, a job's log up to its first error. With `do`, it acts on the host: a pull request opened, edited, made ready, updated, reviewed, commented on or merged, a thread answered or resolved, reviewers asked, an issue opened or edited, a run or a job run again, a run cancelled, a workflow started. `given` holds what either takes, as a JSON object |
+| `repo` | Reads [the repository](#the-repository) and its host as the Repo view shows them, with exojac's sign-in, by `ask`: `state`, `log`, `commit`, `diff`, `branches`, and of the host `about`, `found`, `pull`, `pull_files`, `issue`, `workflows`, `workflow_form` (the inputs one started by hand takes), `runs`, `run` and `job_log`, a job's log up to its first error. With `do`, it acts on the host: a pull request opened, edited, made ready, updated, reviewed, commented on or merged, a thread answered or resolved, reviewers asked, an issue opened or edited, a run or a job run again, a run cancelled, a workflow started. `given` holds what either takes, as a JSON object |
 
 Type `>` in [Search](#search-and-shortcuts) to see the actions available in this view. For
 example, enter `>architecture.frame`, press Enter and give the box IDs separated
@@ -1634,6 +1785,11 @@ other it lists each app with what it shows:
 | runs a native, node or cpython space with no `entry`, or serves a wasm space | **Calls** | Every function and walker a caller may call, each with a form |
 | runs a hermes space (a phone app) | **Phone** | The app as a page, at a phone's size, where its bundler serves it to a browser too ([below](#a-phone-app)) |
 
+**A game made with JacGame** is listed as **Game**, *in the browser* or *in its own window*. An app is
+one when the `entry` it starts at draws the game, so a website with a game on one of its pages is
+still a **Page**. When several apps play one game, each carries the project's name. Rest on a row for
+the command that starts its app.
+
 **Run** starts `exojac dev <app>` on a terminal of its own. By default a native web server
 asks the operating system for a port when it starts. The preview uses the address the server
 bound, including after a rebuild. Use `--app-listen` to select a fixed port. The card follows the app.
@@ -1646,6 +1802,15 @@ bound, including after a rebuild. Use `--app-listen` to select a fixed port. The
 - **An edit is built as you make it,** or as an agent does. A page is loaded again when its app
   starts again. A build that fails says so, marks Output, and leaves the last build running.
 - **Stop** ends it, and the arrow beside it stops it, builds it and starts it again.
+- **Publish app** releases an app of the project ([Publishing](publish.md)). While a release is
+  under way the button says so, and then opens the release or the error that stopped it. In a
+  narrow card with an app running it is an icon, an arrow out of a tray.
+- **The app rests while an agent tests in a browser of its own,** so that one copy of it draws and
+  not two. The card says so, the page or game stops drawing and playing sound, and it goes on
+  from where it was when that browser closes, which is at the end of the turn at the latest.
+  **Show it** goes on at once. So does the agent looking at the app in the card or using it there.
+  The app does not rest while you have the keyboard in it or work in Studio. What it serves is
+  answered all the while.
 - **The card is put away with its ×,** and what is running goes on: **App** then carries its
   name and its state. The arrows at the card's head give it the whole of the page beside the
   conversation, as the documentation has it, and give the picture its place back; in its
@@ -1662,7 +1827,8 @@ program would open and draws it, so a desktop app is worked on where its code is
 runs on another machine ([hosted](#hosted-for-someone-elses-browser)) is shown at all. It is the
 same program, with nothing built for the card: a desktop app's `show()`, a program of your own
 that uses [`webwindow`](../library/webwindow.md#shown-by-a-tool), Exojac itself
-(`code --window` as the arguments of the app `exojac`, in exojac's own repository).
+(`desktop .` as the arguments of the app `exojac`, in exojac's own repository, which opens the
+repository in the build of it that is running and starts again as each edit is built).
 
 - **A window is its title bar, its menu bar and its page.** The buttons at the title's right
   minimize it, make it as large as the card, and ask it to close, as the desktop's do: a window
@@ -1891,7 +2057,9 @@ A caller with no key or token, or one that is refused what it asks, is answered 
 | `terminal_told(said)` | The local [project terminals](#project-terminals). A driver can list, start and stop shells, send input, resize a terminal and read its output by offset |
 | `signin_told(said)` | An agent's own sign-in, on a terminal |
 | `repo(said)`, `repo_told(said)` | [The repository](#the-repository): what `said` asks to read of it or of its host (`ask`), which a watcher may ask except for `files`; and what it is told to do (`do`): a change to the repository, a sign-in to its host or a sign-out, a repository published, an act on the host |
-| `projects()`, `projects_told(said)` | The projects this machine has opened, each with whether it is `open`, whether an `exojac code` serves it and, of an open one that is served, what that one is doing (`busy`: how many sessions are `working`, how many `asks` wait for an answer, whether its `app` runs, how many `terminals` are running, and the `states` of the sessions that work or wait); with the repository that is being cloned and how far it is (`cloning`). And one opened (`open`, on a `session` where one is named), closed (`shut`), made (`create`) or cloned (`clone`, with the address it is cloned `from` and the directory it is cloned `in`). `leave` is what a server tells the one that serves a project that was closed: one started for a page ends, and any other goes on |
+| `projects()`, `projects_told(said)` | The projects this machine has opened, each with whether it is `open`, whether an `exojac code` serves it and, of an open one that is served, what that one is doing (`busy`: how many sessions are `working`, how many `asks` wait for an answer, whether its `app` runs, how many `terminals` are running, and its `sessions`, each as [`sessions/list`](turns.md#sessions) gives it); with the repository that is being cloned and how far it is (`cloning`). And one opened (`open`, on a `session` where one is named), closed (`shut`), made (`create`) or cloned (`clone`, with the address it is cloned `from` and the directory it is cloned `in`). `leave` is what a server tells the one that serves a project that was closed: one started for a page ends, and any other goes on |
+| `doing()` | What this server's own sessions, app and terminals are doing, as `busy` above gives it, with the `sessions`. It is answered without waiting for the project to be read, so that another project's page always hears it |
+| `tended()` | Reads what the agents at work have said and goes on with their sessions. The server asks it of itself, one at a time, while a session is at work, so that it answers others meanwhile |
 | `window_told(said)` | What a page in [a window of the app's](#what-the-app-keeps) asks of its window, which the server asks the app: what it `shows` (its view, its theme, its project and whether it is in `front`; the answer `goes` where the window was told to go), that it `close`, that the app `restart`, from the welcome that the app `choose` a folder to open, that it `pick` a directory for a field, or that it `reveal` a path in this project in the file manager |
 
 A server that shows [the welcome](#the-welcome-no-project) answers `docs_nav`, `docs_page`,
@@ -1973,7 +2141,7 @@ run for good and any other read for a second.
 ## A recording: a project with no server
 
 Recordings include session logs and images. To let visitors explore the architecture and
-committed source of a public project, [share a project version](community.md#explore-a-shared-version).
+committed source of a public project, [share a project](community.md#explore-a-shared-project).
 Sharing generates the diagrams separately and does not upload a Desktop session recording.
 
 `exojac code --record <directory>` writes what the page shows of the project into a directory, as

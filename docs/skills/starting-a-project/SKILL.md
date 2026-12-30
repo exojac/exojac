@@ -6,7 +6,7 @@ description: Use when creating a new Jac project or adding structure to a loose 
 
 ## When to use this
 
-Use it to start a project from nothing, or to turn one `.jac` file into a project that has tests and settings. It assumes `writing-jac`. A project whose code runs in several places (a server and a browser, a CPython space) declares its spaces in the same `archwire.jac`: continue in `building-an-app` once the layout below is in place. Python packages are `using-python-packages`. **A game starts with `exojac create <name> --game`:** continue in `building-a-game`.
+Use it to start a project from nothing, or to turn one `.jac` file into a project that has tests and settings. It assumes `writing-jac`. A project whose code runs in several places (a server and a browser, a CPython space) declares its spaces in the same `archwire.jac`: continue in `building-an-app` once the layout below is in place. Python packages are `using-python-packages`. A project's scripts and tools are Jac too, as apps of it (`writing-jac`). **A game starts with `exojac create <name> --game`:** continue in `building-a-game`.
 
 ## Before you start
 

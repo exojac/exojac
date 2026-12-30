@@ -492,7 +492,7 @@ function-local import still runs only when Python reaches it.
 
 An app that runs a cpython space alone is `dist/<app>/`: the launcher `dist/<app>/<app>`, and
 beside it `dist/<app>/@app/`, which holds the code (`@app/py/`, `@app/__main__.py`), CPython
-(`@app/python3.15`, with the library it is, `libneojac-python`, beside it) and its home (the standard library compressed in `@app/lib/python315.zip`,
+(`@app/python3.15`, with the library it is, `libexojac-python`, beside it) and its home (the standard library compressed in `@app/lib/python315.zip`,
 the project's packages in `@app/lib/python3.15/site-packages`). On Windows the home is laid out as
 CPython's is there: `@app/python315.zip`, and the packages in `@app/Lib/site-packages`.
 
@@ -585,7 +585,9 @@ def:pub app -> JsxElement {
 
 ## Desktop apps
 
-An app that **runs** a browser space is a desktop app: the space in a window of its own.
+An app that **runs** a browser space is a desktop app: the space in a window of its own. So is an app
+whose native program opens its own window, as a game does, once `jac.toml` says `desktop = true` for
+it ([Installing a desktop app](installing.md)). This section is about the first kind.
 
 <!-- example: not checked: an archwire is one file of a project -->
 ```jac

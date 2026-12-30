@@ -676,7 +676,12 @@ The compiler's ordered entry table in `jac/base/model.jac` names each operation
 and its Jac signature. The runtime supplies the implementations. In `rt/core.jac`,
 `RT_ABI_VERSION` identifies conventions that a signature cannot express. Change
 the revision on both sides whenever one of these conventions changes incompatibly.
+The build of exojac then links its first stage with the runtime its builder carries.
 
+- A descriptor of a container, a tuple, an iterator or a function ends with words
+  that say which of its places may be `None`, one bit a place and 32 places a word.
+  Where generated code hands the runtime the type of one place, bit 62 of the
+  descriptor's address says the same.
 - A managed reference points to the payload. The preceding two 64-bit words are
   the reference-count state at offset −16 and the header at offset −8. The
   generated retain and release paths share flags with the collector. Pinned

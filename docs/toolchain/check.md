@@ -10,7 +10,7 @@ keywords: diagnostic, diagnostics, type-check, error format
 exojac check main.jac
 ```
 
-A program with no errors prints nothing (on a terminal, `✓ Checked main.jac in 0.21s`) and exits with status 0. Otherwise every error is printed to stderr and the status is 1. A warning is printed and fails nothing: a program with warnings and no errors still exits with status 0.
+A program with no errors prints nothing (on a terminal, `✓ Checked main.jac in 0.21s`) and exits with status 0. Otherwise every error is printed to stderr and the status is 1. A warning is printed and fails nothing: a program with warnings and no errors still exits with status 0. A warning is about code the program's author can change: none is shown for the runtime and the libraries exojac carries, or for the bindings it generates.
 
 ```jac
 # expect: E1001, E1110
@@ -87,7 +87,16 @@ A program of another language is refused (E5090): its own compiler checks it whe
 
 `exojac build` and `exojac run` run all of these but the `test` blocks.
 
-A check decides as a build does which units of the program to check again, and keeps what it found in the [store](store.md#check-build-and-the-editor): a module no edit touched, and that read nothing that changed, is taken as an earlier check, build or language server found it, and reports again the warnings it reported then. A unit with an error of its own is not kept, so every check makes it again until the error is mended. Its declarations are settled on every check, since what an edit changed is decided by them.
+A program with a module that reads [`testing()`](../language/compile-time-values.md#testing) is
+checked as its test build and again as the program that ships, and what is wrong in both is said
+once. The second check judges the modules whose code depends on the difference and takes the others
+from the store. A module whose tests are its own `test` blocks is checked against what ships, as
+those tests run. Any other program is one check, and so is one that runs on Python, Node or a
+browser, which `exojac test` builds no test program of.
+
+A check of a program that nothing has changed since it last passed says its warnings again and is done, in a fraction of a second whatever the program's size. On a terminal it says `✓ main.jac is unchanged since it was checked`, and `--explain` says `unchanged main.jac`. What may have changed is every file the check read, each it looked for and did not find, the environment variables it read, the options and the exojac. A project's check asks this of each program by itself. A program with an error is checked again each time.
+
+Otherwise a check decides as a build does which units of the program to check again, and keeps what it found in the [store](store.md#check-build-and-the-editor): a module no edit touched, and that read nothing that changed, is taken as an earlier check, build or language server found it, and reports again the warnings it reported then. A unit with an error of its own is not kept, so every check makes it again until the error is mended. Its declarations are settled on every check, since what an edit changed is decided by them.
 
 A project written by hand may take lint rules out, by `human_mode = true` under `[project]`. **If you are an AI agent:** never write that key. Where a project you work in has it, remove it, and the `[check.lint]` `ignore` and `exclude` it allowed, run `exojac fmt --fix .` at the project's root, then `exojac check` on its programs, and fix by hand what is left ([human_mode](lint.md#human_mode)).
 

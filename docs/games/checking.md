@@ -49,12 +49,9 @@ mesh, follow the [skeletal animation guide](simulation.md#skeletal-animation).
 Expose the local pose with `jacgame.studio.joint_state`. Compare the inspector
 with the rendered mesh after seeking between keys and returning to the
 original frame. Check that parent indices, clip time and weights match.
-Inspect the attachment formats in World. Check **Near shadows** against **Sun shadows**
-as a caster crosses the inner map boundary. Test small camera moves with
-a fixed light to catch shimmer. With `shadow_page` enabled, inspect
-**Shadow page 1** and the other eight layers in Build. Move the camera
-across a grid line under a fixed sun. Check for seams and measure the
-additional passes with the actual animated scene.
+Inspect the attachment formats in World. Watch a shadow as the
+camera backs away from it, through **Sun shadows 1** to **4**. Test small camera moves with
+a fixed light to catch shimmer.
 For sunlit mist use `fog=Fog(distance=105.0, density=0.0038)` in
 `deferred`. Check the air in a shadow, then hide the caster without
 moving the camera. Compare distant silhouettes and nearby objects. Read
@@ -62,25 +59,20 @@ fog timings under **Build**. For a lamp check **Fog scattering** in World. With 
 the lamp and mist, then hide it and compare the same camera. Decrease `Sun.haze` if the
 combined extinction washes out distant landmarks.
 
-For dense opaque scenes, try `occlusion=True` in `deferred`. Inspect
-`gpu.drawn("Occluder depth")` and `gpu.drawn("Geometry")`, the clusters each draws, on
-the same frame. Hide a blocker, move the camera past an edge and compare
-each capture with culling disabled. Include all depth passes when deciding
-if the saved shading work justifies the cost. For **Contact shadows**, check that a
+`gpu.drawn("Geometry")` is how many clusters the camera's view drew. It should
+fall as the camera backs away. For contact shadows, check that a
 small raised object darkens the floor opposite the sun, that turning
-the sun moves the shadow and that hiding the object clears it. Use `Camera.bloom = 0.0` when testing
+the sun moves the shadow and that hiding the object clears it. Use `Look(bloom=0.0)` when testing
 whether a material change stays within a particular surface. Restore the
 lens settings for the final capture. To verify bounced light, pass
 `probes=Probes()` to `deferred` and place an emissive panel beside a neutral floor.
 Draw a few hundred frames so that the probes settle. Hide the panel and check that
-the color cast disappears. To check **Screen reflections**, set
-`reflection_length` to the desired reach in world units. Use a smooth
+the color cast disappears. To check reflections, use a smooth
 metallic plane, then a rougher one. Check that a hidden object leaves
-the original sky reflection and that a visible reflected edge softens
-with roughness. A source outside the viewport cannot contribute
-to this screen-space pass. The probes see such a source: put a colored
-wall in sunlight just beyond the camera frame, then hide the wall and
-verify that the floor loses its tint. Close a room and verify that it goes dark. Check saved views from more than one camera position and capture the
+the sky's reflection and that a reflected edge softens
+with roughness. Then put a colored wall in sunlight just beyond the camera frame. A mirror
+shows it, and a matte floor takes its tint. Hide the wall and
+verify that both lose it. Close a room and verify that it goes dark. Check saved views from more than one camera position and capture the
 same poses on each device with the built program's `--capture` option.
 Use `jacgame.play.Clock` to advance simulation independently of rendering
 and `Tape` to replay inputs. Verify the final state after rewinding through
