@@ -2,6 +2,8 @@
 root, a call's changes kept or refused."""
 
 import json;
+import sys;
+import threading;
 import from jaclang.comptime { holds }
 import from common.contract { DataError, Host }
 import from store.contract { Changed, Row, Store, StoreConflict, Writing }
@@ -105,6 +107,8 @@ glob _store: dyn Store | None = None,
 
 glob TRIES: int = 4;
 def:pub grant(n: Node, level: AccessLevel = AccessLevel.READ);
+def:pub observe_graph;
+
 def keeper -> tuple[dyn Store, dyn Codec];
 def unmade(r: Row, why: str) -> DataError;
 def take_node(r: Row) -> Node;
@@ -150,13 +154,31 @@ obj:pub Flight {
         within: bool = False;
 }
 
+obj:pub GraphFeed {
+    has signal: threading.Event = threading.Event(),
+        changes: Broadcast = Broadcast(on_error=observer_failed),
+        owner: int = threading.get_ident(),
+        closed: bool = False;
+
+    def read;
+    def deliver(timeout: float | None = 0.0) -> bool;
+    def close;
+    def:priv check_owner;
+}
+
+def:pub graph_feed -> GraphFeed;
+
 obj StoreGate {
     has turns: dyn Turns = Alone(),
         running: dict[int, int] = {},
         numbered: int = 0,
         settling: bool = False,
         epoch: int = 0,
-        refused: list[str] = [];
+        refused: list[str] = [],
+        changed: bool = False,
+        signals: list[threading.Event] = [],
+        observed: Callable[[], None] | None = None,
+        changes: Broadcast | None = None;
 
     def refusal -> StoreConflict;
     def pass_gate(f: Flight);
@@ -173,7 +195,9 @@ obj StoreGate {
 glob _gate: StoreGate = StoreGate();
 def:pub store_in_turn(turns: dyn Turns);
 def in_turn(work: Callable[[], None]);
+def observer_failed(error: Exception);
 def begun(user: str) -> Flight;
+def enter_flight(user: str, f: Flight);
 def:pub kept_call(user: str, work: Callable[[], any]) -> any;
 def:pub stream_begun(user: str) -> Flight;
 def:pub stream_paused(f: Flight);
@@ -186,6 +210,11 @@ def:pub sweep -> int;
 def:pub held_files -> list[str];
 def files_held -> dict[str, bool];
 def sweep_kept -> int;
+def written(w: Writing) -> int;
+def drop_link(link: any);
+def take_out(id: str);
+def refill(id: str, text: str);
+def reawait(n: Node);
 def node_text(n: Node, nid: str) -> str;
 def root_ids -> dict[str, bool];
 def write_changes;
