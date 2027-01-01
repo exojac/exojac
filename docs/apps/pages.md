@@ -208,7 +208,8 @@ is 404, with `index.html` as its body, so the page can still say what is not the
 no file routes, whose routes the compiler does not know, answers every such path with
 `index.html`. A path that names a missing file of a kind it serves (`/x.js`, `/logo.png`) is 404,
 as is any that is neither a file nor one of the space's routes when a script of the page fetches it
-(`Sec-Fetch-Mode` says it is no visit),
+(`Sec-Fetch-Mode` says it is no visit; the space's own address, `/` or its `base`, is its page to
+a script too),
 and one that leads out of the bundle, by `..`, is 403. Only
 the files under the bundle's own `assets/` are served as cached for a year, since the bundler
 names them by their content; `index.html` is sent with `Cache-Control: no-cache`, so a browser
@@ -554,7 +555,7 @@ files = ["fonts", "art/mark.svg"]
 
 Each is a file or a directory of the project, a path from its top, and a directory is carried
 whole. The build puts them beside the page, each at its path under `static/<space>.files/`, under
-the space's `base`, with `static/<space>.files.json`, the list of their paths. A style sheet and
+the space's `base`, with `static/<space>.files.json`, the list of their paths, digests and sizes. A style sheet and
 the page's code name one by that address:
 
 ```css
@@ -577,7 +578,8 @@ A file that is not listed is not served. A path that names nothing, or leads out
 is E5158. A policy the space's headers give says where such a file may come from, as it does for
 scripts and styles: `font-src 'self'` for a font, `img-src 'self'` for a picture. The program of
 a wasm space takes the same list as the files it starts with
-([Hosts](hosts.md#a-program-in-a-page)).
+([Hosts](hosts.md#a-program-in-a-page)), and a native space's is what its program is
+[delivered with](installing.md#the-files-it-is-delivered-with).
 
 ## npm packages and style sheets
 

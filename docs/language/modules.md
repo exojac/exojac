@@ -387,7 +387,9 @@ An `import` written in a function, or in any other code, is that code's, as a Py
 function is:
 
 - **Its names are the body's**, from the import on: a nested function written after it sees them
-  too. A use of one anywhere else in the module, or before the import, is E2240.
+  too. A use of one anywhere else in the module, or before the import, is E2240, an assignment
+  as well as a read. The name of a parameter or a loop variable is E2036. In a `cpython` space an import of a Python
+  module assigns a parameter or a local it names, as Python's does.
 - **A Jac module it names starts where the import first runs**, once, with the modules only it
   brings in, and not when the program starts. Modules that import each other this way start in
   the order Python's would. The module is made whole there, on every host: natively too, each of

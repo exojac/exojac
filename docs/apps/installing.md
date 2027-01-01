@@ -1,6 +1,6 @@
 ---
 description: What exojac build makes of a desktop app for its platform to install - a Debian package on Linux, a setup program on Windows, a disk image on macOS - the keys that name and describe the app, its icon at every size, an app that is also a command, a build given its program and its version, how each is signed, and what installing and removing it does.
-keywords: installing an app, app setup program, app setup.exe, app bundle, Info.plist, icon, icns, ico, hicolor, apps.name, apps.identifier, apps.version, apps.publisher, apps.icon, apps.command, apps.category, apps.description, apps.homepage, apps.copyright, apps.entitlements, --with-program, --app-version, an app that is also a command, command line, PATH, signing an app, Authenticode, Jsign, AppUserModelID
+keywords: installing an app, app setup program, app setup.exe, app bundle, Info.plist, icon, icns, ico, hicolor, apps.name, apps.identifier, apps.version, apps.publisher, apps.icon, apps.command, apps.category, apps.description, apps.homepage, apps.copyright, apps.entitlements, apps.desktop, a game to install, files an app is delivered with, program.files, jaclang.files, shipped, --with-program, --app-version, an app that is also a command, command line, PATH, signing an app, Authenticode, Jsign, AppUserModelID
 ---
 # Installing a desktop app
 
@@ -15,7 +15,22 @@ and that alone, in `dist/`:
 
 The app's program is built in `.jac/build/<app>/app-<platform>/`, with what it loads beside it.
 `exojac run <app>` and `exojac dev` run it from there, and install nothing. An app with no window is
-built as any other ([Artifacts](building.md#artifacts)).
+built as any other ([Artifacts](building.md#artifacts)), and `-o` with a name that ends as an
+installer's does (`.deb`, `-setup.exe`, `.dmg`) is refused for it.
+
+A desktop app is one of two kinds:
+
+- one that shows a page in a window, which its archwire or its call of `show()` says;
+- one whose program opens a window of its own, as a [game](../games/index.md) does. The build can't
+  see that in its archwire, so `jac.toml` says it:
+
+```toml
+[apps.isle_desktop]
+desktop = true
+```
+
+What the app requires of the system follows from the kind. Only one that shows a page needs the
+platform's web view: GTK 3 and WebKitGTK on Linux, WebView2 on Windows.
 
 `exojac build <app> --program` builds the program and no installable: `dist/` then holds the
 program, as it holds an app's that has no window, and `-o` names where it is written. It is for
@@ -55,6 +70,48 @@ joined by dots, as `version` is.
 Both are of what a platform installs: a build with `--program`, a build of a file, and an app
 that shows no window refuse them.
 
+## The files it is delivered with
+
+A native space's `files` are what its program reads as it runs: a game's scene and its assets, a
+tool's templates. Each is a file or a directory of the project, by its path from the project's top,
+and `exclude` leaves out what matches one of its patterns, as for
+[a page's files](pages.md#files-a-page-serves).
+
+```toml
+[spaces.desktop]
+files = ["world.scene", "assets"]
+exclude = ["*.blend"]
+```
+
+`exojac build` puts them with the program, for any app whose program is native, and the program
+finds one with `shipped`:
+
+```jac
+import from jaclang.files { shipped }
+
+with entry {
+    print(shipped("templates/letter.txt"));
+}
+```
+```output
+templates/letter.txt
+```
+
+`shipped(path)` is where the program's own copy is, and `path` itself where it has none, as in this
+example. `exojac run` and `exojac dev` give the program no copy, so it reads the project's files as
+they are edited. An absolute path is given back as it is. JacGame finds a game's scene and assets
+this way already.
+
+| Built | The files are in |
+|---|---|
+| A Debian package | `/usr/lib/<package>/program.files/` |
+| A setup program | `program.files\` in the folder the app is installed in |
+| A disk image | `<name>.app/Contents/Resources/program.files/` |
+| The program alone | `program.files/` beside it, so its artifact is a directory: `dist/<app>-<platform>/<app>` |
+
+They are installed with the app and signed with it, so a program doesn't write to them. What a
+user saves goes in a folder of the user's.
+
 ## What names the app
 
 `[apps.<app>]` in `jac.toml` says what the installers show:
@@ -86,6 +143,7 @@ copyright = "LICENSE"
 | `description` | The `name` | What the app is: a line, and any lines that follow it to say more. The line is the comment of the menu's entry on Linux and the package's synopsis; the lines after it are the package's description. Its first line is not empty, and it holds no control character but its line ends ([E2369](../reference/diagnostics/e22-4.md#e2369)) |
 | `homepage` | None | The app's page on the web, an `http` or `https` address ([E2370](../reference/diagnostics/e22-4.md#e2370)): the package's `Homepage` on Linux |
 | `copyright` | None | A file of text, by its path from the project's root, that says the app's copyright and license ([E2371](../reference/diagnostics/e22-4.md#e2371)): installed as `/usr/share/doc/<package>/copyright` on Linux |
+| `desktop` | `false`: an app is a desktop app where it shows a page in a window | `true` for an app whose program opens a window of its own ([above](#installing-a-desktop-app)). The app runs a native space ([E2409](../reference/diagnostics/e23.md#e2409)) |
 | `entitlements` | Those the build finds the app needs | A list of entitlement keys the bundle is signed with on macOS, beside those the build finds it needs ([below](#on-macos-a-disk-image)): each of letters, digits, dots and hyphens ([E2372](../reference/diagnostics/e22-4.md#e2372)) |
 
 ## The category
@@ -191,9 +249,9 @@ The build writes the package itself, with no tool of Debian's, so it is made on 
 
 | Path | Is |
 |---|---|
-| `/usr/lib/<package>/` | The app's program, and what it loads beside it |
+| `/usr/lib/<package>/` | The app's program, what it loads beside it, and [its files](#the-files-it-is-delivered-with) in `program.files/` |
 | `/usr/bin/<command>` | Where the app is [also a command](#an-app-that-is-also-a-command), a link to its program |
-| `/usr/share/applications/<identifier>.desktop` | The menu's entry: it starts the program, says the description's first line as its comment and the [category](#the-category), and names the icon and the window's class (`StartupWMClass`) by the identifier |
+| `/usr/share/applications/<identifier>.desktop` | The menu's entry: it starts the program, says the description's first line as its comment and the [category](#the-category), and names the icon and the window's class (`StartupWMClass`) by the identifier. It names no class for a program that opens its own window, which chooses its class |
 | `/usr/share/icons/hicolor/` | The icon at each size |
 | `/usr/share/doc/<package>/copyright` | The file `copyright` names, where the app says one |
 
@@ -201,8 +259,10 @@ The build writes the package itself, with no tool of Debian's, so it is made on 
 `control` gives its version, its architecture (`amd64` or `arm64`), its maintainer (the publisher),
 its installed size, its section (the [category](#the-category)'s), its homepage where the app says
 one, and its description (Debian represents a blank line as ` .`). The package requires glibc
-2.29 or later, GTK 3 and WebKitGTK 4.1. The program gives GTK the identifier as its name,
-so the desktop can match the window to the menu entry. `sudo apt remove <package>`
+2.29 or later, GTK 3 and WebKitGTK 4.1 where the app shows a page, and the packages the
+program's [C modules name](../interop/c-modules.md) under `debian`: for a game, the Vulkan loader and
+X11's libraries. The program of an app that shows a page gives GTK the identifier as its name, so
+the desktop can match the window to the menu entry. `sudo apt remove <package>`
 removes it.
 
 ## On Windows, a setup program
@@ -226,7 +286,7 @@ Run, it installs the app for the user who runs it, and asks for no administrator
 - a shortcut in the user's Start menu, `<name>.lnk`, with the identifier as its AppUserModelID;
 - an entry in Settings > Apps (`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\<identifier>`),
   with the name, the version, the publisher, the size and the program's icon;
-- the WebView2 runtime, where Windows does not have it: its installer is fetched from Microsoft by
+- the WebView2 runtime, for an app that shows a page and where Windows does not have it: its installer is fetched from Microsoft by
   Windows' own download (`URLDownloadToFileW`), and run only once `WinVerifyTrust` has found its
   signature good and Microsoft's.
 
@@ -257,6 +317,7 @@ The image holds `<name>.app` and a link to `/Applications`. In `<name>.app/Conte
 | `MacOS/<app>` | The app's program, and what it loads beside it. `MacOS/<name>` where the app is [also a command](#an-app-that-is-also-a-command) |
 | `Info.plist` | The name, the identifier, the version, the program, the icon, the [category](#the-category) where the app says one, and the macOS exojac builds for, as the least the app runs on |
 | `Resources/AppIcon.icns` | The icon |
+| `Resources/program.files/` | [Its files](#the-files-it-is-delivered-with) |
 
 The bundle is signed with the hardened runtime and the entitlements the app needs under it:
 `com.apple.security.cs.allow-jit` where it runs Node or npm packages, and
@@ -266,9 +327,9 @@ the build cannot find the app needs: a program that makes code as it runs, a mic
 `codesign` and `hdiutil` are macOS's own, so a
 desktop app for macOS is built on a Mac: `exojac build desk --target macos-aarch64` elsewhere stops
 with [E5090](../reference/diagnostics/e50.md#e5090) and writes nothing in `dist/`. An app whose
-archwire runs a page in its window is refused before anything of it is built; one whose window is
-its program's `show()` is known to be a desktop app only once its program's code is read, so its
-pages and program are built first.
+archwire runs a page in its window, or that says `desktop = true`, is refused before anything of it
+is built. One whose window is its program's `show()` is known to be a desktop app only once its
+program's code is read, so its pages and program are built first.
 
 ## Signing
 

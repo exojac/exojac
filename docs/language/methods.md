@@ -13,7 +13,9 @@ take; the special method names that give a class its operators are on
 ## Syntax
 
 ```ebnf
-ability ::= decorators "glob"? "comptime"? "override"? "class"? "static"? "async"? ("def" | "can") access_tag (PRIVATE_NAME | NAME | "init" | "postinit")? (":" "any")? ("[" type_params "]")? (event_sig | func_signature) where_clause? (block | ("by" expression | "abst")? ";")
+ability ::= decorators "glob"? "comptime"? "override"? "class"? "static"? "async"? "unsafe"? ("def" | "can") access_tag (member_key | PRIVATE_NAME | NAME | "init" | "postinit")? (":" "any")? ("[" type_params "]")? (event_sig | func_signature) where_clause? (block | ("by" expression | "abst")? ";")
+
+member_key ::= "[" expression "]"
 ```
 
 The same production is a function at module level (see
@@ -30,6 +32,7 @@ The same production is a function at module level (see
 | `def name(params) -> T abst;` | A method with no body, for subclasses to give |
 | `def name(params) -> T;` | A declaration whose body an `impl` gives; see [Impl blocks](impl.md) |
 | `can name with T entry { ... }` | An ability; see [Abilities](abilities.md) |
+| `def [key](params) -> T { ... }` | In a class that JavaScript makes, a method named by a value; see [Members of a computed key](../interop/npm.md#members-of-a-computed-key) |
 
 Modifiers come in one order: `comptime override static|class async def`.
 Another order is an error (E0158 for `async` before `static` or `override`).
@@ -160,6 +163,9 @@ TypeError: the value given as Self is not a Square
   instance: `Counter.bump(c, 10)`. A call through the class runs that
   class's own method, even when the instance's class overrides it. A class
   held in an `any` works the same way (`k: any = Counter; k.bump(c, 1)`).
+  A generic class is named with its type arguments or without:
+  `Holder[int].put(h, 1)` takes a `Holder[int]`, and `Holder.put(h, 1)` takes
+  the arguments `h` has.
 - **A field that holds a function is called as `x.f(args)`**, and the
   object is not passed to it: the field's type is a `Callable` (or `any`),
   not a method.

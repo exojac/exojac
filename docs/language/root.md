@@ -1,12 +1,62 @@
 ---
-description: The root node: what `root` is, where it can be used, whether a graph persists between runs, and how roots work in a served app.
+description: The root node: `root` is where persistent data hangs, when to use it and when to start a graph at a node of its own, and how roots work in a served app.
 keywords: root, Root
 ---
 # root
 
-`root` is a keyword that names the root node: a node the runtime makes before
-the program's first statement runs. It is where a program usually hangs its
-graph and starts its walkers.
+`root` is where a program's persistent data hangs. It is a keyword that names
+a node the runtime makes, and in a [served app](#a-served-app-a-root-for-each-user-kept-between-runs)
+what is connected to it is stored and is there the next time the app starts.
+
+## When to use root
+
+Connect a node to `root` to keep it. A graph the program only works on starts
+at a node of its own.
+
+| The graph is | Start it at |
+|---|---|
+| Data an app keeps for a user: notes, orders, a profile | `root` |
+| Data an app keeps for everyone | `root.shared` |
+| Built for one call, one run or one screen: a syntax tree, a game's scene, a plan, a search | A node of its own, held in a variable or a field |
+
+A graph needs no `root`. Any node can be the start of a graph and of a walk,
+and a function that needs the graph is passed that node:
+
+```jac
+node Folder {
+    has name: str;
+}
+
+walker Names {
+    has found: list[str] = [];
+
+    can at_folder with Folder entry {
+        self.found.append(here.name);
+        visit [-->];
+    }
+}
+
+def sample -> Folder {
+    top = Folder(name="top");
+    top ++> Folder(name="docs") ++> Folder(name="drafts");
+    return top;
+}
+
+def names(start: Folder) -> list[str] {
+    return (start spawn Names()).found;
+}
+
+with entry {
+    print(names(sample()), len([root -->]));
+}
+```
+
+```output
+['top', 'docs', 'drafts'] 0
+```
+
+Hanging such a graph off `root` is a mistake: an app would store it, and any
+other program would hold it until it ends.
 
 ## What root is
 
@@ -54,16 +104,12 @@ Root True 0
 2 ['milk', 'eggs']
 ```
 
-A graph does not have to hang off `root`. Any node can be the start of a graph
-and of a walk: `a spawn W()` starts at `a`. `root` is the node that is always
-there, reachable from every function without being passed.
+## A native program has no store
 
-## A native program: nothing persists
-
-In a program built from a file (`exojac build prog.jac -o prog`), `root` is a
-new, empty `Root` every time the program starts. The graph lives in memory for
-the run and is gone when the program ends. There is no file behind it, and
-nothing to clear between runs.
+A program built from a file (`exojac build prog.jac -o prog`) has nowhere to
+keep a graph. `root` is there, but it is a new, empty `Root` every time the
+program starts, and what is connected to it is gone when the program ends. So
+such a program has no use for `root`: start its graph at a node of its own.
 
 This program prints the same line every time it runs:
 
@@ -80,8 +126,9 @@ with entry {
 visits so far: 1
 ```
 
-To keep a graph between runs, serve the program as an app (below), or write
-the data out yourself.
+To keep a graph between runs, serve the program as an app (below). A
+command-line program that keeps its data in a file reads the file into a graph
+that starts at a node of its own, and writes it back.
 
 ## root.shared
 

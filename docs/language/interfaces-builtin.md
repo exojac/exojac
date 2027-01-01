@@ -1,14 +1,15 @@
 ---
-description: The interfaces of builtin values, Ordered, Number, Int and Float, what each requires and which types conform, number literals and T(x) in a body bounded by them, and T(...) of a type parameter.
-keywords: Ordered, Number, Int, Float
+description: The interfaces of builtin values, Equal, Ordered, Number, Int and Float, what each requires and which types conform, number literals and T(x) in a body bounded by them, and T(...) of a type parameter.
+keywords: Equal, Ordered, Number, Int, Float
 ---
 # Builtin interfaces
 
-Four interfaces describe what builtin values provide. They are known to
+Five interfaces describe what builtin values provide. They are known to
 every program, with no import.
 
 | Interface | Requires | Builtin types that conform |
 |---|---|---|
+| `Equal` | a meaning for `==` | every type but one of a Rust crate that is not `PartialEq`, and a type that would compare such a value (see [below](#equal)) |
 | `Ordered` | `<` | every number type, `bool`, `str`, `bytes`; `tuple`, `list` and `any`, which compare what they hold as the program runs, as Python does (so heap, bisection and sorting code takes them) |
 | `Number` | `Ordered`'s `<`, and `+`, `-`, `*`, unary `-`, `<=`, `>`, `>=`, each of its own type | every int and float type |
 | `Int` | `Number`'s, and `//` and `%` | the int types (`int`, `i8` ... `u64`, ...) |
@@ -31,7 +32,8 @@ has no order: `<` of its members is E1110, a `__lt__` in its body too.
 of its own, `a <= b` is `not (b < a)` and `a >= b` is `not (a < b)`, each
 operand evaluated once, `a` first. That holds of a class that lists
 `Ordered` and writes `__lt__` alone, and of an enum, which conforms with
-`__lt__` alone. A class with a `__lt__` that does not conform to `Ordered`
+`__lt__` alone, and it holds of them as items of a tuple or a list and in an
+`any`. A class with a `__lt__` that does not conform to `Ordered`
 has `<` and no `<=` (E1110).
 
 ```jac
@@ -96,8 +98,13 @@ In a body bounded by `Number`, `Int` or `Float`:
   `return 0`. A float literal is a `T` only under `Float`.
 - **`T(x)` converts a number** as the type's own name does (`int(x)`,
   `f32(x)`).
-- **A body that uses a literal as a `T` may only be called with number
-  types**: a class has no literals, and passing one is E1478. The same holds
+- **Under `Int`, a `T` has the bits and the ends of an integer type**: `~`,
+  `&`, `|`, `^`, `<<` and `>>`, the [wrapping and saturating
+  operators](numbers-wrapping.md), `wrapping_shl` and the bit operations
+  (`popcount(x)`, `clz(x)`, ...), `trunc_div` and `trunc_rem`, and `T.MIN`
+  and `T.MAX`.
+- **A body that uses a literal as a `T`, or a bit operation on one, may only be
+  called with number types**: a class has no literals, and passing one is E1478. The same holds
   of a generic class whose body does (`has total: T = 0`).
 
 `T(...)` of a type parameter that is not bounded by a number interface
@@ -137,6 +144,10 @@ def next_odd[T: Int](x: T) -> T {
     return 2 * x + 1;
 }
 
+def checked_add[T: Int](a: T, b: T) -> T | None {
+    return None if b > 0 and a > T.MAX - b or b < 0 and a < T.MIN - b else a + b;
+}
+
 def halfway[T: Float](a: T, b: T) -> T {
     return (a + b) * 0.5;
 }
@@ -153,6 +164,7 @@ with entry {
         next_odd(4), next_odd(i8(-3)), halfway(1.0, 2.5), halfway(f32(0.5), f32(1.0))
     );
     print(tripled[int](2.7), tripled[f32](0.5));
+    print(checked_add(u8(250), u8(5)), checked_add(i8(-100), i8(-29)));
 }
 ```
 
@@ -162,6 +174,7 @@ Version(major=1, minor=4)
 11 2.0
 9 -5 1.75 0.75
 6 1.5
+255 None
 ```
 
 `dyn Number` and `dyn Ordered` are refused (E1484, see
@@ -169,11 +182,57 @@ Version(major=1, minor=4)
 and dispatch its operators as the program runs. Generic code takes numbers
 through a bounded type parameter, compiled for each number type.
 
+## Equal
+
+`==` of two values asks what they are: numbers, texts and lists by what they
+hold, an object by its `__eq__` or its fields. A value of a Rust crate whose
+type is not `PartialEq` has no such answer, and neither has an object, a
+sum or a list that would compare one. `==`, `!=` and `in` of those are E1110, and
+their types alone do not conform to `Equal`.
+
+A generic class says with it that its own `==` needs its items':
+
+```jac
+obj Shelf[T] {
+    has items: list[T] = [];
+
+    def put(x: T) {
+        self.items.append(x);
+    }
+}
+
+impl Shelf[T: Equal] {
+    def holds(x: T) -> bool {
+        return x in self.items;
+    }
+
+    def __eq__(o: Shelf[T]) -> bool {
+        return self.items == o.items;
+    }
+}
+
+with entry {
+    a = Shelf[int]();
+    a.put(3);
+    b = Shelf[int]();
+    b.put(3);
+    print(a == b, a.holds(3), a.holds(4));
+}
+```
+
+```output
+True True False
+```
+
+`rust.Option[T]`, `rust.Result[T, E]` and Rust's lists and slices are written
+so: an `Option` of a type that is not `PartialEq` is kept, given and matched
+as any other, and only its `==` is refused.
+
 ## What is rejected
 
 | Code | When |
 |---|---|
-| E1478 | A class is given to a body that uses a literal as a `T` |
+| E1478 | A class is given to a body that uses a literal as a `T`, or a bit operation on one |
 | E1481 | `T(...)` of a type that neither converts nor constructs, with E1229 at the call that asked for that type |
 | E1110 | `<` of an enum's members, or `sorted` of them, where the enum does not conform to `Ordered` |
 | E1283 | A type that does not conform: `least(Plain(), Plain())` for a `T: Ordered` |

@@ -17,7 +17,8 @@ their own page, [Packed lists](packed-lists.md).
 | A `dict` value | A box of a copy | yes: `d[k].x = 1.0` |
 | A `dict` key, a `set` member | A box of a copy | no |
 | A tuple item | A box of a copy | no (E1504) |
-| An `any`, a `P \| None`, a `dyn` | A box of a copy | no |
+| A `P \| None` | A box of a copy | yes, once it is tested: `if p is not None { p.x = 1.0; }` |
+| An `any`, a `dyn` | A box of a copy | no |
 | C memory through `ptr[P]` | The struct's bytes | yes: `p[i].x = 1.0` |
 
 ## In an any
@@ -68,17 +69,20 @@ P(x=3.0) P(x=1.0) P(x=7.0)
 
 `P | None` is an optional struct, held as an `any` holding a struct or
 `None`. `d.get(k)` of a dict of structs gives one. Test it with
-`is None` or `is not None`; to change the struct, copy it out to a variable
-of type `P`, change that, and assign it back. A parameter of type `&P`
+`is None` or `is not None`, and it is the struct from there on: a field may be
+assigned through it, a method that changes the struct called on it, and `&mut p`
+lends the struct inside it. Another optional the value was copied to
+keeps its own. A parameter of type `&P`
 can read the struct during a call. A borrow of an optional field of a
 struct, `&kept.at` where `kept` is a local, a parameter or `self`, lends
 the struct the field holds, as long as `kept` is not changed; it raises
 where the field is `None`. A local or a parameter of an optional struct's
 type lends the struct it holds by its own name, `&kept`, on the same terms.
 Any other optional gives a copy, which cannot
-back a borrow that survives the call (E1323). Passing the optional value to
-a parameter of type `&mut P` would change only the copy (E1504), and so
-would assigning a field through it or calling a method that changes it.
+back a borrow that survives the call (E1323). Changing the struct through an
+optional that no variable, field or item holds, such as `d.get(k)`, would
+change only a copy (E1504), and so it is in a CPython or JavaScript space for
+every optional: there, copy the struct out, change the copy and assign it back.
 
 A field of `P` that borrows a struct (`has of: &mut Q`) is no copy: read through the
 optional, once it is tested, `view.of` is the struct that was lent, so `change(view.of)` and
@@ -88,8 +92,12 @@ optional, once it is tested, `view.of` is the struct that was lent, so `change(v
 struct: as a parameter, a result, a field, or a type argument that a
 generic borrows. A `P` given to a parameter of that type is lent as an
 optional made for the call; a field or a variable of that type borrows only
-a place that is a `P | None` already (E5090). There is no
-`&mut (P | None)` (E5090): assign the place a new value instead.
+a place that is a `P | None` already (E5090).
+
+`&mut (P | None)` is the place of the optional
+([A borrow of a place](ownership-borrows.md#a-borrow-of-a-place)): `at = P()` and
+`at = None` store in what was lent. In a CPython or JavaScript space it is
+E5090.
 
 An optional of one struct is never another, so giving it to a place of
 another struct is an error (E1001, or E1002 where it is returned).
@@ -115,9 +123,7 @@ with entry {
     d = {"a": P(x=1.0)};
     q = find(d, "a");
     if q is not None {
-        p: P = q;
-        p.x += 5.0;
-        q = p;
+        q.x += 5.0;
     }
     print(q.half(), q, find(d, "z"), d);
 }
@@ -259,11 +265,14 @@ with entry {
 
 A function value (`Callable[[P], P]`, a lambda, a `def` named as a value)
 takes and gives structs as a call does: each argument is the callee's own
-copy, and its result is a value of its caller's.
+copy, or the place itself where the parameter is a borrow
+(`Callable[[&mut P], None]`), and its result is a value of its caller's.
 
 - A struct's method read as a value (`m = p.scaled`) is bound to a copy of
   `p` taken as it is read. Changing `p` afterwards does not change what `m`
-  computes.
+  computes. A method whose result borrows the struct would lend that copy, so
+  it is no such value (E1306): write `lambda -> &float { return p.place(); }`,
+  which lends `p` itself.
 - A default that is a struct is each call's own, a closure's too: a
   function that changes its defaulted parameter starts from the same
   default on the next call.
@@ -385,15 +394,17 @@ struct P {
 def main {
     raw = malloc(48);
     p = ptr[P](raw);
-    p[0] = P(x=1.0, y=2.0);
-    p[1] = P(x=3.0);
-    p[2] = P();
-    p[1].x = 10.0;
-    p[1].shift(0.5);
-    v = p.view(3);
-    v[2].y = 7.0;
-    print(p[0], (p + 1)[0], v[2], len(v));
-    print(int(p + 1) - int(p), ptr[f32](raw)[2]);
+    unsafe {
+        p[0] = P(x=1.0, y=2.0);
+        p[1] = P(x=3.0);
+        p[2] = P();
+        p[1].x = 10.0;
+        p[1].shift(0.5);
+        v = p.view(3);
+        v[2].y = 7.0;
+        print(p[0], (p + 1)[0], v[2], len(v));
+        print(int(p + 1) - int(p), ptr[f32](raw)[2]);
+    }
     free(raw);
 }
 
@@ -409,6 +420,9 @@ P(x=1.0, y=2.0) P(x=10.5, y=0.0) P(x=0.0, y=7.0) 3
 
 The last line reads the layout: one `P` is 16 bytes, and the `f32` at byte
 8 of the first is its `y`.
+
+A pointer prints as `<object>`, as one in a `ptr[T] | None` or an `any` does; `int(p)` is its
+address. A `ptr[i8]` is C text and prints as that text.
 
 ## Other hosts
 
@@ -475,9 +489,11 @@ with entry {
     t = (P(), P());
     t[0].x = 1.0;
     pn = ptr[Named](0);
-    whole = pn[0];
-    pc = ptr[P](0);
-    print(pc.load(0, align=8));
+    unsafe {
+        whole = pn[0];
+        pc = ptr[P](0);
+        print(pc.load(0, align=8));
+    }
     print(next(each([P()])));
     kernel(fill);
 }

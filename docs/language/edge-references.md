@@ -64,6 +64,9 @@ Changing the list does not change the graph.
   A reference with a condition on the edge's fields (`->:E:w > 2:->`) lists a
   node once for each edge that passes.
 - **Nothing found** is an empty list, never an error.
+- **A condition is checked against the edge's type.** `->:E:w > 2:->` needs `E`
+  to have a field `w` that can be compared with `2`; a misspelt field is an
+  error when the program is checked (E1030).
 
 ```jac
 node Stop {
@@ -284,6 +287,8 @@ A filter may be written after a reference (`[a -->][?:T]`) or inside it after a
 hop (`[a --> [?:T]]`). The two mean the same.
 
 ```jac
+node Day {}
+
 node Task {
     has title: str,
         owner: str = "",
@@ -300,14 +305,15 @@ obj Bill {
 }
 
 with entry {
-    root ++> Task(title="draft", owner="ann", hours=3);
-    root ++> Note(text="call bob");
-    root ++> Task(title="review", owner="bob", hours=1);
-    root ++> Task(title="ship", owner="ann", hours=8);
+    day = Day();
+    day ++> Task(title="draft", owner="ann", hours=3);
+    day ++> Note(text="call bob");
+    day ++> Task(title="review", owner="bob", hours=1);
+    day ++> Task(title="ship", owner="ann", hours=8);
     who = "ann";
-    print([t.title for t in [root -->][?:Task, owner == who]]);
-    print([t.title for t in [root --> [?:Task, owner == who, hours > 5]]]);
-    print([n.text for n in [root -->][?:Note]], len([root -->][?:Task]));
+    print([t.title for t in [day -->][?:Task, owner == who]]);
+    print([t.title for t in [day --> [?:Task, owner == who, hours > 5]]]);
+    print([n.text for n in [day -->][?:Note]], len([day -->][?:Task]));
     bills = [Bill(amount=5), Bill(amount=20, paid=True), Bill(amount=30)];
     print(
         [b.amount for b in bills[?paid == False]],

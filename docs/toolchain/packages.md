@@ -892,10 +892,12 @@ pyproject.toml: pytest tests --import-mode=append
   it, a test, from the tree's directory (the template's `backend/app/models.jac` is
   `app.models`). A Jac module's Python name is the one its
   Python siblings import it by, and the one the wheel holds it under.
-- **The suite runs against what was built.** The build is first on Python's path, and the
-  directory a Python is started in is not on it (`PYTHONSAFEPATH`), in the command and in every
-  Python it starts. A package's directory beside the tests holds no extension module, so pytest
-  is told not to put it first either: `--import-mode=append`, or `importlib`.
+- **The suite runs against what was built.** The build is first on Python's path, in the command
+  and in every Python it starts. Where the directory the suite runs in holds the package's own
+  sources (`fastlib/` beside `tests/`), a Python doesn't put the directory it is started in, or
+  its script's, first (`PYTHONSAFEPATH`): the sources there hold no extension module. A tree with
+  its package under `src` runs as Python does by itself. pytest is told not to put the sources
+  first either: `--import-mode=append`, or `importlib`.
 - **A suite that fails fails the run**, with its own output as it printed it.
 - **The project's wheel is a package of the archwire**: a `cpython` space that holds the project
   by its directory, and `package <name> = <space>;`. `exojac absorb --record` writes both,
@@ -916,8 +918,8 @@ exojac: jac.toml took what npm wrote in eco/web
 Only the tree's table changes. The rest of `jac.toml`, its comments with it, is as it was.
 
 In a tree some of whose files `exojac port` made Jac, `exojac npm run`, `run-script`, `test`,
-`start`, `pack` and `publish`, and `exojac npx`, run in the tree as its space emits it, laid in
-`.jac/test/spaces/<space>/<tree>/`: the tree's own files, and each ported module under its source's own
+`start`, `pack` and `publish`, and `exojac npx`, run in the tree as its space emits it, laid outside
+the project and linked at `.jac/test/spaces/<space>/<tree>/`: the tree's own files, and each ported module under its source's own
 name at its place
 ([exojac test](test.md#a-projects-own-suites)). So `exojac npm run build` and
 `exojac npx vite build` build the ported tree by its own configuration. `exojac npm pack` packs
@@ -940,6 +942,9 @@ source distribution) is built with exojac's own compilers, not with whatever the
   where the toolchain has Rust. PyO3's build script among them is given exojac's own CPython,
   the one `exojac python` runs, by `PYO3_PYTHON`: a Python package built from a crate's source
   distribution is built for the interpreter it is installed for, with no Python on `PATH`.
+- **`node-gyp` is npm's own, run by exojac**: it builds against the headers of the Node exojac
+  carries and runs exojac's CPython, unless `npm_config_nodedir` or `NODE_GYP_FORCE_PYTHON` says
+  otherwise, so it downloads nothing and needs no Python on `PATH`.
 - **What a build needs besides is the machine's**: `make` for `node-gyp`, and on macOS the
   `libtool` that node-gyp makes a static library with.
 
@@ -1026,7 +1031,8 @@ After `absorb`, review the [layers](../language/modules-layers.md) and run
 It declares a space for each npm tree that is a program's
 ([A space of a tree](../apps/archwire.md#a-space-of-a-tree)), named for its package, in the
 `graph spaces` block that is there or in a new one: a `node` space for a package that names a
-`main` or `exports` (`space store: node { "store"; }`), and a `browser` space, with
+`main` or `exports` (`space store: node { "store"; }`), with the `ui` plugin that owns what the
+package depends on or takes as a peer (`react` for a library of React components), and a `browser` space, with
 `[spaces.<space>.ui] plugin` the `ui` plugin its dependencies name, for a tree a bundler builds:
 one that names the bundler and holds the page it starts at, an `index.html`, or that names no
 `main` and no `exports`. So a library that names Vite for its tests alone is a `node` space.
@@ -1035,7 +1041,9 @@ email templates a server renders), is a `node` space with the `ui` plugin its de
 `react` for one that depends on React. A workspace's root that names none of them and holds
 JavaScript or TypeScript files outside its members (`scripts/release.ts`, `vitest.config.ts`) is a
 `node` space of those files, named for its package, or `workspace` where it has no name or a member
-has the same one (`space workspace: node { "."; }`). Once a Python project has its space ([Recording a build](#recording-a-build)), its tests and
+has the same one (`space workspace: node { "."; }`). A package whose name a space can't have, since
+exojac reads a variable of that name for itself (E2232), gives it with `_package` after it
+(`space dev_package: node { "pkgs/dev"; }`). Once a Python project has its space ([Recording a build](#recording-a-build)), its tests and
 scripts are a second `cpython` space, `<space>_dev`, which each later absorb grows with what came
 since. An npm package's files that run in Node and that the package does not ship (its tests,
 its benchmarks: what its `files` leaves out) are a second `node` space the same way,
@@ -1213,7 +1221,7 @@ exojac writes these from jac.toml and jac.lock now, and git still tracks them
   ([A lock another tool wrote](#a-lock-another-tool-wrote)). One exojac does not read stays.
 - **The folder is no part of the project.** A manifest in it is no tree, a program in it is no
   source and has no wire, `exojac port` reads nothing there, and
-  [`exojac publish`](publish.md#release-from-a-script) does not send it: the platform builds an
+  [`exojac publish`](publish.md#publish-from-a-script) does not send it: the platform builds an
   extension module from its `[extensions]` table alone, so its `recorded` must name the
   platform's machines (E5172 otherwise).
 - **`--check` moves nothing** and lists what an absorb would move. `--json` has `replaced`, each
@@ -1470,9 +1478,16 @@ yet, and no space holds one.
   (E5156), and TOML's dates, `inf` and `nan` have none in JSON (E5155).
 - **A build checks what is installed.** A tree whose `node_modules` was not installed from
   `jac.toml` and `jac.lock` as they are now is E5160, and `exojac install` is the fix. It runs npm
-  only for a tree that is not as pinned. A tree whose table names no package (no dependency
+  only for a tree that is not as pinned. Of the tree's table, what npm installs by counts: its
+  name, version and dependencies, `overrides`, `workspaces`, `bin`, what it asks of the machine
+  (`engines`, `os`, `cpu`), and the scripts npm runs as it installs. An edit of its
+  `description` or `exports` leaves it installed. A tree whose table names no package (no dependency
   table with an entry, and no `workspaces`) is ready with nothing installed, and a member of a
   workspace is ready as its workspace is.
+
+- **npm's files are npm's while it runs.** A tree's own `prepare` or `postinstall` script may run
+  exojac: npm has put the packages there by then, so the tree counts as installed, and what npm
+  wrote is taken into `jac.toml` and `jac.lock`, not written over.
 
 ## What goes wrong
 

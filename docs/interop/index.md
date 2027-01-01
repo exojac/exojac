@@ -6,7 +6,7 @@ keywords: interop, interoperability, foreign code
 
 A native Jac program calls code written in other languages directly, in its own process, and
 exojac carries the compilers and runtimes for each: Clang and LLD for C and C++, cargo and rustc for
-Rust, CPython 3.15 and Node 26. Nothing needs installing on the machine.
+Rust, Blood's compiler, CPython 3.15 and Node 26. Nothing needs installing on the machine.
 
 | What you have | How Jac reaches it | Page |
 |---|---|---|
@@ -14,6 +14,7 @@ Rust, CPython 3.15 and Node 26. Nothing needs installing on the machine.
 | A C library that may be absent as the program runs | Open it with the `dl` module and call its symbols | [Opening a library as the program runs](dl.md) |
 | C or C++ source | A directory with a `cmodule.toml`, imported as a module; its headers give the declarations | [C modules](c-modules.md) |
 | A Rust crate | A directory with a `Cargo.toml`, imported as a module; its `extern "C"` items are the interface | [Rust modules](rust-modules.md) |
+| A Blood package (experimental) | A directory with a `package.blood`, imported as a module; its `@export` functions are the interface | [Blood packages](blood.md) |
 | CPython's standard library, a PyPI package | `import` it as a Jac module; `exojac install --pypi <name>` | [Python](python.md), [Python values](python-values.md) |
 | A project's own `.py` files | Wired into a `cpython` space | [A project's own Python modules](python-modules.md) |
 | An npm package, Node's built-in modules | `import from "pkg" { ... }`; `exojac install --npm <name>` | [npm and Node](npm.md) |
@@ -45,6 +46,7 @@ What C memory a program handles (`ptr[T]`, views, `pin`, `addressof`) is in
 |---|---|---|
 | `exojac cc`, `exojac c++` | Clang and LLD, for every target from any machine | [C and C++](c-and-cpp.md) |
 | `exojac cargo`, `rustc`, `rustdoc` | Rust 1.100 | [Rust](rust.md) |
+| `exojac blood` | Blood 0.0.29, to check a package and build it as a library | [Blood packages](blood.md#exojac-blood) |
 | `exojac python` | CPython 3.15 | [Python](python.md#the-interpreter) |
 | `exojac install`, `exojac remove` | A project's packages, as `jac.toml` lists them and `jac.lock` pins them: PyPI's in `.jac/venv`, npm's in each tree's directory | [Packages](../toolchain/packages.md) |
 | `exojac absorb` | Takes a repository's manifests into `jac.toml` and `jac.lock`, and, where it has no `archwire.jac`, writes one: its wires and its spaces, each module a box of its own until its layers are drawn | [Packages](../toolchain/packages.md#taking-in-a-repository-exojac-absorb) |

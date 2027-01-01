@@ -1,6 +1,6 @@
 ---
 description: Lists, tuples, dicts and sets: their literals (displays), indexing and slices, comprehensions and generator expressions, and unpacking with * and **.
-keywords: list, tuple, dict, set, frozenset, collection, display, comprehension, list comprehension, dict comprehension, generator expression, slice, slicing, index, indexing, subscript, unpacking, star
+keywords: list, tuple, dict, set, frozenset, collection, display, comprehension, list comprehension, dict comprehension, generator expression, slice, slicing, span, index, indexing, subscript, unpacking, star
 grammar: paren_expr, bracket_expr, brace_expr, list_or_compr, dict_entry, tuple_item, index_slice, slice_from, compr_clauses, compr_clause, unpack
 ---
 # Collections
@@ -253,12 +253,15 @@ slice_from ::= ":" expression? (":" expression?)?
 - **An index out of range raises `IndexError`.** The index's type is checked at compile time: a
   list takes an `int`, a dict its key type (E1001).
 - **A slice `a:b:step`** takes the items from index `a` up to, not including, `b`, every `step`.
-  Each part may be left out: `a` defaults to the start, `b` to the end, `step` to 1. A negative
-  step runs backward. Bounds past the ends are clipped, so a slice never raises for its bounds.
-  A step of zero raises `ValueError`.
+  Each part may be left out: `a` defaults to the start, `b` to the end, `step` to 1. A part that is
+  `None` is left out too, so with `k: int | None`, `xs[:k]` is all of `xs` where `k` is `None`. A
+  negative step runs backward. Bounds past the ends are clipped, so a slice never raises for its
+  bounds. A step of zero raises `ValueError`.
 - **A tuple's slice is taken at compile time**, since each item has its own type: its bounds and
   step are constants (E0033), and a step of zero is an error there (E1201).
-- **A slice is a new collection** of the same type as the one sliced.
+- **A slice is a new collection** of the same type as the one sliced. A change to it does not
+  reach the collection it was taken from. To lend part of a list where it is, write
+  [`&xs[a:b]`](#spans), which copies nothing. A `&mut` of a `bytearray`'s slice is E1330.
 - **A slice of a list may be assigned** (`xs[1:3] = [9]` replaces those items, changing the length)
   and deleted (`del xs[::2]`).
 
@@ -300,6 +303,130 @@ with entry {
     print(t[::0], t[:k]);
 }
 ```
+
+## Spans
+
+`&xs[a:b]` lends the items of a list from `a` up to `b`, where they are: a **span**. Its type is
+`&span[T]`. `&mut xs[a:b]` lends them to be written, as a `&mut span[T]`.
+
+- **A span copies nothing.** What is written through a `&mut span[T]` is written in the list. The
+  plain slice `xs[a:b]` is a list of its own, a copy.
+- **`span[T]` is a borrow, so it is always written with its `&` or `&mut`.** Alone it is E1299. A
+  span follows the rules of [any borrow](ownership-borrows.md): the list can't be changed while a
+  span of it is in use (E1302, E1303), and a span can't outlive its list (E1306).
+- **Bounds out of range raise `IndexError`**, where a plain slice clips them. Either may be left out,
+  be `None` or be negative, as in a slice. A span has no step (E1250).
+- **A span is no list.** A function that takes a `&list[T]` is given `xs[a:b]`, and one that takes a
+  `&span[T]` is given `&xs[:]` for a whole list (E1251).
+- **A span equals a span of equal items**, never a list: `s == [2, 3]` is E1110. Write
+  `s == &xs[1:3]`, or compare the copy, `s[:] == [2, 3]`.
+- **To write two parts of a list at once**, take one span and split it: `(a, b) = s.split_at(n)`. Two
+  `&mut` spans of one list are E1302, whatever their bounds.
+- **A method that returns a span of its object's list** says `self: &Self`:
+  `def head(self: &Self, n: int) -> &span[int] { return &self.rows[:n]; }`.
+- **The name of a `for x in &mut s` loop is the item itself**, as in
+  [a loop over a `&mut` list](ownership-borrows.md#reference-loops).
+- **`flow for` walks no span** (E1313). Walk the indexes: `flow for i in range(a, b)`.
+- `span` is not a reserved word. A class of that name is the one its module means, and a function
+  may have the name beside the type.
+
+| Written | Gives |
+|---|---|
+| `s[i]`, `s[i] = v`, `&mut s[i]` | An item, as in a list. `s[-1]` is the last |
+| `&s[a:b]`, `&mut s[a:b]` | A span of part of the span |
+| `s[a:b]`, `s.to_list()` | A list of its own, with copies of the items |
+| `len(s)`, `v in s`, `s == t`, `for x in s` | As for a list. `for x in &mut s` lends each struct |
+| `s.first()`, `s.last()`, `s.get(i)` | An item, or `None` where there is none |
+| `s.split_at(n)` | Two spans: the first `n` items, and the rest |
+| `s.chunks(n)` | A list of spans of `n` items each, the last of what is left |
+| `s.swap(i, j)`, `s.copy_from(t)` | Exchange two items, or write those of a span as long (`&mut`) |
+
+```jac
+def raised(s: &mut span[int], more: int) {
+    for i in range(len(s)) {
+        s[i] += more;
+    }
+}
+
+def total(s: &span[int]) -> int {
+    n = 0;
+    for x in s {
+        n += x;
+    }
+    return n;
+}
+
+with entry {
+    xs = [1, 2, 3, 4, 5, 6];
+    raised(&mut xs[2:4], 10);
+    print(xs, total(&xs[:3]));
+    s = &mut xs[1:];
+    (low, high) = s.split_at(2);
+    low[0] = 0;
+    high[-1] = 60;
+    print(s, s[1:3], [len(c) for c in s.chunks(2)]);
+    try {
+        print(&xs[4:9]);
+    } except IndexError as e {
+        print("IndexError:", e);
+    }
+}
+```
+
+```output
+[1, 2, 13, 14, 5, 6] 16
+[0, 13, 14, 5, 60] [13, 14] [2, 2, 1]
+IndexError: span bound 9 out of range for 6 items
+```
+
+A span can also be of memory that is no list's. On native and WebAssembly targets, `&row[a:b]` and
+`&mut row[a:b]` of an [`array[T, N]`](../interop/c-libraries.md#bit-fields-and-arrays) lend a part
+of the array, so one function takes a part of a list and a part of an array. For what C or Rust gave
+the address of, `span_at(p, n, &owner)` from `jaclang.spans` lends the `n` items at the `ptr[T]`
+`p`, and `span_mut_at(p, n, &mut owner)` lends them to be written. Both are
+[`unsafe def`](../interop/pointers-and-native-memory.md#unsafe-code), as nothing checks `p` and `n`.
+The result is a `&span[T]` or a `&mut span[T]` like any other:
+
+```jac
+import from jaclang.spans { span_at, span_ptr }
+
+def raised(s: &mut span[u16], more: u16) {
+    for i in range(len(s)) {
+        s[i] += more;
+    }
+}
+
+def total(s: &span[u16]) -> int {
+    n = 0;
+    for x in s {
+        n += int(x);
+    }
+    return n;
+}
+
+with entry {
+    row = array[u16, 4](1, 2, 3, 4);
+    raised(&mut row[:2], 10);
+    print(&row[:], total(&row[:]), total(&row[2:]));
+    listed: list[u16] = [5, 6];
+    again = unsafe { span_at(span_ptr(&listed[:]), 2, &listed) };
+    print(again, total(again));
+}
+```
+
+```output
+[11, 12, 3, 4] 30 7
+[5, 6] 11
+```
+
+- **`owner` is what keeps the memory.** The span is a borrow of it, with the rules above.
+- **`p` and `n` are taken at their word.** The items must be there, and aligned as a `T` is, for as
+  long as the owner is lent. Every index is still checked against `n`.
+- **`span_ptr(s)` is the address of a span's first item,** as a `ptr[T]`, for a C function that takes
+  a pointer and a count: `fill(span_ptr(s), len(s))`. It is good for as long as the span is.
+- **Each item is laid out as an item of a `list[T]` is,** whatever `T` is: a number, a
+  [struct](structs.md), a `str`, an object. A write drops the item it replaces, as a write to a list
+  does. A C type whose size isn't known has no items (E1636).
 
 ## Comprehensions
 
@@ -379,7 +506,48 @@ with entry {
 True 4 (1, 2, 3, 4)
 ```
 
+`any` stops at the first true item and `all` stops at the first false one. An empty
+iterable gives `False` for `any` and `True` for `all`. If you keep the iterator, its
+next item is still available.
+
+```jac
+with entry {
+    it = (x for x in [1, 0, 2]);
+    print(any(it), next(it));
+    it = (x for x in [1, 0, 2]);
+    print(all(it), next(it));
+}
+```
+
+```output
+True 0
+False 2
+```
+
+With `any(f(x) for x in xs)`, a call to `f` after the first true result never runs.
+With `any([f(x) for x in xs])`, the list comprehension calls `f` on every item
+before `any` starts.
+
 An `async for` clause is allowed inside an `async` function; see [Async](async.md).
+
+### Collecting into a typed destination
+
+Use a comprehension for a list, set or dictionary. For a type with a static
+`new()` constructor and a `push(item)` method, `collect` calls the constructor
+once and pushes the remaining items in order. It borrows the iterator for
+the duration of the call. No intermediate list is built.
+
+```jac
+import from jaclang.iteration { collect }
+import from std.vec { Vec }
+
+def positives(xs: list[i32]) -> Vec[i32] {
+    return collect[Vec[i32]](&mut (x * 2 for x in xs if x > 0));
+}
+```
+
+The result type is explicit. Jac infers the item type from the iterator.
+The same operation works with a destination written entirely in Jac.
 
 ## Unpacking with `*` and `**`
 
@@ -429,8 +597,9 @@ with entry {
 
 - **A tuple needs its parentheses.** `x = 1, 2`, `return a, b` and `for k, v in items` are written
   `x = (1, 2);`, `return (a, b);` and `for (k, v) in items`.
-- **Elements are typed.** A list display of mixed types is a `list[any]`, a dict's keys are of one
-  type, and an empty `{}` needs an annotation.
+- **Elements are typed.** A list display of mixed types is a `list[any]`, and a dict display's
+  keys, and its values, join in the same way: `{1: 2, "a": 3}` is a `dict[any, int]`. A declared
+  type holds each of them to it (E1001), and an empty `{}` needs an annotation.
 - A set of unhashable `obj` values is a compile error, not a run-time one.
 - A list or tuple holding a NaN is not ordered as equal to itself: `[nan] <= [nan]` is `False`,
   as `[nan] == [nan]` is. Python takes the one float object as equal to itself there.

@@ -61,9 +61,19 @@ A typed list given to a `list[any]` place is the same container, not a copy: wha
 appends or stores through the `list[any]` the caller sees. A typed dict or set is not given to a
 `dict[K, any]` or `set[any]` place: such a place takes a dict or set of that type (E1053), so one
 made for it is declared so where it is made (`held: dict[str, any] = {"n": [1]};`). The other
-way, an `any` (or a `list[any]`) given to a `list[T]`, `dict[K, V]` or `set[T]` place is a
-**new** container with every item converted, even when no item changes. The source is never
-changed, and when an item does not convert the `TypeError` leaves it as it was.
+way, an `any` (or a `list[any]`) given to a `list[T]`, `dict[K, V]` or `set[T]` place has every
+item converted, and one that does not convert is a `TypeError` that leaves the source as it was. A
+`None` is an item like any other: it converts where the items may be `None` (`list[str | None]`),
+and where they may not it is `expected str, found None`. An item that is an object of a class may
+be `None`, as a variable of that class may.
+
+What arrives is a **new** container, and the source is never changed, but where the container the
+`any` holds is already of the type wanted: then it is that container, not a copy. An item written
+later through the `any` is checked against the container's own item type, so it cannot put there
+what the typed name does not expect: with `ys: list[str]` and `x: any = ys;`, `x.append(None)`
+raises `TypeError`, and so do `x[0] = 3` and `x[0:1] = [None]`. On the cpython host and in
+JavaScript a container does not know its item type: the same container arrives when no item
+changes, and a later write through the `any` is not checked.
 
 ```jac
 def bump(xs: list[any]) {
@@ -255,4 +265,4 @@ TypeError: 'str' object does not support item assignment
 
 - An `any` is checked when it reaches a typed place; in Python an annotation checks nothing.
 - A `list[any]` converted to a `list[float]` is a new list even when every item is already of that
-  type; on the cpython host the same list comes back when no item changes.
+  type; on the cpython host and in JavaScript the same list comes back when no item changes.

@@ -115,7 +115,9 @@ is a 32-bit float; a loop over it vectorizes.
 It runs in a kernel's place, which provides nothing a device lacks (`E1540`;
 see [What code needs from the place it runs](requirements.md)): no heap, no
 str, no exception, and no global except a `comptime` one. What the place
-provides but the kernel backend does not lower yet is `E5090`.
+provides but the kernel backend does not lower yet is `E5090`. So is a `&mut`
+parameter, of the kernel or of a function it calls: the device would write its
+own copy. Write a tensor's item, or return the value.
 
 A kernel's code may use:
 
@@ -133,7 +135,8 @@ A kernel's code may use:
 - a sized int's least value as a negated literal: `x: i32 = -2147483648`, `y: i8 = -128`
 - `abs`, and `min` and `max` of numbers of one type
 - an int's own operations: the wrapping and saturating operators (`+%`, `*|`
-  and the rest), `popcount`, `clz`, `ctz`, `rotl`, `rotr`, `bswap`, `bitrev`
+  and the rest), `trunc_div`, `trunc_rem`, `popcount`, `clz`, `ctz`, `rotl`,
+  `rotr`, `bswap`, `bitrev`
   (see [Numbers](../language/numbers.md))
 - a sized type's `MIN` and `MAX`
 - a float's bits, as in ordinary code: `__float_bits(x)` is a `float`'s IEEE

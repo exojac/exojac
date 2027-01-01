@@ -204,6 +204,9 @@ A `yield` is also an expression: `got = yield total;` pauses the generator, and 
   sent a `str` raises `TypeError: expected int | None, found str` at its `yield`. In a
   generator declared `-> Iterator[Y]` a `yield` is of type `any`, since nothing declares what it
   may be sent.
+- **A generator that is running cannot be resumed.** Its own body, or a call it makes, that comes back
+  to it by `next`, `send`, `throw`, `close`, a `for` or a `yield from` gets `ValueError: generator
+  already executing`, on every host, and the generator goes on as it was.
 - **`send` of an iterator that is no generator** (`iter(xs)`, a `map`) raises `AttributeError`.
 
 ```jac
@@ -392,7 +395,9 @@ row it marked. Closing it lets it:
 - **A generator that has not started runs nothing** when it is closed, and one that has ended
   stays ended. Closing twice is fine.
 - **A paused generator that is let go is closed first**: one a `for` loop leaves by `break` or
-  `return`, one whose last holder drops it. So what a generator's `finally` owes is paid whether
+  `return`, one whose last holder drops it. A labeled `break` or `continue` that leaves
+  several loops releases each abandoned iterator from the inside out. An iterator
+  held in a variable remains available to its caller. So what a generator's `finally` owes is paid whether
   it is read to its end or not.
 - **An owner declared in a generator's body ends where its scope ends**, as in a function's: when
   the generator runs past it, and, when it is closed or let go before it gets there, with the

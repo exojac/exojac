@@ -1,7 +1,7 @@
 ---
 description: The match statement and every kind of pattern: literals, captures and _, dotted values, or-patterns and as, sequence, mapping and class patterns, a sum's members, and guards.
-keywords: match, case, pattern, pattern matching, wildcard, capture pattern, class pattern, sequence pattern, mapping pattern, or-pattern, guard
-grammar: match_stmt, match_case, pattern, or_pattern, single_pattern, list_pattern, tuple_pattern, mapping_pattern, literal_pattern, name_pattern, seq_item, mapping_entry, mapping_key, singleton_pattern, pattern_attr, class_pattern, class_pattern_arg
+keywords: match, case, pattern, pattern matching, wildcard, capture pattern, mutable capture, class pattern, sequence pattern, mapping pattern, or-pattern, guard
+grammar: match_stmt, match_case, pattern, or_pattern, single_pattern, list_pattern, tuple_pattern, mapping_pattern, literal_pattern, name_pattern, seq_item, mapping_entry, mapping_key, singleton_pattern, pattern_attr, class_pattern, class_pattern_arg, place_pattern, place_mark
 ---
 # Pattern matching
 
@@ -16,7 +16,9 @@ match_stmt ::= "match" (":" "cpython")? expression "{" match_case* "}"
 
 match_case ::= "case" pattern ("if" expression)? ":" stmt*
 
-pattern ::= or_pattern ("as" NAME)?
+pattern ::= or_pattern ("as" place_mark NAME)?
+
+place_mark ::= ("&" "mut")?
 
 or_pattern ::= single_pattern ("|" single_pattern)*
 
@@ -26,6 +28,7 @@ single_pattern ::=
     | mapping_pattern
     | singleton_pattern
     | literal_pattern
+    | place_pattern
     | name_pattern
     | expression
 
@@ -47,6 +50,8 @@ pattern_attr ::= "." any_word
 
 literal_pattern ::= signed_number | multistring | expression
 
+place_pattern ::= place_mark NAME
+
 name_pattern ::= (NAME pattern_attr* | KEYWORD) class_pattern?
 
 class_pattern ::= "(" (class_pattern_arg ("," class_pattern_arg)* ","?)? ")"
@@ -58,9 +63,8 @@ class_pattern_arg ::= pattern | (NAME | KEYWORD) "=" pattern
 
 1. The subject is evaluated once. A subject that borrows, or an owner, is
    lent to the statement, and a name a case binds carries what it is bound
-   from carries ([Borrows](ownership-borrows.md#a-matchs-subject)). A name
-   bound to a field or a payload of a struct type declared `&T` is that borrow, and not a copy:
-   `case Frame.One(item): return item;` may return it from a function declared `-> &Gauge`.
+   from carries ([Borrows](ownership-borrows.md#a-matchs-subject)). A name is the place it
+   matched, and not a copy of it ([Captures](#captures)).
 2. The cases are tried in order. A case matches when its pattern fits the subject and its guard,
    if it has one, is true. The guard is evaluated after the pattern has bound its names, so it can
    use them.
@@ -69,7 +73,7 @@ class_pattern_arg ::= pattern | (NAME | KEYWORD) "=" pattern
 
 A case's statements follow its `:` up to the next `case` or the closing brace; they are not a
 block. The names a pattern binds are locals of the enclosing function and stay bound after the
-`match`. Like every local, a name has one type: capturing `v` as a `bytes` in one case and as a
+`match`, but one that [takes a payload out of an owner](ownership.md#an-owner-of-a-struct) ends with its case. Like every local, a name has one type: capturing `v` as a `bytes` in one case and as a
 `bool` in another is an error (E1452), so give the two captures different names.
 
 ```jac
@@ -100,10 +104,11 @@ large
 |---|---|---|
 | Literal | `0`, `-1`, `2.5`, `"hi"` | A value equal (`==`) to it |
 | Singleton | `None`, `True`, `False` | That very value (`is`) |
-| Capture | `n` | Anything, and binds it to `n` |
+| Capture | `n` | Anything, and binds it to `n`, to read |
+| Mutable capture | `&mut n` | Anything, and lends its place to `n`, to change |
 | Wildcard | `_` | Anything, and binds nothing |
 | Value | `Color.RED`, `math.pi` | A value equal to the one the dotted name holds |
-| Or | `1 \| 2 \| 3`, `[a] \| [a, 0]` | A value one of the alternatives matches, tried left to right; the names the one that matched captures are bound |
+| Or | `1 \| 2 \| 3`, `[a] \| [a, 0]` | A value one of the alternatives matches, tried left to right; every alternative binds the same names (E0184) |
 | As | `[_, _] as pair` | What the pattern before `as` matches, binding the whole value to `pair` |
 | Sequence | `[]`, `[a, b]`, `[first, *rest]` | A list or tuple of that length, item by item |
 | Mapping | `{"k": v, **rest}` | A dict that has those keys, each value matching |
@@ -201,6 +206,113 @@ Pt(x=1, y=2) -> point
 99 -> other
 ```
 
+### Captures
+
+A name in a pattern is the part of the subject it matched. `case Shape.Circle(r)` reads the
+circle's `r`, and `case Shape.Circle(&mut r)` lends it to be changed: `r += more;` writes the field
+of the subject. `as` takes the mark too: `case Shape.At(Pt(x=0) as &mut p)`. A mutable capture may
+stand in a field, a list's item, a nested pattern or each alternative of an `|`, and it is live in
+the guard.
+
+```jac
+struct Pt {
+    has x: int,
+        y: int;
+}
+
+enum Shape {
+    Circle(r: int),
+    At(p: Pt, tag: str),
+    Pair(left: Pt, right: Pt),
+    Empty,
+}
+
+def grow(s: &mut Shape, more: int) {
+    match s {
+        case Shape.Circle(&mut r) if r > 0:
+            r += more;
+        case Shape.At(Pt(x=0) as &mut p, _):
+            p.y = more;
+        case Shape.At(Pt(&mut x, y), _) | Shape.Pair(_, Pt(&mut x, y)):
+            x += y;
+        case _:
+            print("unchanged");
+    }
+}
+
+with entry {
+    shapes = [
+        Shape.Circle(1),
+        Shape.At(Pt(0, 0), "a"),
+        Shape.Pair(Pt(1, 1), Pt(2, 3)),
+        Shape.Empty,
+    ];
+    for i in range(len(shapes)) {
+        grow(&mut shapes[i], 5);
+    }
+    print(shapes);
+}
+```
+
+```output
+unchanged
+[Shape.Circle(r=6), Shape.At(p=Pt(x=0, y=5), tag='a'), Shape.Pair(left=Pt(x=1, y=1), right=Pt(x=5, y=3)), Shape.Empty]
+```
+
+- **A plain capture only reads.** Assigning to it in its case (`r += 1`) is E1350: it would change
+  neither the subject nor anything else that is read. Write `&mut r`, or give the new value a name
+  of its own. A struct it matched is a shared borrow of the place, so assigning the struct's field
+  is E1320, and changing the subject while the name is still read is E1303.
+- **A mutable capture is a `&mut` borrow**, and the rules of [borrows](ownership-borrows.md) hold
+  it: the subject must be a place that may be changed, and is not read otherwise while the name is.
+  Two captures of one case are lent at a time, since they are different parts of the subject.
+- **A guard only reads what is matched.** Its case may be left for the next one, so a mutable
+  capture is changed in the case's body and not in its guard (E1331). While a later case reads the
+  place, or lends it, a guard does not change the subject either (E1302, E1303).
+- **A view that holds a `&mut` is no exception.** To write through a struct whose field is a
+  `&mut`, match it `case Selection.Edit(&mut view)`: a plain `view` is lent to be read, and what it
+  holds with it.
+- **A plain capture is given away as the place it names is.** `return r`, `f(r)` for a parameter
+  that takes a value and `[r]` give what `s.r` would. An owner is
+  [moved out](ownership.md#an-owner-of-a-struct) of a subject that owns it, and a view that holds a
+  `&mut` is lent on with it, so not out of a subject that is only read (E1331).
+- **A captured name that is a borrow is its case's.** Assigned in a later case or after the match,
+  the name is another variable, which may be changed: after `case Shape.At(p, _)`,
+  `p = Pt(9, 9); p.x += 1;` changes that `Pt` and no subject. Reading it where a path assigns
+  nothing first is E1344.
+- **A mutable capture whose other cases all leave stays its place after the match.** Every path that
+  goes on has bound it, so an assignment writes the subject, as it does in the case:
+
+  ```jac
+  def tuned(shelf: &mut dict[int, float], k: int) {
+      match &mut shelf[k] if k in shelf else None {
+          case float(&mut level):
+              level += 1.0;
+          case _:
+              return;
+      }
+      level = level * 2.0;
+  }
+
+  with entry {
+      shelf = {1: 1.0};
+      tuned(&mut shelf, 1);
+      print(shelf);
+  }
+  ```
+
+  ```output
+  {1: 4.0}
+  ```
+
+- **A name is captured one way in a function.** Capturing `r` in one case and `&mut r` in another is
+  E1196, as is `&mut r` where `r` is already a local that holds a value.
+- **A subject made for the match has no place to change.** What it holds is the case's own, so a
+  plain capture of `match made() { ... }` is an ordinary local, and a mutable one is E1330. So is a
+  mutable capture in a `switch`. A tuple written in the `match` is made for it, but an item of it
+  that is a name or a field of one is still that place: `match (n, p) { case [&mut x, _] ... }`
+  lends `n`. Any other item, such as `xs[i]` or `f()`, is evaluated once and has no place to lend.
+
 ### Literal and value patterns
 
 A number (with an optional `-`) or a string matches a value equal to it, as `==` decides: `case 1`
@@ -263,7 +375,7 @@ and `case (*a):`. A pattern has at most one starred name (E0154).
 Parentheses around one pattern only group it, as in Python and as they group an expression:
 `case (a):` matches what `case a:` matches and is no sequence of one item, `case (1 | 2):` is
 `case 1 | 2:`, and `[(1 | 2), x]` is a sequence whose first item is 1 or 2. They are needed where
-an `as` is one alternative of an `|`: `case (3 as n) | 4:`.
+an `as` is one alternative of an `|`: `case (3 as n) | (4 as n):`.
 
 ```jac
 def shape(v: any) -> str {
@@ -332,8 +444,11 @@ unknown
   reserved or not: `case Record(type="x")`.
 - `Cls(p1, p2)` matches the fields by position, in the order the class declares them. More
   positional patterns than fields is an error (E1204).
-- For `int`, `float`, `str`, `bool` and `bytes`, one positional pattern matches the value itself:
-  `case int(n)` binds an `int` subject to `n`.
+- For `int`, `float`, `str`, `bool` and `bytes`, one positional pattern matches the value itself,
+  and what it names has the type of the subject's members that `isinstance` accepts. Over a
+  `u32 | None`, `case int(n)` binds `n` as a `u32`, and with `case None` the match is complete. Over
+  a `u32 | i64 | None`, `n` is a `u32 | i64`. A `bool` is an `int`, so over a `bool | None` it is a
+  `bool`. Over an `any`, `n` is an `int`.
 - A container type has no class pattern (`case list(xs)` is E1036): match its shape with a sequence
   or mapping pattern.
 
@@ -409,9 +524,10 @@ fields is matched by its name alone, as a value pattern (`case Shape.Empty:`).
   function that falls off its end is E1004.
 - **What a match covers is worked out through its patterns.** An optional
   subject is covered by `case None:` and cases that cover the type without
-  `None`, a tuple or a struct by cases that cover each combination of its
-  items or fields, and a sum's fields that are enums, `bool`s, optionals,
-  tuples or structs likewise:
+  `None`, a tuple by cases that cover each combination of its items, a struct
+  or a class by cases that cover each combination of the fields they name
+  (`case Point(x=a):` takes every `Point`), and a sum's fields that are enums,
+  `bool`s, optionals, tuples, structs or classes likewise:
   `case Kind.Pair(a, True):` and `case Kind.Pair(a, False):` cover `Kind.Pair`
   together.
 
@@ -459,12 +575,16 @@ with entry {
 |---|---|
 | E0155 | A sequence pattern in parentheses: `case (a, b):`, `case ():`, `case (*a):` |
 | E0154 | Two starred names in one sequence pattern |
+| E0184 | Alternatives of an `\|` that bind different names: `case [a] \| [b]:` |
 | E0045 | A mapping pattern key that is not a number or a string |
 | E1204 | More positional patterns than the class has fields |
 | E1205 | A class pattern whose name is not a class: a function, a variable, an enum |
 | E1036 | A class pattern of a container type: `case list(xs)` |
 | E1110 | A literal that cannot equal a value of the subject's type |
 | E1452 | One name captured as two different types in different cases |
+| E1196 | One name captured plain in one case and `&mut` in another |
+| E1330 | A mutable capture of what has no place: a part of a value made for the match |
+| E1350 | An assignment to a plain capture in its case: `case Shape.Circle(r): r += 1;` |
 | E1292 | A match over a sum that leaves members out, with no case that takes what is left |
 | E1183 | A case naming a sum's member that holds fields without its parentheses: `case Shape.Circle:` |
 | E1184 | A case naming a generic sum's member over a subject that does not say which instance it is (an `any`) |
@@ -542,6 +662,8 @@ These differences apply to ordinary `match`.
 - A sequence pattern is written in brackets only.
 - A class pattern's positional arguments follow the class's field order; there is no
   `__match_args__`.
+- A capture is the place it matched, so assigning to one is an error, and `&mut name` changes the
+  place. In Python it is a new variable.
 - `case list(xs)` and the other container class patterns are not available.
 - A literal that can never equal the subject is a compile error.
 - Python has no sums, and checks no match for the cases it leaves out; a match

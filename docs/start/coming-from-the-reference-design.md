@@ -121,7 +121,7 @@ with entry {
 | `test my_test { ... }` | `test "my test" { ... }` | E0001 | A test's name is a string |
 | `global x;`, `nonlocal x;` | assign `x` | E0002 | Assigning a global's or an enclosing function's name rebinds it |
 | `[node a -->]` | `[a -->]` | E5090 | One spelling |
-| `spawn W();` | `root spawn W();` | E5090 | A walk starts at a node |
+| `spawn W();` | `n spawn W();`, from the node the walk starts at | E5090 | A walk starts at a node |
 | `a ++> [b, c];` | a loop, connecting one node at a time | E1097 | Each operand is one node |
 | `can` at module level | an ability in a walker, node or edge | E5090 | An ability is triggered by a walk |
 | An enum member equal to another's value; `A = 1 + 1` | distinct int or str literals | E5090 | A member is one value, written as a literal |
@@ -191,7 +191,7 @@ These compile in both and mean different things. None has a diagnostic.
 | An ability with the same name in a sub-walker or sub-node | Replaces the base's | Both run, the base's first |
 | `skip;` | Ends the ability; the node's other abilities still run | Ends every ability still to run at that node, the walker's and the node's |
 | `report v;` | Prints `v` and adds it to the reports; a second spawn starts the list again | Only adds to the reports; a walker spawned again adds to the same list |
-| `root` in a program run twice | `jac run` keeps the graph between runs | A native program starts with an empty `root` every run; only an app's served space keeps its graph |
+| `root` in a program run twice | `jac run` keeps the graph between runs | `root` is for data that persists, and an app's served space keeps it. A native program has no store: its `root` is empty at every start, and its graphs start at nodes of their own |
 | `del d["k"]` of a dict entry holding a node | Deletes the node from the graph | Removes the entry only; `del n` of a variable typed as a node deletes the node |
 | `-2 ** 2` | `4` in the reference design's native code | `-4`, as in Python |
 | A parameter default | Evaluated once | Evaluated at each call that leaves the parameter out |

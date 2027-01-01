@@ -120,7 +120,8 @@ For each app, from its archwire:
    ([A package's browser spaces](archwire.md#a-packages-browser-spaces)).
 5. Assembles the artifact in `dist/`. A desktop app's program is assembled in
    `.jac/build/<app>/app-<platform>/`, and what its platform installs is made of it in `dist/`
-   ([Installing a desktop app](installing.md)).
+   ([Installing a desktop app](installing.md)). What a native app is
+   [delivered with](installing.md#the-files-it-is-delivered-with) is put beside its program.
 
 The work in between is the exojac's that builds the app, in `.jac/build/<builder>/<app>/` in the
 project ([What exojac writes](../toolchain/projects.md#what-exojac-writes)), and a JavaScript
@@ -187,8 +188,8 @@ where the call needs one and `x-jac-key` where it is the project's own.
 | The app | Its artifact |
 |---|---|
 | Native spaces and the pages they serve | `dist/<app>-<platform>`: one program, with every page it serves inside it |
-| A window: a [desktop app](hosts.md#desktop-apps) | What its platform installs: `dist/<app>-<platform>.deb` on Linux, `dist/<app>-<platform>-setup.exe` on Windows, `dist/<app>-<platform>.dmg` on macOS ([Installing a desktop app](installing.md)). Its program, with every page it shows inside it, is in `.jac/build/<app>/app-<platform>/`, where `exojac run` and `exojac dev` run it. `exojac build <app> --program` writes the program as the artifact, as the rows of an app with no window say, and no installable |
-| Native spaces that run a cpython or node space, or use npm or Python packages, or load shared libraries | `dist/<app>-<platform>/`: the program `<app>` and what it reads, beside it |
+| A window, of a page or of its program's own: a [desktop app](hosts.md#desktop-apps) | What its platform installs: `dist/<app>-<platform>.deb` on Linux, `dist/<app>-<platform>-setup.exe` on Windows, `dist/<app>-<platform>.dmg` on macOS ([Installing a desktop app](installing.md)). Its program, with every page it shows inside it, is in `.jac/build/<app>/app-<platform>/`, where `exojac run` and `exojac dev` run it. `exojac build <app> --program` writes the program as the artifact, as the rows of an app with no window say, and no installable |
+| Native spaces that run a cpython or node space, or use npm or Python packages, or load shared libraries, or have [`files`](installing.md#the-files-it-is-delivered-with) | `dist/<app>-<platform>/`: the program `<app>` and what it reads, beside it |
 | One node space | `dist/<app>/`: the launcher `<app>`, and in `@app/` its modules, Node and the project's npm packages |
 | One cpython space | `dist/<app>/`: the launcher `<app>`, and in `@app/` its code with the pages it serves, CPython and its home |
 | One hermes space | `dist/<app>/`: the phone app's bundles, as Expo exported them |
@@ -200,7 +201,7 @@ holds, as its app needs:
 |---|---|
 | `<app>` | The program |
 | `libgeom.dylib`, `libhalf.so` | Each shared library the program loads from beside itself: a C module built `shared`, and a library of the project's own that an import names (built with `exojac cc`) |
-| `libneojac-python.so`, `libneojac-node.so` | CPython and Node, each the one library exojac carries of it, for an app that uses Python or npm (`.dylib` on macOS) |
+| `libexojac-python.so`, `libexojac-node.so` | CPython and Node, each the one library exojac carries of it, for an app that uses Python or npm (`.dylib` on macOS) |
 | `lib/python315.zip` | CPython's standard library, compressed |
 | `lib/python3.15/site-packages/` | The project's Python packages |
 | `eco/web/package.json`, `eco/web/node_modules/` | The packages of an npm tree its code requires (here the tree `eco/web`), with their production dependencies, where the tree is in the project |
@@ -210,7 +211,7 @@ holds, as its app needs:
 On Windows the program is `<app>.exe` and its libraries are `.dll` files, and CPython's home is
 laid out as CPython lays one out there: `python315.zip` and `python315.dll` beside the program, and
 the project's Python packages in `Lib/site-packages/`. There the two libraries are
-`neojac-python.dll` and `libnode.dll`.
+`exojac-python.dll` and `libnode.dll`.
 
 The launcher of a node or cpython space's `dist/<app>/` is a shell script on Linux and macOS. On
 Windows it is a program, `<app>.exe`, that
@@ -434,7 +435,7 @@ what the change reaches (above), then:
 
 | The build | `exojac dev` |
 |---|---|
-| Changed what the app's program is or loads as it starts, or a page it carries | Stops the program and starts it again |
+| Changed what the app's program is or loads as it starts, or a page it carries | Stops the program and starts it again, or starts a game a tool shows beside it first ([below](#a-game-that-takes-its-turn)) |
 | Saved a scene in [Studio](../toolchain/code.md) that the running game carries | Builds the program again and leaves the game running, with its scene history |
 | Changed only the page a dev server serves (below) | Leaves the program running |
 | Failed | Prints the diagnostics and leaves what is running as it was |
@@ -462,9 +463,14 @@ no process runs them.
   a process group of its own, and on Windows in a job object.
 - **Stopping.** Ctrl-C, or SIGINT or SIGTERM to `exojac dev`, stops the program, whole, and the
   dev server it started; `exojac dev` then exits with 128 plus the signal's number.
+- **One an agent started ends with the agent's turn.** An `exojac dev` run by a coding agent of
+  [`exojac code`](../toolchain/code.md#running-an-app) stops as on Ctrl-C when the turn ends, and
+  exits with 0. An app that should stay up is started on the App card.
+- **Tests make room for the app.** While it runs, `exojac test` uses
+  [half the processors](../toolchain/test.md#beside-another-run-or-an-app).
 - **`dist/`** holds the app's program as `exojac dev` built it, which does not carry the page a
-  dev server serves (below). A desktop app's is in `.jac/build/<app>/app-<platform>/`, and `dist/`
-  is left as it was. `exojac build <app>` builds the artifact again with that page: it is
+  dev server serves (below). A desktop app's is in `.jac/build/<app>/app-<platform>/`, and so is that
+  of an app whose native space has `files`, and `dist/` is left as it was. `exojac build <app>` builds the artifact again with that page: it is
   not a build `exojac dev` made, and links the program again.
 
 ### A page from its bundler's dev server
@@ -502,6 +508,7 @@ in the browser, which is kept by address, is there after an edit and the next da
 | `JAC_DEV_SERVED` | The page space the dev server serves, which the program does not carry and of which it answers nothing |
 | `JAC_DEV_FILES` | A JSON file of the project's files that the app's pages serve, by the name the program carries each under. The program reads them there, so a page loaded again has a file as it was last saved |
 | `JAC_DEV_PAGE` | The dev server's page, which a window `show()` opens shows in place of the server's own |
+| `JAC_DEV_TURN` | Where a program a tool shows asks for its turn, as `<port>:<token>:<wait or go>`: a game's alone uses it ([below](#a-game-that-takes-its-turn)) |
 
 Four more are for a tool that runs `exojac dev` and shows the app itself, as
 [`exojac code`](../toolchain/code.md#running-an-app) does:
@@ -512,6 +519,19 @@ Four more are for a tool that runs `exojac dev` and shows the app itself, as
 | `JAC_DEV_DRIVER` | The address of a script every page the program serves runs before its own, by which the tool reads the page and works it ([`exojac code`](../toolchain/code.md#running-an-app)'s agent does) |
 | `EXOJAC_DEV_TO` | A file `exojac dev` appends what it does to, a JSON object a line: `{"at": "building"}`, `{"at": "built", "changed": <bool>, "work": <app build directory>}` or `{"at": "failed", "problems": [...]}` for each build, a problem being the `file`, `line`, `col`, `code` and `message` of an error (the first 50), `{"at": "serving", "space": ..., "page": ..., "browses": <bool>, "lacks": [...]}` when a dev server starts, `{"at": "started", "listen": ...}` when the program does, `{"at": "listening", "port": <int>}` when the native server binds a requested port of zero, and `{"at": "ended", "status": <int>}` when it ends. `browses` is whether a browser shows the dev server's page: a browser space's always, and a phone app's where its bundler serves it to a browser too and the space has the packages that takes, which `lacks` names when it has not |
 | `EXOJAC_DEV_HELD` | A file the tool appends to before it saves something the running program already shows, such as a game's scene edited in Studio: a JSON object a line, `{"path": <absolute path>, "digest": <SHA-256 of the new contents>}`. When every change since the last build is one of these, `exojac dev` builds the app again and leaves the program running. A page it serves is given the saved file when it is loaded again |
+
+### A game that takes its turn
+
+A game a tool shows, as Studio does, is started again beside the one that runs, so the picture stays
+while the new one loads. JacGame does this by itself: the new game loads, waits, and is given its
+turn once the old one has ended. Only then does it read what the player has saved, begin and make a
+sound, so nothing the old one saved is lost.
+
+Code of yours that runs before `Game.run()` runs while the old game still does. Where that fails, as
+it does for a program that binds a port of its own, `exojac dev` ends the old one, starts the new one
+alone, and does so from then on. Open ports and write files in `begin` or later where you can.
+
+A program of any other kind is ended before it is started again.
 
 ## Deployment values
 

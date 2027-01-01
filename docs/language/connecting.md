@@ -64,7 +64,7 @@ stays attached.
 operand's type, in every form (`a <++ b` is `b`, not `a`). That makes two
 idioms work:
 
-- `n = root ++> Task(title="x");` makes the node, connects it and keeps it.
+- `n = a ++> Task(title="x");` makes the node, connects it and keeps it.
 - `a ++> b ++> c;` is a chain: the operators group to the left, so it is
   `(a ++> b) ++> c`, which connects `a` to `b` and then `b` to `c`.
 
@@ -221,9 +221,9 @@ Only `del` of a name of such a type does this. The rest is Python's `del`, and
 leaves the graph alone:
 
 - `del xs[0]` and `del d[k]` remove an item from a list or a dict;
-- a field is never deleted: a declared field always exists, and `del obj.field` is
-  E0083. A field that can be empty is typed `| None`, and `obj.field = None` ends its
-  value; a node it held stays in the graph;
+- `del self.field` in a method, and `obj.field = None` of a field typed `| None`, end the
+  field's value ([Deleting a field](fields.md#deleting-a-field)); a node it held stays in
+  the graph;
 - `del x` where `x` is typed `any` only unbinds `x`, even when it holds a node.
 
 ```jac

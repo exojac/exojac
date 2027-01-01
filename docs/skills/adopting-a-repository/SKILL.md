@@ -217,7 +217,8 @@ Replace each `__port_unresolved__` call with equivalent Jac before checking and 
 the module. Any remaining marker blocks the build with E4057. Use `--strict` to
 reject incomplete sources without writing drafts.
 
-A completed module moves to Jac only if the project then checks (E4008). A C file the
+A completed module moves to Jac only if the project then checks (E4008). Run
+`exojac check` first: while `archwire.jac` or `jac.toml` has an error, nothing ports (E4059). A C file the
 rest of its C module still calls is called through the header beside its Jac, a C function
 defined with `...` included. Commit after each verified step. A port that was killed leaves
 its change journalled, and `check` and `build` refuse the project (E4013) until the next
