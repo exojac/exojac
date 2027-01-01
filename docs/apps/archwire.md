@@ -209,7 +209,9 @@ pattern is the space's and is checked there for that host though nothing imports
 the tree that is no module of the program (an example a site shows as text) belongs under
 `[project] exclude` in `jac.toml`. On every host a module that only another target's [`comptime if`
 branch](../language/compile-time.md#among-declarations-and-members) imports is not loaded for this
-target, though a pattern names it.
+target, though a pattern names it. In a cpython space one imported only under a test that asks
+nothing of the target, such as the `comptime if False` that `exojac port` makes of `if
+TYPE_CHECKING:`, is loaded as any other: Python code can still import it.
 
 A cpython space's directories are its package as Python sees them: each is a path entry of the
 space's own finder, which finds the space's modules there and the Python files and extension

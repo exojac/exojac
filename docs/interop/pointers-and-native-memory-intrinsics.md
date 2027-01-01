@@ -22,7 +22,8 @@ is what `__alloca` gives, or in memory from C's `malloc`, freed after the call.
 The atomic intrinsics, `__atomic_load_i64` and the rest, are with `Atomic` in
 [Atomic integers](../language/numbers-atomics.md) (`exojac docs __atomic_fence`). The memory
 profile's `__rc_*` functions are in [Memory](../language/memory.md) (`exojac docs memory`). Other
-names of the form `__name` a program can reach are the runtime's own, not part of the language.
+names of the form `__name` a program can reach are the runtime's own, not part of the language:
+each that takes an address needs `unsafe`, as these do.
 
 ## Memory at an address
 
@@ -49,18 +50,25 @@ import from c {
 with entry {
     raw = calloc(2, 8);
     p = int(raw);
-    __mem_store_i64(p, 99);
-    __mem_store_i32(p + 8, i32(-5));
-    print(__mem_load_i64(p), __mem_load_i32(p + 8), __mem_load_i8(p + 8), raw[8]);
+    unsafe {
+        __mem_store_i64(p, 99);
+        __mem_store_i32(p + 8, i32(-5));
+        print(__mem_load_i64(p), __mem_load_i32(p + 8), __mem_load_i8(p + 8), raw[8]);
+    }
     free(raw);
     frame = __alloca(16);
-    __mem_store_i64(frame + 8, 4);
-    print(__mem_load_i64(frame + 8));
+    unsafe {
+        __mem_store_i64(frame + 8, 4);
+        print(__mem_load_i64(frame + 8));
+    }
     xs = [10, 20, 30];
     print(__ref_addr(xs) == __ref_addr(xs), __ref_addr(xs) == __ref_addr([10, 20, 30]));
-    print(
-        __mem_load_i64(__list_data_ptr(xs) + 8), __mem_load_i8(__str_data("héllo") + 1)
-    );
+    unsafe {
+        print(
+            __mem_load_i64(__list_data_ptr(xs) + 8),
+            __mem_load_i8(__str_data("héllo") + 1),
+        );
+    }
 }
 ```
 
@@ -94,7 +102,9 @@ glob seen: threading.ConcurrentList[int] = threading.ConcurrentList[int]();
 
 def note {
     cell = __thread_local("calls");
-    __mem_store_i64(cell, __mem_load_i64(cell) + 1);
+    unsafe {
+        __mem_store_i64(cell, __mem_load_i64(cell) + 1);
+    }
     seen.append(cell);
 }
 
@@ -104,9 +114,13 @@ with entry {
     t = threading.Thread(target=note);
     t.start();
     t.join();
-    print(
-        __mem_load_i64(__thread_local("calls")), seen[0] == seen[1], seen[0] != seen[2]
-    );
+    unsafe {
+        print(
+            __mem_load_i64(__thread_local("calls")),
+            seen[0] == seen[1],
+            seen[0] != seen[2],
+        );
+    }
 }
 ```
 
@@ -148,8 +162,10 @@ with entry {
     print(__thread_local_block("block", 0));
     print(__thread_local_block("block", size));
     print(__alloca(1, 2));
-    print(__mem_load_i8([1, 2]));
-    print(__mem_load_i64("x"));
+    unsafe {
+        print(__mem_load_i8([1, 2]));
+        print(__mem_load_i64("x"));
+    }
 }
 ```
 

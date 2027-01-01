@@ -136,6 +136,11 @@ with entry:__main__ {
   where what they use runs; in a project, the project as the port leaves it, a file a C or C++
   module's `jac` list now holds as the module's program builds it (`exojac run <module>`),
   through the reading of its unit.
+- **Each target is checked in a process of its own.** The first check runs alone, and tells port
+  where `unsafe` is needed and how much memory a check of this input takes. The checks of the
+  other targets, and those with the tests out of the build, then run side by side: as many as the
+  machine has processors and free memory for, and one after the other where one check is all that
+  fits. A check that the system stops refuses the port, and the error names its target.
 - **The same source gives the same Jac.** Nothing in a port is a guess: every fact comes from the
   source's own compiler.
 
@@ -204,16 +209,21 @@ follow the order of the sources.
   target can give it a different meaning. A source file that no build of the crate compiles, as
   the module of an optional feature that is off, is skipped: port names it, leaves it as it is,
   and the port is still complete. Given by its own path, such a file is refused.
-  Cargo also selects integration tests, including tests with a declared path. For a library
-  in `src/lib.rs`, their `#[test]` functions join `src/lib.test.jac` and call the ported library.
-  Run them with `exojac test src/lib.jac`. When you select a test by its path, include the
-  source it joins in the same command, for example
+  Cargo also selects integration tests, including tests with a declared path. Each becomes a
+  test module of its own where the Rust file stands: `tests/hook.rs` is `tests/hook.jac`, which
+  imports the ported library and holds its `test` blocks. Run it with
+  `exojac test tests/hook.jac`. It runs the library as it ships, as Cargo's does: what the
+  library has only in its [test build](../language/compile-time-values.md#testing) is no part
+  of that program. When you select a test by its path, include the
+  crate root it tests in the same command, for example
   `exojac port --check checks/contract.rs src/lib.rs`. The order of the paths does not
   matter. If you omit the parent, [E4056](../reference/diagnostics/e40.md#e4056) names it.
-  In a package with only binary targets, the tests
-  join the first binary's annex. Use `exojac test commands/tool.jac` for a binary declared
-  at `commands/tool.rs`. Tests that use `CARGO_BIN_EXE_*` to launch a compiled binary
-  still require Cargo.
+  In a package with only binary targets, that is the first binary's. Tests that use
+  `CARGO_BIN_EXE_*` to launch a compiled binary still require Cargo.
+  The examples in the library's doc comments, which `cargo test --doc` runs, become one more
+  test module, `tests/docs.jac` (`tests/docs_2.jac` where the crate has a `tests/docs.rs`).
+  Each test is named for what it documents: `src/lib.rs - Buffer::format`. Port leaves out
+  examples marked `ignore` or `compile_fail`, and translates a `no_run` one without running it.
 - **A `.rs` file outside a Cargo project** is a standalone program. Its entry point runs only
   when the Jac file is the main module.
 
@@ -240,7 +250,9 @@ or a crate `jac.toml` holds no table of, which its own manifest builds as a depe
 module nearest the path, where one holds another. A C, C++ or Rust source that no table builds, in
 no C module's `sources` and in no crate, is E4046. A C module whose table says `vendored = true` is another project's code kept in this one
 ([C modules](../interop/c-modules.md#the-manifest)): it is built as it is, port reads
-none of it, and a path into it is E4011.
+none of it, and a path into it is E4011. A JavaScript or TypeScript file that the `files` of a
+`[wheel."<dir>"]` table list is data of the package, such as the script of a page it serves: a
+directory's port leaves it, and naming it is E4058.
 
 **A header is the project's when it is a file of the project.** One under the project's
 directory that `[project] exclude` leaves out, under a directory exojac never reads as source, or
@@ -368,6 +380,9 @@ A `rust-modules` line names a crate whose source directory port scanned for
 module files. Port shares that file list across source discovery and import
 checks for the rest of the run. It checks each output layout separately.
 
+A `rust-docs` line names the `Cargo.toml` of a library whose doc examples port
+asked rustdoc for.
+
 A `rust-facts` line names the input, target and build mode. `decoded` means port
 read and validated the facts from rustc. `reused` means the same bytes had
 already been decoded for a module or target in this run. For example, a crate's
@@ -376,8 +391,10 @@ test facts. Port drops decoded data once the next set of readings no longer
 needs it.
 
 Each `rust-lower` line names the source file and the target for its Jac output.
-`lowered` means port translated that file for the target. `absent` means the crate
-omits it on that target. A line ending in `shared linux.x86_64` means port used the
+`lowered` means port translated that file for the target. A target ending in
+`.test` is the crate's test build, which port also translates where an item of
+the file differs in it. `absent` means the crate omits the file on that target.
+A line ending in `shared linux.x86_64` means port used the
 same result as Linux x86-64 in this run. It still asks rustc for every target.
 Sharing requires identical compiler output and dependency information for both
 the normal build and the test build. Even a difference confined to a test can
@@ -412,12 +429,12 @@ The option requires `--check` and Rust sources.
 
 | Field | Contents |
 |---|---|
-| `status`, `summary` | The [outcome](#read-the-result) and counts of `complete`, `partial` and `refused` sources and `source_gaps` (unresolved source sites). |
+| `status`, `summary` | The [outcome](#read-the-result) and counts of `complete`, `partial` and `refused` sources and `source_gaps` (unresolved source sites). `doc_examples` counts the doc examples of the Rust libraries that became tests, and `doc_examples_left_out` those that did not. |
 | `configuration` | Only with `--target`. Names the selected `target`, `skipped_checks` (currently `target-link`) and `skipped_targets`. |
 | `ports` | Completed `source` and `out` pairs. When formatting produces implementation or notes files, `annexes` lists their paths. Test annexes have their own pairs and may combine several sources. |
 | `partial` | One record per draft source, with `source`, `outputs`, `preserved`, `unparseable` and `sites`. If a required module has a draft, `blocked_by` names the source holding back an otherwise translated consumer. Its `sites` is empty. |
-| `refused`, `declarations` | Source paths without a translation or draft, and TypeScript declarations kept in place, respectively. |
-| `skipped_sources` | Rust files of a crate directory that no selected Cargo build compiles, as a module behind an optional feature that is off. Port leaves them as they are, and they do not change the outcome. |
+| `refused`, `declarations` | Source paths without a translation or draft, and the doc examples refused (each named as its test would be), and TypeScript declarations kept in place, respectively. |
+| `skipped` | What port leaves as it is, each with the reason, without a change to the outcome: a Rust file of a crate directory that no selected Cargo build compiles, as a module behind an optional feature that is off, and a [doc example](../interop/port-rust.md) marked `ignore` or `compile_fail`. |
 | `plan` | Each step's `modules`, `files`, dependencies (`after`), whether it `ports` and whether it can go `now`. |
 | `notices`, `explain` | Additional notices when present and reuse details when requested with `--explain`. |
 
@@ -585,7 +602,10 @@ E4012 too, naming that one: modules that import each other port together.
   (`user ++> main { twice }` becomes `user.src.lib ++> main { twice }`).
 - and makes all of it only if the project then checks. Otherwise nothing of that step is
   written (E4008, at its first source, after the errors the check found): its sources stay, and
-  `archwire.jac`, `jac.toml` and every manifest written from it are as they were for it.
+  `archwire.jac`, `jac.toml` and every manifest written from it are as they were for it. An
+  error that a file outside the port had before it does not refuse the port: port says how many
+  there are, and `exojac check` shows them. An error of `archwire.jac` or `jac.toml` that was
+  there before refuses every module at once (E4059): fix what `exojac check` says first.
 
 ```text
 $ exojac port shop/use.py
@@ -656,6 +676,10 @@ port: complete. 1 checked.
   the Jac. A module the wheel ships ports too: port lists its Jac in the project's `[wheel]`
   `files` in its source's place (`fastlib/api.py` becomes `fastlib/api.jac`), and the wheel
   holds it as Python's own module ([Building and testing a Python project](packages.md#building-and-testing-a-python-project)).
+  An extension module stands apart from its source, though both have one name (`pkg/_fast.c`
+  builds `pkg._fast`): Python and the package's Jac import what the source builds, whether it is
+  C or already Jac, and a C source port leaves holds no importer back. A C source the wheel
+  lists beside the extension is taken off the list once it is Jac.
 - **A JavaScript file reads a ported module as its JavaScript stood.** A later run ports a file
   that imports or requires a module an earlier run made Jac: the reader takes the Jac module's
   names, its `default` and, in a CommonJS directory, its exports as the JavaScript module gave
@@ -770,6 +794,18 @@ port: complete. 1 checked.
   "src/view.jac" = { extension = ".ts", specifiers = ".ts" }
   "src/page.jac" = { extension = ".tsx", specifiers = "" }
   ```
+
+  Where the project's own compiler makes a CommonJS module of a TypeScript source, `format` is
+  `commonjs`: what the module emits in the tree's laid copy then loads a package by `require` and
+  reads its place from `__dirname`, which that compiler's output has, and not by `import.meta`,
+  which it does not. `attributes` is true where the source imports a JSON file by
+  `with { type: "json" }`, and the emitted import says it as well.
+
+  ```toml
+  [port.javascript]
+  "lib/data.jac" = { extension = ".ts", format = "commonjs" }
+  "src/data.jac" = { extension = ".ts", attributes = true }
+  ```
 - **ES imports of CommonJS keep Node's static names.** For a CommonJS `.js` or
   `.cjs` file, `exports` lists the names Node detects in the source. For example,
   `exports.get = get` allows `import { get } from "./lib/store.js"`. A key added
@@ -782,7 +818,8 @@ port: complete. 1 checked.
   `[port.javascript]` entry for `lib/twice.jac`, `requires = ["required_2"]`
   tells Node to load that dependency when the binding is read. A load inside a
   function waits for the call. An earlier local assignment keeps the value it
-  captured even after cache eviction. If you rename the alias on the wire,
+  captured even after cache eviction. TypeScript's `import half = require("./half")` of
+  a file that stays loads the same way, in any Node space. If you rename the alias on the wire,
   update its entry in `requires` too.
 - **Node scripts keep their interpreter.** If a source begins with a hashbang
   such as `#!/usr/bin/env node`, port saves that line and the file's execute bits
@@ -802,7 +839,7 @@ port: complete. 1 checked.
   on what its space emits, laid out as a tree of the source's shape: at each ported source's
   place the module it became, under the source's own name and extension (`main.tsx`,
   `auth.setup.ts`, `counter.mts`), TypeScript where the source was, with Jac's runtime in a
-  `.jac/` directory beside the modules. The Jac file stands at the source's place too, a link to
+  `jac-runtime/` directory beside the modules. The Jac file stands at the source's place too, a link to
   the project's file, and the source maps name it there: a test runner reports a ported test's
   failure at `tests/login.spec.jac:24:5`, where it reported `tests/login.spec.ts:24:5`, and its
   file filter names a ported test by its stem (`login.spec`). `exojac test`, `exojac npm run build` and `exojac npx vite
@@ -1021,7 +1058,9 @@ Python imports it only there. Python's test of what such a module has, `if hasat
 module](../language/compile-time.md#hasattr-of-a-module) where the module is one the run ports or
 is Jac already; `if hasattr(m, "x") and rest:` is `comptime if hasattr(m, "x") { if rest { ... }
 else { ... } } else { ... }`. A test of a module that stays Python is Python's, as the program
-runs.
+runs, and in a `cpython` space so is one of a name the module may or may not have as it runs
+(a `*` import may bring it, or a branch not taken binds it), and one in a function's body of a
+module the port imports as the program runs.
 
 Such a module that no target loads, only a system exojac builds for no target of (`if
 sys.platform.startswith("sunos"):`), has nothing to check its Jac against: it stays Python
@@ -1093,6 +1132,8 @@ tail.py:3:1: error[E4005]: port writes no Jac yet that keeps the meaning of modu
 | E4055 | A file that port needs to change is a symbolic link or lies under one |
 | E4056 | A Rust source stays in place because another file in its Cargo package could not port |
 | E4057 | A module being checked or built still contains an unresolved translation marker |
+| E4058 | A JavaScript or TypeScript file that a Python project's wheel ships as it is, by its `files` |
+| E4059 | In a project whose `archwire.jac` or `jac.toml` already fails its check: port says the errors once and changes nothing |
 
 - **C++ object lifetime and storage are separate.** For a class defined by a retained
   C++ header, port can translate standard placement `new` and explicit destruction.
@@ -1112,3 +1153,8 @@ tail.py:3:1: error[E4005]: port writes no Jac yet that keeps the meaning of modu
 `exojac port --mapping <language>` prints a language's mapping page: `c`, `c++`, `rust`, `python`
 or `javascript`. The pages under [Using other languages](../interop/index.md) are those, printed
 from the tables the translations read.
+
+What reads, writes or steps a raw pointer, or makes a function of an address, is written in an
+[`unsafe` block](../interop/pointers-and-native-memory.md#unsafe-code), and a mapping's rows leave the
+block out where they are about something else. A draft is not checked as a whole, so the blocks are not in it
+yet: `exojac check` names the places (E1351) once its markers are resolved.

@@ -95,6 +95,7 @@ shop
 | In the picture | Where it comes from |
 |---|---|
 | A box | A layer or an individual module, with its summary. Opening a layer shows each child layer and each directly placed module, including each wildcard match. A project without a `graph layers` block has a box for each module |
+| A green box | A [project inside this one](#projects-inside-a-project), with the `description` of its `jac.toml`, or a folder that holds several |
 | The bar at a box's left edge and the color of its frame, in `--svg`, `--png` and [`exojac code`](code.md) | What the box is: a layer in indigo, a module in blue, a space in orange, an app in pink. A module's box is filled with blue as well, where a layer's is plain |
 | A chevron at a box's right edge, in the same three | The box opens: a click in `exojac code` shows what it holds |
 | A box's words | Its summary: the first paragraph of a layer's docstring, or of the docstring a module's declaration file opens with ([What a box says it is for](../language/modules-layers.md#what-a-box-says-it-is-for)). An opened layer's summary is the line under the picture's title |
@@ -115,6 +116,31 @@ shop
   host, its entry and how many modules run in it, each app with what it runs and serves, and an
   arrow between two spaces for the wires that cross between them. `--profile <name>` draws them as
   that profile arranges them.
+
+## Projects inside a project
+
+A directory with a `jac.toml` of its own is a project, and the picture of the project around it
+draws it as one box: `project:libs/tally`. A folder that holds several is one box as well,
+`folder:libs`, which opens into them.
+
+```sh
+exojac arch libs                 # the projects of a folder
+exojac arch libs/tally           # that project's layers and modules
+exojac arch libs/tally/counting  # a layer or a module of it
+```
+
+- **A project is read when it is opened,** not before. Reading one with Rust or npm packages of its
+  own can fetch and build them, so the first time can take longer. The picture around it needs only
+  its `jac.toml`.
+- **What it holds is named by its path:** `layer:libs/tally/counting`, `module:libs/tally/count`.
+  Every file the picture names is relative to the project it was started in.
+- **An arrow leaves the box** for each module that imports the project as a
+  [package](packages.md#jac-packages) declared by its path.
+- **`--diff` marks the box** by what changed in the project's files, and `--at` draws the projects
+  that revision had. Both go on inside a project that is opened.
+- **Not drawn:** a project of `kind = "fixtures"`, and what the project's `exclude` leaves out. A
+  project with no `archwire.jac` is drawn and does not open.
+- **`--view spaces` and `--archive`** are of the project alone.
 
 ## Reading the module graph
 

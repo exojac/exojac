@@ -55,9 +55,10 @@ obj Walk(Rules) {
 | `wall` | The way out of a wall it is pressed against in the air, or `None` |
 | `floor` | What it stands on. `stage.who(hero.floor)` is the entity's id |
 | `speed`, `grip`, `drift` | How fast it runs, and how fast it changes that on the ground and in the air |
+| `lane`, `drop()`, `swim(wish, dt)` | [Keeping to a plane, falling through a one-way platform](painting.md#the-hero-and-the-camera), and swimming |
 | `jump`, `gravity`, `fall`, `cut` | Metres a held jump rises, and how it comes down. More `gravity` with the same `jump` is snappier |
 
-A `Follower` stays behind it, out of walls, and comes round by itself when nobody steers. `away`, `rise` and `pitch` set the view. `Game(..., grab=True)` gives the mouse to the camera from the first click until **Escape**. The keys `MouseLeft` and `MouseRight` can be bound like any other.
+A `Follower` stays behind it, out of walls, and comes round by itself when nobody steers. Near a wall it slides to the side with more room, and where there is none it rises and looks down: `slip` and `climb` say how much. Set `idle` while nobody holds a key, and it also turns from a wall it faces. `away`, `rise` and `pitch` set the view. `Game(..., grab=True)` gives the mouse to the camera from the first click until **Escape**. The keys `MouseLeft` and `MouseRight` can be bound like any other.
 
 ## Abilities
 
@@ -110,7 +111,9 @@ Give the hero about a second after a blow in which nothing hurts it. Answer each
 
 ## Creatures
 
-A creature is a runner too, so it has weight and does not walk through walls. The rules give it a `wish`: toward the hero when it is near, else round its own place. The starter's `roam` is one in twenty lines. For one that must go round walls to reach the hero, take the next point of [a route](#finding-a-way).
+**A creature needs no code.** [A `.mind` file](story.md#how-a-creature-behaves) says what it does and what makes it do something else: wander, notice, chase, charge, flee. Write one in code when it has phases and moves of its own, as a boss has.
+
+In code a creature is a runner too, so it has weight and does not walk through walls. The rules give it a `wish`: toward the hero when it is near, else round its own place. The starter's `roam` is one in twenty lines. For one that must go round walls to reach the hero, take the next point of [a route](#finding-a-way).
 
 **A boss is a creature with a list of moves.** Keep the move it is in and the seconds left, choose the next when that runs out, and show each move before it hurts: half a second of drawing back, then the leap. Let it take a few blows, then change its moves.
 
@@ -148,7 +151,7 @@ obj Boss {
 
 ## A place to rest, and saving
 
-`stage.saved` is what the last visit kept, and `stage.keep(values)` keeps it anew: a dictionary of numbers, words, lists and dictionaries. It is a file on a desktop and the browser's own storage in a page. Read it in `begin`. Keep it when something worth keeping happens: an ability, a bench.
+`stage.saved` is what the last visit kept, and `stage.keep(values)` keeps it anew: a dictionary of numbers, words, lists and dictionaries. It is a file on a desktop and the browser's own storage in a page. On exojac.app it is kept with the player's account, so it follows them to another browser. Before they sign in it stays in their browser, and it moves to their account when they do. A save holds at most 256 KiB. Read it in `begin`. Keep it when something worth keeping happens: an ability, a bench.
 
 <!-- example: not checked: these lines are from the starter's rules -->
 ```jac
@@ -157,6 +160,21 @@ stage.keep({"skills": sorted(self.skills), "home": self.home});
 ```
 
 A replay reads what its run began with, and writes nothing.
+
+### Leaderboards
+
+`stage.post_score(board, value)` puts a score on a leaderboard of the game's page on
+[exojac.app](../toolchain/community.md#saves-and-leaderboards). The page keeps each player's best,
+the highest number first, for up to eight boards. For a time, where less is better, post how much
+was left of a limit. Anywhere else the game runs, nothing is posted.
+
+<!-- example: not checked: this line is from a game's rules -->
+```jac
+stage.post_score("Most stars", float(self.stars));
+```
+
+A score is what the game says it is. The page can't tell a real one from one a player made up, so
+don't give anything of value for it.
 
 ## Animation
 
@@ -215,6 +233,63 @@ hero.floor = lambda (x: float, z: float) -> float { return self.land.height(x, z
 | `floor` | The height of the ground at x and z. The `feet` of the moves file stand on it and the `hips` follow |
 | `stride` | How far an act that travels went in this step |
 | `over` | Another performer for a joint and all under it: arms that wave while the legs walk |
+
+### Clips of its own
+
+A model made in another tool has the clips it came with. `assets/hero.clips` beside `hero.glb` gives it more, without touching the model: new ones, a piece of one, another model's, or one changed a little. Its rows are the `[[clip]]` of [a sculpted character](sculpting.md#a-character), and Studio's [**Animate**](../toolchain/code.md#making-things-by-hand) writes them.
+
+```toml
+format = 1
+
+[[clip]]
+name = "wave"
+seconds = 1.2
+
+[clip.turn]
+arm_r = [[0.0, 0.0, 0.0, 0.0], [0.3, 0.0, 0.0, 130.0, "out"], [0.9, 0.0, 0.0, 110.0], [1.2, 0.0, 0.0, 0.0]]
+
+[[clip]]
+name = "short walk"
+from = "Walk"
+start = 0.2
+stop = 0.9
+pace = 1.2
+
+[[clip]]
+name = "dance"
+from = "dancer:Dance"
+joints = { Hips = "pelvis" }
+marks.clap = [0.5, 1.0]
+```
+
+| Of a clip | Is |
+|---|---|
+| `turn`, `move`, `size` | Keys of a joint: the second, the values, and if it says, a word for how it goes on from there |
+| that word | `smooth`, a flowing way through the keys, unless it says; `linear`; `in`, slow at first; `out`, slow at last; `both`; or `hold` until the next. `ease` is the one of a whole clip |
+| `from` | The clip it begins with: the model's own, or `model:Clip` of another model, whose joints are matched by name. `joints` pairs those that differ. Keys of its own lie over it |
+| `start`, `stop`, `pace` | The part of that clip it takes, and how many times as fast |
+| `marks` | [What happens](painting.md#what-happens-at-a-frame) at a second: a step, a blow |
+| `loop` | `false` stops at its end |
+
+A scarf, hair, ears and loose fur follow by themselves. Name their joints in the moves file:
+
+```toml
+[[loose]]
+joint = "scarf"
+ahead = [0.0, -0.8, -0.5]
+long = 0.25
+stiff = 60.0
+damp = 6.0
+limit = 80.0
+weight = 0.5
+side = [0.0, 0.0, -1.0]
+```
+
+`ahead` is the way the joint points at rest and `long` how far its tip is, in metres. The tip is drawn
+back to its place by `stiff`, up to 3000, and held back by `damp`, up to 60, so that a run makes it
+stream and a stop makes it swing. It turns `limit` degrees at most. `weight` is how much it falls, 0 to 1,
+and `side` a way out of the body that it stays on. A chain, such as a long scarf, is a joint for each part,
+from the root out. It works on top of the clips: turn the joint in them only for a pose it should come back to.
 
 A clip moves the joints, and the rules move the entity at the speed the clip was made for. For a clip
 that itself goes somewhere, a roll or a climb, name the joint that carries the body in the moves file, `root = "Hips"`, and

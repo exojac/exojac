@@ -41,7 +41,10 @@ Plain `=` evaluates the value once, then visits the targets from left to right. 
 `items()[key()] = value();`, the calls run in the order `value()`, `items()`, `key()`.
 This also holds when a setter handles the write. An augmented assignment such as
 `items()[key()] += value();` evaluates `items()` and `key()` once, reads the old item,
-then runs `value()` and writes the result to that same item.
+then runs `value()` and writes the result to that same item. A struct is held in the place it is
+stored in, so where the target is a field of one the result goes to what that place then holds:
+after `board.stats.n += count();` the field `n` of `board.stats` is the sum, also where `count()`
+stored another struct in `board.stats`.
 
 Assignment binds a name to a value; it never copies the value. After `ys = xs`, both names refer to
 the same list.
@@ -77,10 +80,14 @@ assignment, a branch, a loop's target, an unpacking, `:=`, `with ... as`, or aft
 
 - A local that holds either of two types is declared as their union: `v: int | str = 1`.
 - One that holds an `int` and a `float` is declared `x: float`.
+- One inferred from a value of a class or a built-in type other than a number may be given a
+  `None`, or a `T | None`, later: it is a `T | None` from there on. A declared one keeps its type.
 - `x = None` alone gives `x` no type (W1051). Use `x: Point | None = None`
   if `x` can later hold a point. Use `x: None = None` if the only permitted
   value is `None`. The same restriction applies to parameters, fields and
   generic arguments declared as `None`.
+- The result of a function that returns `None` is `None`, and so is the local bound to it:
+  after `done = xs.sort();`, `done = 4;` is E1452.
 - An empty `{}` gives no element types (W1051). Declare them: `d: dict[str, int] = {}`.
 - A second annotation of a different type is E1196.
 
@@ -422,6 +429,11 @@ with entry {
 
 - **Blocks do not make scopes.** A name first assigned inside an `if`, a loop or a `try` is a local
   of the whole function and is still bound after the block.
+- **A name has no value until an assignment reaches it.** Reading a local that none has reached
+  (the `if` that assigns it was not taken, the loop ran no turn, `x: T;` only declared it, or a
+  `del` ended it) raises `UnboundLocalError`. In a nested function, reading an enclosing function's
+  local that has no value yet raises `NameError`. The compiler checks only the reads it cannot tell
+  are assigned, so a name that is assigned on every path costs nothing.
 - **Reading looks outward:** the function's locals and parameters, then those of enclosing
   functions, then the module's globals and imports, then the builtins. A name found nowhere is
   W2001.
@@ -463,6 +475,31 @@ with entry {
 1 2 1 3
 2 4
 [0, 1, 4]
+```
+
+```jac
+def sign(n: int) -> str {
+    if n > 0 {
+        said = "positive";
+    } elif n < 0 {
+        said = "negative";
+    }
+    return said;
+}
+
+with entry {
+    print(sign(4));
+    try {
+        print(sign(0));
+    } except UnboundLocalError as e {
+        print(e);
+    }
+}
+```
+
+```output
+positive
+cannot access local variable 'said' where it is not associated with a value
 ```
 
 - **A name is one variable in a function.** An annotation makes a local of a name the function
@@ -546,16 +583,17 @@ delete_stmt ::= "del" expression ("," expression)* ";"
 | `del x;` | Unbind the local `x`. Reading it before it is assigned again raises `UnboundLocalError`. When `x` is typed as a node or an edge, what it holds also leaves the graph ([Deleting a node or an edge](connecting.md#deleting-a-node-or-an-edge)). |
 | `del d[k];` | Remove a key from a dict (`KeyError` when absent) |
 | `del xs[i];`, `del xs[a:b];`, `del xs[::2];` | Remove an item, or the items of a slice, from a list |
+| `del self.f;` | In a method of the class that declares `f`: drop what the field holds. Reading it before it is assigned again raises `AttributeError` ([Deleting a field](fields.md#deleting-a-field)) |
 
 An edge between two nodes is removed with `a del --> b`, not `del`
 ([Disconnecting](connecting.md#disconnecting)). An item of an object is deleted with its class's
 `__delitem__`. Through an `any`, `del v[k]` does what the value it holds does when the program
 runs: a list removes an item or a slice, a dict a key, and a tuple raises `TypeError: 'tuple' object doesn't support item deletion`.
 
-`del` of anything else is E0083: a literal, a call's result, a module global, and a declared
-field, of the program's own classes or of one exojac carries. A declared field always exists: a
-field that can be empty says so in its type, `T | None`, and `obj.field = None;` ends its value,
-running its drop there ([Ownership](ownership.md)). `delattr()` of an attribute that is no declared
+`del` of anything else is E0083: a literal, a call's result, a module global, and any other declared
+field, of the program's own classes or of one exojac carries. A field that can be empty says so in
+its type, `T | None`, and `obj.field = None;` ends its value, running its drop there
+([Ownership](ownership.md)). `delattr()` of an attribute that is no declared
 field goes through its class's `__delattr__` ([Built-in functions](../library/builtins.md)). A name
 deleted and assigned again keeps its type.
 

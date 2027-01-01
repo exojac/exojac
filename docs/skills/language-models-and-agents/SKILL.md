@@ -65,7 +65,9 @@ exojac docs crossings       # how a page reads a stream: "Calling a stream"
    `TOOL_CALL` and a `TOOL_RESULT` for each tool it runs, a `USAGE` after each request, then
    `DONE`. `conversation=history`, a `list[Message]` parameter passed whole, is the turns before
    this one; the call appends its own when it has answered, so the caller that keeps the list
-   keeps the chat. The whole agent, in a terminal (`agent.jac`):
+   keeps the chat. The tasks hang off `root` because step 5 serves them, and an app keeps what
+   hangs there. In the terminal they last until the program ends. The whole agent, in a
+   terminal (`agent.jac`):
 
 ```jac
 import sys;

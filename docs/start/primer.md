@@ -378,8 +378,9 @@ is an **ability**, `can name with T entry { ... }`, triggered by a walker arrivi
 
 `node` and `edge` are declared like `obj`; an edge names the node types it leads from and to.
 `a ++> b` connects `a` to `b` with a plain edge, and `a +>:E(f=1):+> b` with an edge of type `E`.
-A connect expression's value is its right operand, so `x = root ++> Node(...)` makes a node,
-connects it and keeps it. `root` is the node every program starts with.
+A connect expression's value is its right operand, so `x = a ++> Node(...)` makes a node,
+connects it and keeps it. A graph starts at any node the program makes. `root` is a node the
+language provides for data that persists, which an app's served space keeps between runs.
 
 An **edge reference** in brackets is a list of the nodes reached: `[a -->]` follows `a`'s outgoing
 edges, `[a <--]` its incoming ones, `[a ->:E:->]` only edges of type `E`, `[a ->:E:f > 1:->]` those
@@ -397,7 +398,7 @@ edge Knows: Person --> Person {
 }
 
 with entry {
-    ann = root ++> Person(name="Ann", age=31);
+    ann = Person(name="Ann", age=31);
     bo = Person(name="Bo", age=27);
     cy = Person(name="Cy", age=45);
     ann +>:Knows(since=2015):+> bo;
@@ -410,7 +411,7 @@ with entry {
     print(len([ann -->]), len([cy <--]), [e.since for e in [edge ann ->:Knows:->]]);
     print(
         [p.name for p in [ann ->:Knows:->][?age > 30]],
-        [p.name for p in [root --> [?:Person]]],
+        [p.name for p in [ann --> [?:Person, age < 30]]],
     );
 }
 ```
@@ -418,7 +419,7 @@ with entry {
 ```output
 ['Bo', 'Cy'] ['Bo']
 2 2 [2015, 2020]
-['Cy'] ['Ann']
+['Cy'] ['Bo']
 ```
 
 `[a -->]` is a `list[Node]`, whose items have no fields until they are typed: use a typed reference
@@ -464,10 +465,6 @@ node Room {
 walker Explorer {
     has rooms: int = 0;
 
-    can start with Root entry {
-        visit [-->];
-    }
-
     can enter with Room entry {
         print("enter", here.name);
         report here.name;
@@ -484,11 +481,11 @@ walker Explorer {
 }
 
 with entry {
-    hall = root ++> Room(name="hall");
+    hall = Room(name="hall");
     kitchen = hall ++> Room(name="kitchen");
     hall ++> Room(name="cellar");
     kitchen ++> Room(name="pantry");
-    w = root spawn Explorer();
+    w = hall spawn Explorer();
     print(w.reports);
 }
 ```
@@ -519,8 +516,8 @@ Two statements cut a walk short. `skip;` ends the abilities still to run at the 
 walker's and the node's, and the walk goes on. `disengage;` ends the walk at once: no more nodes,
 no exit abilities, and `spawn` returns the walker as it is, so a search sets a field and disengages.
 
-`root` is new in every run of a native program; a graph is kept between runs only in an app's
-served space. More: `exojac docs walkers`, `exojac docs visit`, `exojac docs abilities`,
+Connect a node to `root` only to keep it: an app's served space stores what hangs off `root`, and a
+native program has no store, so its `root` is empty at every start. More: `exojac docs walkers`, `exojac docs visit`, `exojac docs abilities`,
 `exojac docs report`, `exojac docs root`, `exojac docs graph-queries`.
 
 ## Imports and the standard library

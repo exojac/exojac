@@ -126,7 +126,9 @@ bundles its program carries ([Pages](pages.md)), sent with `headers` (an app pas
 pages are files under `pages/`, their `routes` (`"/user/:id"`, `"/docs/*"`). `asked` is the headers
 of the request being answered (a `Request`'s `headers`), so that the answer can be a compressed one
 or no body at all.
-The `Response` has `status`, `ctype`, `body` (bytes) and `headers`:
+The `Response` has `status`, `ctype`, `headers` and what is sent: `body` (bytes) for a file of up to
+256 KB, and for a larger one `pieces`, an iterator that reads the file as it is sent, with its
+`length`. So a large file takes no more memory than a small one, however many ask for it at once.
 
 ```jac
 import os;
@@ -197,6 +199,9 @@ with entry {
   it changed.
 - Text, JSON, SVG, TTF and WebAssembly files of 1 KB or more are sent compressed
   (`Content-Encoding: gzip`) when `asked` says the client takes gzip, with `Vary: Accept-Encoding`.
+  A file is compressed once. The compressed copy of one over 256 KB is kept in a temporary file
+  that is gone when the program ends, 1 GB of them at most. Where none can be made, the file is
+  sent as it is.
 - `static_file("", path)` raises `ValueError: static_file needs the directory it serves`.
 
 ## page_file

@@ -1,6 +1,6 @@
 ---
 description: exojac test, how it finds test modules, the [test] table of jac.toml, -k, -j and -o, the runners it builds in .jac/test, each test as a run of its own with a directory of its own, its output, the slowest tests and exit statuses, and running tests as WebAssembly.
-keywords: test runner, runner, deselected, slowest tests
+keywords: test runner, runner, deselected, slowest tests, manual tests
 ---
 # test
 
@@ -60,12 +60,37 @@ exojac test <file.jac> -o <runner> [<option>...]
 | `--group <name>` | Select tests in a named project test group |
 | `--list` | List selected tests and project suites as JSON, one record per line, without building or running them |
 | `-k <text>` | Run only the tests whose names contain `<text>`; a module with none is not built |
-| `-j <jobs>` | Run on this many processors, which the runners' builds, the tests and the builds a test starts share (default: one for each core, and no more runners building at once than memory has room for: [the memory a run has](#the-memory-a-run-has)). No more than `<jobs>` builds and tests run at once, and a build a test starts compiles on the processors nothing else is using ([the processors a run shares](#the-processors-a-run-shares)). A test is also told it has `<jobs>` processors ([`PYTHON_CPU_COUNT`](../reference/environment.md#set-by-exojac-for-what-it-runs)) |
+| `--changed` | Run only the tests whose code has changed since they last passed: those of each module whose runner has to be built again, and those that have not passed ([only what changed](#only-what-changed)) |
+| `-j <jobs>` | Run on this many processors, which the runners' builds, the tests and the builds a test starts share (default: the run's [share of the machine's](#beside-another-run-or-an-app), one for each core when nothing else uses them, and no more runners building at once than memory has room for: [the memory a run has](#the-memory-a-run-has)). No more than `<jobs>` builds and tests run at once, and a build a test starts compiles on the processors nothing else is using ([the processors a run shares](#the-processors-a-run-shares)). A test is also told it has `<jobs>` processors ([`PYTHON_CPU_COUNT`](../reference/environment.md#set-by-exojac-for-what-it-runs)) |
 | `-o <runner>` | Build the one module's test runner, and do not run it |
 | `--explain` | With `-o`: say what the runner's build made and why, as `build --explain` does ([The store](store.md#what---explain-says)). A test run refuses it |
 | `--target <platform>` | Build the runners for another platform ([build](build.md#--target-building-for-another-platform)) |
 | `--place <directory>` | The place the runners are built for, which provides a plugin for each abstraction the project leaves open ([Plugins](../apps/plugins.md#the-place-a-program-is-built-for)) |
 | `--diagnostics <form>` | How diagnostics and test results are written on stderr: `human` (the default), or `json`, one record a line ([check](check.md#diagnostics-as-json)) |
+
+## Only what changed
+
+`exojac test --changed` runs the tests an edit reaches, and those that have not passed:
+
+```sh
+exojac test              # 212 passed
+# edit cart.jac
+exojac test --changed    # 14 passed, 198 unchanged since they passed
+```
+
+A test is left out when it passed and its runner is the one it passed with. A runner is built
+again when a file its build read has changed, one it looked for is there now, or the exojac that
+builds it is another ([What a run does](#what-a-run-does)), and then every test
+in it is run. The other ways to choose tests go with it: `exojac test --changed src -k price` runs
+the tests under `src` whose names contain `price` that an edit reaches.
+
+- **What a test reads as it runs is not looked at:** a data file, a service, the time. Run
+  such a test without `--changed` when that is what changed.
+- **Every run is remembered,** with `--changed` or without, by each test that passed in it, in
+  `<runner>.passed`. A test that fails is forgotten there, so it is run until it passes.
+- **The project's own suites** of Python, npm and Rust are run each time.
+- **When nothing is left to run** it says how many tests are unchanged and exits with status 0.
+- `--list` and `-o` run no test, so neither is given with it.
 
 ## Listing the selected tests
 
@@ -96,6 +121,36 @@ quick = ["src/cart.jac::*empty*", "tests/payment/receipt.jac"]
 Each pattern matches a project-relative module or suite manifest, optionally followed by `::` and a test name pattern. Matching is case-sensitive. Use forward slashes. A `*` can span directories. A test that several patterns match runs once.
 
 `exojac test --group quick -k empty` runs the matching subset, and `--list` shows it without running it. Paths and `-k` further restrict the selection. Choose the target separately with `--target`.
+
+## Manual tests
+
+A test declared `manual test` is left out of a run, and of `--list`, until it is asked for by its
+name: by `-k <text>` that its name contains, or by a group with a pattern that picks tests by name
+(`"tests/corpus.jac::every*"`). Naming its module, or a group's pattern that names the module
+alone, does not ask for it.
+
+```jac
+def parsed(text: str) -> int {
+    return int(text);
+}
+
+test "one input" {
+    assert parsed("12") == 12;
+}
+
+manual test "every input" {
+    for n in range(10_000_000) {
+        assert parsed(str(n)) == n;
+    }
+}
+```
+
+```sh
+exojac test corpus.jac              # 1 passed, 1 manual not run
+exojac test corpus.jac -k "every"   # runs the manual one
+```
+
+When every test selected is manual, nothing runs and the status is 5.
 
 ## Which modules are tested
 
@@ -206,7 +261,7 @@ def migrated(args: list[str]) -> int {
 
 ## The processors a run shares
 
-`exojac test` runs on a fixed number of processors: one for each core, or the number `-j` gives. The tests are not the only things running. A test builds programs, and a build compiles C files, Rust crates and its own code on several threads. If every test's builds each took every core, a run of many tests would ask the machine for many times what it has.
+`exojac test` runs on a number of processors: the number `-j` gives, or its [share of the machine's](#beside-another-run-or-an-app). The tests are not the only things running. A test builds programs, and a build compiles C files, Rust crates and its own code on several threads. If every test's builds each took every core, a run of many tests would ask the machine for many times what it has.
 
 So the run keeps its processors as slots, and everything in it draws on the same ones:
 
@@ -221,6 +276,23 @@ The slots are bytes in a named pipe, one for each processor not in use, and `EXO
 On Windows the slots are a named semaphore, as GNU make's and cargo's jobserver keep them there: its count is the processors not in use, and `EXOJAC_SLOTS` names it (`exojac-slots-<pid>`). rustc and a build script are handed it as `CARGO_MAKEFLAGS=--jobserver-auth=<name>`. A slot is taken by a wait on the semaphore that does not wait, and given back by releasing it.
 
 An `exojac test` started where `EXOJAC_SLOTS` is set draws on those slots and makes none of its own, so a test that runs `exojac test` adds no processors to the run.
+
+### Beside another run or an app
+
+Two agents, or you and an agent, may each start `exojac test` on one machine. The runs know of each other and divide its processors evenly, whatever projects they test:
+
+- One run alone has every processor. When another starts, each has half, and the one that goes on when the other ends has them all again. A run gives up a processor as what is running on it ends: nothing is stopped.
+- While `exojac dev` runs an app, as the App card of [`exojac code`](code.md#running-an-app) does, the runs divide half the processors, so the app and what you do beside it stay quick.
+- A run told its number, by `-j` or [`PYTHON_CPU_COUNT`](../reference/environment.md), has that number. The other runs divide what is left. None has fewer than one.
+
+A run with fewer than all of them says so, and says when its share changes:
+
+```text
+exojac test: on 15 of 30 processors, beside 1 other run
+exojac test: on all 30 processors
+```
+
+The share is of the runs one user starts. Each holds a lock on a file while it runs (under `exojac/shares` in `XDG_RUNTIME_DIR` on Linux, and in the user's temporary directory elsewhere), which the system lets go of however the run ends.
 
 ## The memory a run has
 
@@ -290,7 +362,7 @@ FAILED tests/prices.jac::cents of nothing
 - A runner that does not build is shown with its diagnostics, each noted `in module '<module>'`, then `<module>: the test runner failed to build`. It counts as a failed module.
 - Each module that ran has one line, `<module>: N passed`, with `, N failed` when any did.
 - Each failure is shown above its module's line as a diagnostic ([check](check.md#the-format-of-a-diagnostic)) at the line the test stopped at: `FAILED[rt <exception>]` for an assertion that failed and `ERRORED[rt <exception>]` for any other exception, then the test's name and the exception's message. Under it are the source line, the module, the traceback, and after `output:` what the test printed.
-- The last lines: the tests' totals (`N passed`, with `, N failed` and `, N deselected` when there are any), how many modules passed, how long the run took, [the slowest tests](#the-slowest-tests) when any took a second or more, and each failure by name: `FAILED <module>::<test name>` for a test, `FAILED <module> (did not build)` for a runner that did not build, `FAILED <module>::<test name> (its runner failed)` for a test whose run stopped before the test was done ([below](#a-runner-that-dies)), and `FAILED <module>::<test name> (its runner reported no test)` for one whose run ended with status 0 and sent no result, so nothing says the test passed.
+- The last lines: the tests' totals (`N passed`, with `, N failed`, `, N deselected` and `, N manual not run` when there are any), how many modules passed, how long the run took, [the slowest tests](#the-slowest-tests) when any took a second or more, and each failure by name: `FAILED <module>::<test name>` for a test, `FAILED <module> (did not build)` for a runner that did not build, `FAILED <module>::<test name> (its runner failed)` for a test whose run stopped before the test was done ([below](#a-runner-that-dies)), and `FAILED <module>::<test name> (its runner reported no test)` for one whose run ended with status 0 and sent no result, so nothing says the test passed.
 
 With `--diagnostics json` each test's result, passed or failed, is a record a line on stderr instead, with the test's name and outcome in its `result`; the modules' lines and the last lines are still printed.
 
@@ -394,7 +466,7 @@ This is how to build runners for a platform the tests cannot run on here, and to
 |---|---|
 | 0 | Every module's tests passed, and every suite of the project's own |
 | 1 | A test failed, a suite of the project's own did, a runner did not build, or the command line was wrong |
-| 5 | No tests: nothing under the paths has a `test` block, or `-k` matches no test's name |
+| 5 | No tests: nothing under the paths has a `test` block, `-k` matches no test's name, or every test selected is [manual](#manual-tests) |
 
 ```text
 exojac test: no tests found
@@ -456,11 +528,14 @@ backend/pyproject.toml: pytest tests
 ```
 
 - **A Python project is built first** (`exojac build backend/pyproject.toml`), and its suite runs
-  against that build, with `.jac/venv` first on `PATH`.
+  against that build, with `.jac/venv` first on `PATH`. The build is first on `PYTHONPATH`, and
+  the environment names it too (`exojac-project.pth` in its `site-packages`), as an editable
+  install does. A Python the suite starts with a `PYTHONPATH` of its own finds the project there.
 - **A Python project some of whose modules are Jac runs its command over what its spaces emit.**
   Where a space holding the tree's modules holds a Jac module (one `exojac port` made), the
-  command runs in the tree laid at its own place under its laid top (`.jac/test/trees/backend/backend/`
-  for `backend`, `.jac/test/trees/<the top's name>/` for a tree at the top): the Python that the tree's client space
+  command runs in the tree laid at its own place under its laid top (shown as
+  `.jac/test/trees/backend/backend/` for `backend`, `.jac/test/trees/<the top's name>/` for a tree
+  at the top): the Python that the tree's client space
   (`<space>_dev`, its tests and scripts) emits, with the tree's other files laid over it, and
   nothing of what the built package holds at its top. The package is the build's, first on
   Python's path, in the suite's process and in every Python the suite starts, and the client
@@ -470,7 +545,7 @@ backend/pyproject.toml: pytest tests
   extension modules, its addons, are built first (`exojac build <directory>/package.json`).
 - **An npm tree whose space holds a Jac module runs its script on what the space emits**, laid
   out so that the tree's own tools see what they saw. Once `exojac port` has made a file of the
-  tree Jac, its tests still `require('../lib')`: the tree is laid in
+  tree Jac, its tests still `require('../lib')`: the tree is laid, and shown as
   `.jac/test/spaces/<space>/<tree>/` (at `.jac/test/spaces/<space>/` for a tree at the project's
   root), its own files there as they are, with no `jac.toml` or `jac.lock` among them and
   `node_modules` linked, not copied. Each Jac file of the tree stands at its own place too, a
@@ -498,8 +573,9 @@ backend/pyproject.toml: pytest tests
   The declaration file beside a ported JavaScript module (`lib/index.d.ts` by `lib/index.js`)
   and any other the tree had (`env.d.ts`) stay.
   The runtime the modules import, and the Jac modules that replaced no source, stand in one
-  `.jac/` directory: in the closest directory that holds every ported module of the tree. Where
-  all of them are under `src/`, it is `src/.jac/`, so a build of `src/` takes the runtime along;
+  directory, `jac-runtime/`, in the closest directory that holds every ported module of the tree.
+  Where all of them are under `src/`, it is `src/jac-runtime/`, so a build of `src/` takes the
+  runtime along: its name has no dot, since build tools leave out what a dot hides;
   a ported test outside `src/` moves it up to the tree's top. Where a ported module is
   TypeScript, each file there has a TypeScript twin (`core.ts` beside `core.js`), which a
   TypeScript build compiles and Node does not read. `exojac npm pack` and
@@ -521,14 +597,29 @@ backend/pyproject.toml: pytest tests
   spaces that holds Jac (`.jac/test/spaces/core/`), whichever of them the command is run for. A
   `node_modules` that links a member links the laid member there, and every other package the
   project's own, so `import "core"` in one member, and `import "../packages/core/src/sum.js"` in a
-  script of the root, both give the ported module, and one copy of it. A package installed in
-  `node_modules` that itself imports a member finds the project's own tree, not the laid one.
+  script of the root, both give the ported module, and one copy of it.
+- **An installed package that depends on a laid one is laid too.** Where `node_modules` links a
+  laid package, or the tree itself (`npm link`), each installed package whose `package.json` names
+  it as a dependency or a peer, directly or through another, is copied into the laid
+  `node_modules`, so what it imports is the ported package and not the project's own tree. Every
+  other installed package is a link.
 - **A laid tree is laid again in place.** Each command lays it anew from what the space emits now,
   and changes in the laid tree only the files whose bytes (or links whose targets) differ, and
   removes only what an earlier lay wrote that this one does not. What a tool wrote there, such as
-  a test runner's `test-results/`, stays, as it would in the tree. So a dev server serving the
+  a test runner's `test-results/`, stays, as it would in the tree. That holds for a file git ignores
+  that the project has as well: after `exojac npm run build` in the laid tree, the next command
+  finds the `dist/` built from the port, not the project's older one, until the project's own copy
+  changes. So a dev server serving the
   laid tree (`exojac npx vite`) sees a file change only where its source did, while another
   command runs in the same tree.
+- **A laid tree stands outside the project, and `.jac` holds a link to it.** It is in your own
+  directory of the machine's temporary one, `<temporary>/exojac-<user>/laid/<project>/`, where no
+  name of its path begins with a dot: a program that serves its own files, a file watcher and a
+  test runner's patterns leave such names out, and would treat the tree as they treat `.jac/`
+  otherwise. Nothing of it is in the project but the links `.jac/test/spaces/<space>` and
+  `.jac/test/trees/<name>`, by which this page names it. The system may clear its temporary
+  directory: the next command lays the tree again. A command that lays a tree removes the laid trees of
+  projects whose directory is gone.
 - **The laid top stands for the project's top.** A tree is laid at its own place under a laid
   top: `.jac/test/spaces/<space>/` for an npm tree, and for a Python tree below the project's top
   `.jac/test/trees/<its directory, / written %2F>/`, a laid top of its own, so that no two trees
@@ -536,11 +627,15 @@ backend/pyproject.toml: pytest tests
   the tree's path is there as a link to the project's own entry: `.jac/test/spaces/frontend_dev/.env`
   is a link to the project's `.env`, so `path.join(__dirname, "../../.env")` from
   `frontend/tests/` reads the project's file, and writes it, as it did from the source tree. Two
-  entries are not linked: `.jac/`, which holds the laid top, and `.git`, so that git, walking up
-  from the laid tree, finds the project's own repository and work tree and a script that stages
-  or commits never writes laid files into its index. Inside the tree nothing is linked but
-  `node_modules`, the Jac files and the tree's own links. On Windows a link is a symbolic link, of the directory kind for a directory,
-  which needs Developer Mode or the privilege to make symbolic links.
+  entries are not linked: `.jac/` and `.git`. Where the project is a directory of a larger git
+  repository, one that tracks files of it, what stands beside it up to the repository's top is
+  linked the same way, so a configuration above the project (`../tsconfig.base.json`) is found.
+- **The laid tree is a working tree of the project's repository**, at its current commit and on no
+  branch, with an index of its own: `git rev-parse HEAD`, `git describe`, `git log` and
+  `git ls-files` answer in a script as they do in the project, and a script that stages or commits
+  changes neither the project's index nor its branch.
+- **Inside the tree nothing is linked** but `node_modules`, the Jac files and the tree's own links.
+  On Windows a link is a symbolic link, of the directory kind for a directory, which needs Developer Mode or the privilege to make symbolic links.
 - **Nothing walks the laid top following its links.** They lead out of the tree into the project
   itself: a walk that followed them would read the whole project as the tree's files, and one
   that wrote or removed through them would change the project. exojac lays the top again before
@@ -566,6 +661,7 @@ backend/pyproject.toml: pytest tests
 | `[test] directory must be a string` | `directory` is not a string |
 | `[test] is not a table` | `test` is a key with a value, not a table |
 | `[test] exclude must be a list of strings` | `exclude` is not a list of strings |
+| `--changed runs tests, and --list runs none` | Both given: leave one out |
 | `-j takes how many modules to build and run at once: -j 4` | `-j` without a positive number |
 | `--explain says what one runner's build made: name its module and the runner, -o <runner>` | `--explain` given to a test run, which builds its runners only to run them |
 | `<module>: the test runner failed to build` | The module, or its tests, has errors. They are shown above the line; `exojac check <module>` reports the same |

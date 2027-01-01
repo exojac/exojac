@@ -111,6 +111,7 @@ checked: integer overflow
 
 Each works on an int's bits at the int's own width and signedness, and is
 one machine instruction where the target has one.
+Generic code uses them on a `T` bounded by [`Int`](interfaces-builtin.md).
 
 | Call | Result | Type |
 |---|---|---|

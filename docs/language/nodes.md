@@ -246,8 +246,9 @@ with entry {
 
 A node lives as long as something refers to it. An edge refers to both of its
 ends, so a node stays alive while it is connected to a node that is alive, in
-either direction, and a graph hanging off `root` lives for the whole run. See
-[Memory](memory.md).
+either direction. A graph that starts at a node of its own goes when the
+program lets go of it. One hanging off `root` never goes during the run:
+[root](root.md) is for data that persists. See [Memory](memory.md).
 
 ## What is rejected
 

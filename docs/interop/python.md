@@ -243,11 +243,11 @@ in the store, a small program that becomes exojac, which started through it is t
 | In the store | What it is |
 |---|---|
 | `names/<id>/python/python3.15` | A small program that becomes exojac, which started through it, or through a virtual environment's `python`, is that Python. It is a file of its own, so the real path of `sys.executable` is still a Python. On Windows it is `python\python.exe`, a launcher that carries the path of the exojac that made it and the directory `EXOJAC_CARRIED` named for it, and runs `exojac python` with its arguments, whatever environment it is started in |
-| `carried/<id>/lib/hosts/<platform>/` | CPython as one shared library, with what Jac code reaches it through: `libneojac-python.so`, `libneojac-python.dylib` on macOS, `neojac-python.dll` on Windows. exojac loads it into its own process, and a Jac program using Python links it and has a copy beside it. The release's build links it, so nothing is linked on your machine |
+| `carried/<id>/lib/hosts/<platform>/` | CPython as one shared library, with what Jac code reaches it through: `libexojac-python.so`, `libexojac-python.dylib` on macOS, `exojac-python.dll` on Windows. exojac loads it into its own process, and a Jac program using Python links it and has a copy beside it. The release's build links it, so nothing is linked on your machine |
 | `carried/<id>/lib/cpython/lib/python3.15/` | The standard library, written out of exojac |
 | `carried/<id>/lib/cpython/include/python3.15/` (`Include/` on Windows) | The headers a C extension builds against |
 | `carried/<id>/lib/cpython/typeshed/` | typeshed's stubs of the standard library, which checking reads |
-| `carried/<id>/lib/cpython/<platform>/` (Windows) | `python315.dll`, the interpreter itself, which `neojac-python.dll` loads and a Jac program using Python has beside it too |
+| `carried/<id>/lib/cpython/<platform>/` (Windows) | `python315.dll`, the interpreter itself, which `exojac-python.dll` loads and a Jac program using Python has beside it too |
 | `carried/<id>/lib/cpython/libs/` (Windows) | `python315.lib`, the import library of `python315.dll` that an extension module links, where `sysconfig.get_config_var("LIBDIR")` names it, as in CPython's own installation |
 
 The interpreter is told by its file, as CPython's own program is. Run by its path, as
@@ -296,8 +296,8 @@ With `-target`, `exojac cc` builds another platform's extension from any machine
 
 ### What a program using Python carries
 
-- The interpreter is a library beside the program: the build writes `libneojac-python.so`
-  (`libneojac-python.dylib` on macOS, `neojac-python.dll` and `python315.dll` on Windows) into
+- The interpreter is a library beside the program: the build writes `libexojac-python.so`
+  (`libexojac-python.dylib` on macOS, `exojac-python.dll` and `python315.dll` on Windows) into
   the program's directory, the same file for every program, and the program loads it from where
   the program is. Move the program and the library moves with it; the build writes it again only
   when it is missing or another release's.

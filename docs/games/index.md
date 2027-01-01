@@ -1,5 +1,5 @@
 ---
-description: Making, testing and sharing a 3D game with jacgame - one program played natively with Vulkan and in a page with WebGPU, its project, level, assets, components, rules, stage, input, display and saves, and the tests that play it.
+description: Making, testing and sharing a game with jacgame - one program played natively with Vulkan and in a page with WebGPU, its project, level, assets, components, rules, stage, input, display and saves, and the tests that play it.
 keywords: game, engine, jacgame, player, assets, material, prefab, typeface, Level, Rules, Trial, stage, pad, tick, exojac create --game
 ---
 # Making games
@@ -14,13 +14,14 @@ it.
 exojac create isles --game    # a small island to change into your game
 cd isles
 exojac dev isles              # play it in a WebGPU browser
-exojac dev window             # play the same program in a desktop window
+exojac dev isles_desktop      # play the same program in a desktop window
 ```
 
 To look at it outside the desktop app, as a script or an agent does, open its address with
 [`exojac browse open <url> --webgpu`](../toolchain/browse.md#the-browser), which needs no graphics card.
 
-In the desktop app, choose **New project**, and **A 3D game** in **Start from**.
+In the desktop app, choose **New project**, and **A 3D game** in **Start from**. For a game seen from the side and painted in layers, start with
+`exojac create hollow --game-2d` or **A 2D game**, and read [2D games](painting.md) after this page.
 
 It is a small game that shows most of the engine: a hero that runs, leaps and strikes, on an island with terraces, an arch and a cave, with things to gather, creatures, an ability that opens the way to the last shard, and a bench that saves. It is small enough to read whole:
 
@@ -40,7 +41,10 @@ It is a small game that shows most of the engine: a hero that runs, leaps and st
 | A large world: ground, water, forests, areas, light | [An open world](worlds.md) |
 | Heroes, cameras, abilities, fights, bosses, animation | [Characters](characters.md) |
 | Working on a running game | [JacGame Studio](../toolchain/code.md#jacgame-studio) |
-| 2D | [2D games](canvas.md) |
+| A game seen from the side, of sprites, puppets and painted layers | [2D games](painting.md) |
+| Menus, health bars, titles, settings | [Menus and meters](screens.md) |
+| Rules, conversations, behavior and tables without code | [Rules, talks and behavior](story.md) |
+| A small screen of pixels | [A pixel canvas](canvas.md) |
 
 ## A level: `jacgame.level`
 
@@ -60,14 +64,16 @@ glob world: Level = Level(
 | `kinds` | The schemas of the project's own components. [The engine's own](#what-an-entity-can-be) are always there |
 | `checks` | Functions of the scene that say why an edit is refused, or nothing |
 | `fog` | A `Fog` from `jacgame.deferred` |
+| `looks` | [Looks](painting.md#a-look-of-your-own) of the game's own for painted layers |
+| `quality` | How much work a picture is worth: `"low"`, `"medium"`, `"high"` unless said, or [`"ultra"`](rendering.md#choosing-a-quality) |
 | `assets` | The [assets folder](#assets), `assets` unless said |
 | `gravity` | How fast loose things fall, 24 metres a second each second unless said. A [`Runner`](characters.md#a-hero) has its own |
 
 While `exojac dev` runs the game, in a window or in Studio, it follows its scene and its assets: a
 saved `.scene`, `.clay`, `.moves`, picture or sound shows within a few seconds, with no restart. A land
 is sculpted again under what stands on it. A file the game cannot read leaves what was there, and
-Studio says what is wrong with it until it is mended. So does a file that changes while Studio has
-edits that are not saved. A game starts without what its scene names and the assets do not have
+Studio says what is wrong with it until it is mended. A file that changes while Studio has edits that are
+not saved is taken, with those edits laid over it. A game starts without what its scene names and the assets do not have
 yet, says so, and shows it once it is there; a test of the game refuses such a scene. Saved code is built, and the last version goes on running until it is.
 
 The level stores each mesh once, however many entities draw it. What is added while the game runs
@@ -77,7 +83,20 @@ So the number of entities has no limit to set.
 
 To let others play it, [publish](../toolchain/publish.md) it as a **Browser app**, or with
 `exojac publish <app> --browser --game`. Its program and its files are all sent to the player, so it
-needs no server.
+needs no server. `exojac publish check <app>` says how long a player waits for the first picture and
+what they download by then ([how fast it loads](../toolchain/publish.md#how-fast-a-browser-app-loads)).
+
+To let others install it, publish its desktop app, `<name>_desktop`, or build an installer yourself:
+
+```sh
+exojac build isle_desktop                           # what this system installs, in dist/
+exojac build isle_desktop --target windows-x86_64   # a setup program, from any system
+```
+
+The installer holds the program with its scene and its assets, so the game needs nothing else on
+the player's system but a graphics driver. The starter's `jac.toml` says so in two places: the
+desktop space's `files`, and `desktop = true` for the app. Give the app an `icon` and a `version`
+there too ([Installing a desktop app](../apps/installing.md#what-names-the-app)).
 
 ### Assets
 
@@ -88,23 +107,40 @@ model and its material may share one.
 | Kind | Files |
 |---|---|
 | Models | `.clay`, which is [text](sculpting.md); `.glb`, `.gltf`. Studio turns `.fbx`, `.obj` and `.blend` into `.glb` ([importing](../toolchain/code.md#assets-and-importing)) |
-| Images | `.png`, `.jpg`, `.tga`, `.ktx2`, and `.r16` or `.raw` for heights |
+| Images | `.draw`, which is [a drawing kept as its strokes](painting.md#drawn-by-hand); `.png`, `.jpg`, `.tga`, `.ktx2`, and `.r16` or `.raw` for heights |
 | Skies | `.sky`, which is [a sky painted from text](worlds.md#the-sky); `.hdr`, `.exr` |
 | Sounds | `.tune`, which is [music written as text](sound.md); `.wav`, `.ogg`, `.mp3`, `.flac` |
 | Fonts | `.ttf`, `.otf` |
+| Textures | `.grain`, which is [a texture written as text](sculpting.md#textures) |
+| Sheets of frames | `.sheet`, which is [text](painting.md#a-sheet-of-frames); `.aseprite`, `.ase` |
+| Puppets | `.puppet`, which is [text](painting.md#a-puppet). Studio turns what Spine exports into one, and a `.psd` into a scene |
+| Clips for a model | `.clips`, which is [text beside it](characters.md#clips-of-its-own) |
+| Menus and meters | `.screen`, which is [text](screens.md) |
+| Rules, talks, behavior, tables | `.logic`, `.talk`, `.mind`, `.table`, which are [text](story.md) |
 | Materials, effects, scenes, moves | `.material`, `.effect`, `.scene`, `.moves`, which are text |
 | How a model or a sound is fitted | `.fitting`, `.mix`, which are text beside it |
+| How loud groups of sounds are | `.mixer`, which is [text](sound.md#how-loud-each-kind-is) |
 
 A KTX2 image is sent to the graphics card in the compressed form that card reads.
 
-A page finds only the files its space ships, so its `jac.toml` names the folder, as the starter's
-does:
+A page and an installed game find only the files their space ships, so `jac.toml` names the folder
+for each, as the starter's does:
 
 ```toml
 [spaces.web]
 files = ["world.scene", "assets"]
 exclude = ["*.blend", "*.blend[0-9]", "*.fbx", "*.obj", "*.mtl"]
+
+[spaces.desktop]
+files = ["world.scene", "assets"]
+exclude = ["*.blend", "*.blend[0-9]", "*.fbx", "*.obj", "*.mtl"]
+
+[apps.isle_desktop]
+desktop = true
 ```
+
+The game finds its scene and its assets by itself. A file your own code opens it finds with
+[`shipped`](../apps/installing.md#the-files-it-is-delivered-with).
 
 `exclude` leaves out what the models were made from, which a game does not read, so players aren't
 sent it.
@@ -128,9 +164,14 @@ metal = 0.5
 | `roughness`, `metal`, `occlusion` | From 0 to 1. The `finish` image multiplies them by its green, blue and red |
 | `light` | The light it gives off, which the `glow` image multiplies |
 | `normal`, `relief` | An image of bumps, and how deep they are |
+| `texture`, `wrap` | A [texture](sculpting.md#textures) in place of the images, for a model without UVs, and how many metres it covers |
 | `cutoff` | Where alpha is below this there is a hole |
 | `blended` | What is behind shows through, by its alpha |
 | `twosided` | It is seen from behind too |
+| `coat` | A clear lacquer over it, from 0 to 1: car paint, a glazed pot |
+| `cloth` | The soft sheen of fibers at its edges, from 0 to 1: velvet, wool |
+| `leaf` | How much light from behind shines through it, from 0 to 1: a leaf, a petal, paper |
+| `skin` | How far light spreads under it, from 0 to 1: skin, wax, marble. Of these four a surface has the strongest |
 
 An **effect** is a file of a stream of particles, `assets/fire.effect`. Its fields are those of
 [`Particles`](#what-an-entity-can-be). Three of them are curves over a particle's life, each up to 11
@@ -176,6 +217,7 @@ These components are in every scene. The fields of each are in Studio, with what
 | `Particles` | A stream of particles up its Y axis, of its own values or of an `effect` of the assets |
 | `Speaker` | A sound that goes on there, and fades beyond its `radius`. The sixteen loudest are heard |
 | `Sky` | [The sky around the scene](worlds.md#the-sky), a `.sky` file or a panorama, which lights it too. Its yaw turns it, and `strength` is how bright it is. `sun` above 0 lights the game from where the image's sun is, in place of the rules' `sun()` |
+| `Weather` | [Clouds that drift, shade the ground and catch the sunset, and mist](worlds.md#the-weather) |
 | `Body` | [Solid](worlds.md#the-ground): stood on, bumped into or pushed about |
 | `Stand` | [On the ground](worlds.md#the-ground) under where it was placed |
 | `Water` | [A sea, a lake](worlds.md#water) |
@@ -183,9 +225,11 @@ These components are in every scene. The fields of each are in Studio, with what
 | `Terrain` | [Ground from a height image](worlds.md#ground-from-a-height-image) |
 | `Instance` | [Another scene, placed here](worlds.md#a-large-world) |
 | `Animator` | [A character that plays its clips](characters.md#animation) |
+| `Mind` | [A creature that behaves](story.md#how-a-creature-behaves) as a file says |
 | `Sequence` | [A path it follows](characters.md#paths) |
 | `Lens` | [A camera](characters.md#films), which sees `fov` degrees from top to bottom |
 | `Shots` | [A film](characters.md#films) cut from cameras |
+| `Sprite`, `Puppet`, `Bank`, `Tiles`, `Pool`, `Ribbon`, `Ambience` | [A painted layer of a 2D game](painting.md#what-an-entity-can-be), or the light on them |
 
 ## A game: `jacgame.game`
 
@@ -210,8 +254,13 @@ obj Wander(Rules) {
 | `arrive(stage, actors)`, `leave(stage, ids)` | When an [area](worlds.md#a-large-world) has loaded, and when it has gone |
 | `eye()` | After each step, for the camera. The picture is drawn between the last two |
 | `sun()` | For each picture: the light, a `jacgame.camera.Sun`. A bright afternoon unless you say, from behind a camera that looks along +z, so that what faces the player is lit |
+| `look()` | For each picture: [how the camera takes it](#the-look-of-the-picture), a `jacgame.deferred.Look`. Exposure, color, blur |
+| `air(scene)` | For each picture: [the clouds, the mist and the sky](worlds.md#the-weather), a `jacgame.deferred.Air`. `scene` is what the scene's `Weather` gives, and is the air unless you say |
+| `treads()` | For each picture: up to four places where something stands in the grass, each `(x, y, z, radius)`. What sways there bends away from it. The hero first |
+| `mood(scene)` | For each picture of [painted layers](painting.md#light-and-haze): the light and haze on them, a `jacgame.paints.Mood`. `scene` is what the scene's `Ambience` gives |
+| `chose(stage, name, row)` | When a button of [a screen](screens.md#what-is-pressed) is pressed or a slider moves, and when a [rule](story.md#rules-without-code), a talk or a creature says a word to the game |
 | `goal()` | For what the player is to do now, which Studio shows |
-| `hud(panel)` | For each picture. A `jacgame.hud.Panel` lies over it, `width` by `height` points of the window: `text(said, x, y, size, color, align)` writes on it in lines `size` points tall, `measure(said, size)` is the width and height that takes, `box(x, y, width, height, color)` fills a part and `canvas` takes any other shape |
+| `hud(panel)` | For each picture. A `jacgame.hud.Panel` lies over it, `width` by `height` points of the window: `text(said, x, y, size, color, align)` writes on it in lines `size` points tall, `measure(said, size)` is the width and height that takes, `box(x, y, width, height, color, round)` fills a part, with corners of the radius `round`, `picture(name, x, y, width, height, tint, turn)` shows an image of the assets, and `canvas` takes any other shape. What is drawn later lies over what was drawn before. The game's look, its bloom and its shock waves leave all of it as it is |
 
 **A rewind plays the recording again from `begin`,** so `begin` and `tick` must depend on nothing
 but the level and the input: no clock, no unseeded random number, nothing read from the page.
@@ -244,9 +293,13 @@ but the level and the input: no clock, no unseeded random number, nothing read f
 | `body(id)`, `who(body)` | The number of an entity's body, and the entity of a body |
 | `world()` | The [physics](simulation.md#simulating-rigid-bodies) of everything solid, for rays, pushes and joints |
 | `saved`, `keep(values)` | [What the last visit kept](characters.md#a-place-to-rest-and-saving), and keeping it |
+| `post_score(board, value)` | [Puts a score on a leaderboard](characters.md#leaderboards) of the game's page on exojac.app |
+| `values`, `open(name)`, `shut(name)`, `stopped()`, `chose(name)` | [What screens show](screens.md), and which are open |
+| `table(name)`, `talk(name)`, `talking()`, `mind(id)`, `hurt(id, amount, from)` | [Tables, talks and creatures](story.md) of the assets |
 | `solid(besides)` | The triangles of everything that stands in the scene, but the ids in `besides`. [Finding a way](characters.md#finding-a-way) is made of them |
 | `sound(name, at, volume, radius, pitch, room)` | Plays a sound of the assets once, at a place or, without `at`, at the listener. Silent in a replay |
 | `music(name, volume, fade)` | [The score](sound.md#a-score): goes on until another is asked for, and fades into it |
+| `halt`, `dye`, `ripple`, `rumble`, `muffle`, `happened`, `struck`, `picture` | [What makes a blow land](painting.md#making-it-hit). `halt`, `rumble` and `muffle` serve a 3D game as well |
 | `tone(pitch, to, seconds, wave, volume, after)` | Plays a note, sliding to `to`. Silent in a replay |
 
 `pad` is one step's input. `move_x` and `move_y` go from -1 to 1, from a stick or from the keys bound
@@ -307,7 +360,7 @@ graph spaces {
     space web: wasm { entry main; }
     space page: browser { entry page; }
     app isles { serve page, web; }
-    app window { run desktop; }
+    app isles_desktop { run desktop; }
 }
 ```
 
@@ -328,13 +381,38 @@ Angles here are radians. `place` and the scene file take degrees. Colours go fro
 | Made with | Its fields, with what they are unless said |
 |---|---|
 | `camera.Perspective` | `x`, `y`, `z`, `yaw=0.0`, `pitch=0.0`, `fov=1.0`, `near=0.1`, `far=1500.0`. A positive pitch looks up |
-| `camera.Sun` | `azimuth`, `elevation`, `power=6.0`, `sky=1.0`, `fill=1.0`, `red`, `green`, `blue`, `haze=0.007`, `radius=120.0`, `center_x`, `center_y`, `center_z`. Shadows reach `radius` metres around the centre |
+| `camera.Sun` | `azimuth`, `elevation`, `power=6.0`, `sky=1.0`, `fill=1.0`, `red`, `green`, `blue`, `haze=0.007`, `aerosol_depth=0.035`, `reach=400.0`, `softness=0.012`. Shadows reach `reach` metres from the camera and soften by `softness`, the sun's width in radians |
 | `objects.Coat` | `red`, `green`, `blue`, `roughness=0.65`, `metal=0.0`, `emission=0.0`, `amount=1.0`. `amount` is how much of the mesh's own colours it covers, up to 1.0 |
 | `deferred.Material` | `red`, `green`, `blue`, `roughness=0.65`, `metal=0.0`, `emission=0.0` |
 | `objects.Lamp` | `x`, `y`, `z`, `reach`, `red`, `green`, `blue`, `radius=0.1`, `shadow=False`, `aim=(0.0, -1.0, 0.0)`, `inner=0.0`, `outer=0.0`. A spotlight has an `outer` angle above 0 |
 | `particles.Emitter` | `rate=20.0`, `burst=0`, `life=1.0`, `speed=1.0`, `vary=0.25`, `spread=0.3`, `radius=0.0`, `pull=(0.0, 0.0, 0.0)`, `drag=0.0`, `size=0.1`, `sizes=[1.0]`, `color`, `shades=[]`, `alpha=1.0`, `alphas`, which fades it out, `glow=0.0`, `stretch=0.0`, `spin=0.0`, `bounce=-1.0`, `softness=0.2`, `surface=None`, `columns=1`, `lines=1` |
 | `objects.Stamp` | `surface`, `matrix`, `opacity=1.0`. The matrix places a box from -1 to 1 that is painted down its Y axis |
 | `deferred.Fog` | `distance`, `density`, `base_y=0.0`, `scale_height=10.0`, `albedo=0.9`, `anisotropy=0.55` |
+| `deferred.Look` | `exposure=1.0`, `adapt=0.0`, `bloom=0.06`, `sharpen=0.35`, `contrast=1.0`, `saturation=1.0`, `warmth=0.0`, `tint=0.0`, `vignette=0.0`, `grain=0.0`, `focus=10.0`, `aperture=0.0`, `shutter=0.0` |
+| `deferred.Air` | `clouds=0.0`, `thick=1.0`, `base=900.0`, `height=1100.0`, `breadth=5200.0`, `wind=(9.0, 4.0)`, `mist=0.0`, `level=0.0`, `settles=10.0`, `tint=(1.0, 1.0, 1.0)`, `stars=0.0`. `level` is the height the mist lies at |
+
+### The look of the picture
+
+`look()` is asked for every picture, so it can follow the play: a cave that darkens the edges, a film
+that keeps a face sharp and the hills behind it soft, a dash that smears.
+
+<!-- example: not checked: a method of a game's `Rules`, whose fields it uses -->
+```jac
+override def look -> Look {
+    if self.talking {
+        return Look(focus=self.away, aperture=0.06, vignette=0.25, warmth=0.1);
+    }
+    return Look(adapt=0.5, shutter=0.5);
+}
+```
+
+[Each field](rendering.md#the-look-of-the-picture) says what it does. `aperture` and `shutter` cost
+nothing at 0.
+
+A level draws at `quality="high"`. A settings screen sets `game.level.quality` to `"low"`, `"medium"`,
+`"high"` or `"ultra"`, and the next picture has it. With `game.level.eases = True` it goes down by itself
+while the pictures of two seconds take longer than a step of the game, and stays where they no longer do. [What each one changes](rendering.md#choosing-a-quality)
+is a table.
 
 ### Text
 

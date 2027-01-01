@@ -22,7 +22,8 @@ for emptiness, then take the item.
 
 **Find or create.** Look under a known node, and connect a new one when
 nothing is found. A connect expression is its right operand, so the new node
-comes back from the same statement.
+comes back from the same statement. The known node is the one the graph starts
+at, `net` below. For data an app keeps, it is [`root`](root.md).
 
 **Exists, count.** An empty list is false, and `len` counts.
 
@@ -33,6 +34,8 @@ whatever points at it.
 fields.
 
 ```jac
+node Network {}
+
 node User {
     has name: str;
 }
@@ -48,12 +51,12 @@ edge Wrote: User --> Post {
 
 edge Follows: User --> User {}
 
-def user(who: str) -> User {
-    found = [root --> [?:User, name == who]];
+def user(net: Network, who: str) -> User {
+    found = [net --> [?:User, name == who]];
     if found {
         return found[0];
     }
-    return root ++> User(name=who);
+    return net ++> User(name=who);
 }
 
 def author(p: Post) -> User {
@@ -61,9 +64,10 @@ def author(p: Post) -> User {
 }
 
 with entry {
-    ann = user("ann");
-    bob = user("bob");
-    print(user("ann") is ann, len([root -->][?:User]));
+    net = Network();
+    ann = user(net, "ann");
+    bob = user(net, "bob");
+    print(user(net, "ann") is ann, len([net -->][?:User]));
     hello = ann +>:Wrote(year=2024):+> Post(text="hello", likes=3);
     ann +>:Wrote(year=2025):+> Post(text="again", likes=9);
     bob +>:Follows:+> ann;

@@ -19,7 +19,7 @@ has a page of its own; this page shows how they fit.
 | edge | `edge Name: A --> B { ... }` | A directed link from one node to another, with fields of its own | [Edges](edges.md) |
 | walker | `walker Name { ... }` | An object that visits nodes, with its state in its fields | [Walkers](walkers.md) |
 | ability | `can name with T entry { ... }` | Code that runs when a walker enters or leaves a `T` | [Abilities](abilities.md) |
-| `root` | (built in) | The node every program starts with | [root](root.md) |
+| `root` | (built in) | The node an app's persistent data hangs off | [root](root.md) |
 
 ## A worked example
 
@@ -40,10 +40,6 @@ edge Blocks: Task --> Task {}
 walker OpenTasks {
     has found: list[str] = [];
 
-    can start with Root entry {
-        visit [-->];
-    }
-
     can at_project with Project entry {
         print("project", here.name);
         visit [->:Contains:->];
@@ -57,12 +53,12 @@ walker OpenTasks {
 }
 
 with entry {
-    site = root ++> Project(name="site");
+    site = Project(name="site");
     draft = site +>:Contains:+> Task(title="draft", done=True);
     review = site +>:Contains:+> Task(title="review");
     site +>:Contains:+> Task(title="publish");
     draft +>:Blocks:+> review;
-    w = root spawn OpenTasks();
+    w = site spawn OpenTasks();
     print(w.found);
     print([t.title for t in [site ->:Contains:->][?done == True]]);
     print([t.title for t in [review <-:Blocks:<-]]);
@@ -81,16 +77,15 @@ What each part does:
 1. **Declarations.** `Project` and `Task` are node types. `Contains` is an edge
    type that leads from a `Project` to a `Task`; `Blocks` leads from a `Task`
    to a `Task`.
-2. **Building the graph.** `root ++> Project(name="site")` makes a `Project`,
-   joins `root` to it with an edge of the default type, and evaluates to the
-   `Project` (a connect expression is its right operand). `site
-   +>:Contains:+> Task(...)` joins with an edge of type `Contains`. See
-   [Connecting nodes](connecting.md).
-3. **Starting a walk.** `root spawn OpenTasks()` makes a walker and runs it,
-   starting at `root`. The expression returns the walker once the walk is over.
+2. **Building the graph.** `Project(name="site")` makes the node this graph
+   starts at. `site +>:Contains:+> Task(...)` makes a `Task`, joins `site` to
+   it with an edge of type `Contains`, and evaluates to the `Task` (a connect
+   expression is its right operand). See [Connecting nodes](connecting.md).
+3. **Starting a walk.** `site spawn OpenTasks()` makes a walker and runs it,
+   starting at `site`. The expression returns the walker once the walk is over.
    See [Walkers](walkers.md).
-4. **Abilities fire by type.** The walker arrives at `root`, a `Root`, so
-   `start` runs. Inside an ability `here` is the node the walker is at and
+4. **Abilities fire by type.** The walker arrives at `site`, a `Project`, so
+   `at_project` runs. Inside an ability `here` is the node the walker is at and
    `self` is the walker. See [Abilities](abilities.md).
 5. **Moving.** `visit [-->]` queues the nodes `here` has edges to. A walker
    moves only where an ability sends it; when its queue is empty the walk
@@ -122,8 +117,9 @@ What each part does:
   walker moves on to the next node.
 - **`spawn` is a call.** It runs the whole walk before it returns, and it
   returns the walker.
-- **`root` is new in every run of a native program.** A graph is kept between
-  runs only in an app's served space. See [root](root.md).
+- **`root` is for data that persists.** In an app's served space, what is
+  connected to `root` is kept between runs. A graph a program only works on
+  starts at a node of its own, as `site` does above. See [root](root.md).
 
 ## Where to go next
 
@@ -157,6 +153,6 @@ against the reference design 0.38.3) in these ways. Each is described on the pag
 | An ability with the same name in a subclass | Replaces the base's | Both run, the base's first | [Abilities](abilities.md) |
 | `skip` | Ends the ability; the other abilities for that node still run | Ends the ability and every ability still to run for that node, the walker's and the node's | [Walker control](walker-control.md) |
 | `report` | Prints the value and adds it to the reports; a second walk starts the list again | Adds to the reports only; a second walk adds to the same list | [Walker control](walker-control.md) |
-| `root` between runs of `jac run` / a built program | The graph is kept | A new `root` each run | [root](root.md) |
+| What hangs off `root` between runs | Kept by `jac run` | Kept by an app's served space; a native program has no store | [root](root.md) |
 | `[node a -->]` | The same as `[a -->]` | Refused (E5090); write `[a -->]` | [Edge references](edge-references.md) |
-| Unary `spawn W()` | Compiles, and fails when it runs | Refused when compiled (E5090); write `root spawn W()` | [Walkers](walkers.md) |
+| Unary `spawn W()` | Compiles, and fails when it runs | Refused when compiled (E5090); write `n spawn W()` | [Walkers](walkers.md) |

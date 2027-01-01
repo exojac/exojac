@@ -1,6 +1,6 @@
 ---
 description: Functions as values - the Callable types and what fits them, calls through a function value and how they bind at run time, objects with __call__, and classes called as functions.
-keywords: Callable, function value, first-class function, callable object
+keywords: Callable, FnPointer, function pointer, function value, first-class function, callable object
 ---
 # Function values
 
@@ -16,6 +16,7 @@ stored and returned, and their type is a `Callable`. Declaring and calling funct
 | `Callable[[], None]` | A function taking nothing and returning nothing |
 | `Callable[..., int]` | A function taking any arguments and returning an `int` |
 | `Callable` | Any function; a call of it is checked as the program runs |
+| `Callable[[int], bool] & FnPointer` | A function that captures nothing; see [Function pointers](#function-pointers) |
 
 A function fits a `Callable` type when its parameters and result do:
 
@@ -126,6 +127,107 @@ def changed -> int {
     }
     replace();
     return size();  # The replacement takes a width.
+}
+```
+
+## Function pointers
+
+`Callable[[P], R] & FnPointer`, with `FnPointer` from `rust`, holds only a function that captures
+nothing: a module's function by its name, or a lambda or nested `def` written there that uses no
+variable of the code around it. It is what Rust writes `fn(P) -> R`. Any other function value is
+refused (E1001 in a variable, E1053 as an argument), a plain `Callable` among them, since its type
+does not say what it holds.
+
+- With no captures to share or to end, it is `Send`, `Sync`, `UnwindSafe` and `Copy`
+  ([Rust's marker traits](../interop/rust-modules.md)). A plain `Callable` is none of them.
+- It fits wherever the same `Callable` without `FnPointer` is wanted.
+- A `struct`'s `Callable` field is C's function pointer and captures nothing either, so it does not
+  keep the struct from being any of the four.
+- A `flow` still refuses to call one it cannot name (E1308): the type says what the function
+  captures, not which globals it changes.
+
+```jac
+import from rust { FnPointer, Send }
+
+def inc(x: int) -> int {
+    return x + 1;
+}
+
+def sent[T: Send](value: T) -> T {
+    return value;
+}
+
+with entry {
+    step: Callable[[int], int] & FnPointer = inc;
+    print(sent(step)(1));
+    step = lambda (x: int) -> int { return x * 10; };
+    print(step(4));
+}
+```
+
+```output
+2
+40
+```
+
+```jac
+# expect: E1001, E1283
+import from rust { FnPointer, Send }
+
+def sent[T: Send](value: T) -> T {
+    return value;
+}
+
+with entry {
+    more = len(input());
+    step: Callable[[int], int] & FnPointer = lambda (x: int) -> int { return x + more; };
+    held: Callable[[int], int] = lambda (x: int) -> int { return x + more; };
+    print(step(1), sent(held)(1));
+}
+```
+
+### Functions whose captures may be sent
+
+`Callable[[P], R] & Send` holds a function whose captures are each `Send`: what Rust writes
+`dyn Fn(P) -> R + Send`. `Sync`, `UnwindSafe` and `RefUnwindSafe` are written the same way, and
+several together (`& Send & Sync`). The function may capture; what it captures is checked where it
+is given the type. A captured list or obj is refused, and so is a variable that is assigned again
+while the function holds it (E1001).
+
+- It meets a bound by the traits its type names, as `T: Send`, and by no other.
+- It fits wherever the `Callable` without them is wanted. A function pointer fits every such type.
+
+```jac
+import from rust { Send, Sync }
+
+def sent[T: Send & Sync](value: T) -> T {
+    return value;
+}
+
+def scaler(by_much: int) -> Callable[[int], int] & Send & Sync {
+    return lambda (n: int) -> int { return n * by_much; };
+}
+
+with entry {
+    print(sent(scaler(3))(5));
+}
+```
+
+```output
+15
+```
+
+```jac
+# expect: E1001
+import from rust { Send }
+
+def counted(rows: list[int]) -> int {
+    held: Callable[[], int] & Send = lambda -> int { return len(rows); };
+    return held();
+}
+
+with entry {
+    print(counted([1, 2]));
 }
 ```
 
