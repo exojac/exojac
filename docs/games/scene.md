@@ -30,7 +30,7 @@ sway = 0.5
 A component is a node that extends `Component`. Its fields are what the file holds and
 what Studio shows, with each field's `sem` as its help. A field is a number, a
 Boolean, a string, a triple, a list of numbers, an `EntityRef`, or the name of an asset: a `MeshRef`, `MaterialRef`, `ImageRef`,
-`PanoramaRef`, `SoundRef`, `MovesRef` or `SceneRef`. Studio offers the names there are. For a triple that is a
+`PanoramaRef`, `SoundRef`, `MovesRef`, `SheetRef`, `PuppetRef` or `SceneRef`. Studio offers the names there are. For a triple that is a
 color, name it in `schema[Lamp](["glow"])`, and Studio shows a swatch.
 `Inspect` asks a component to check itself and `Step` advances it by one tick:
 

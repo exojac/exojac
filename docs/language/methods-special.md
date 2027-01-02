@@ -117,11 +117,13 @@ with entry {
 - **`__iter__` returns an `Iterator[T]`**: write it as a generator, or
   return `self` and define `__next__`, which raises `StopIteration` at the
   end.
-- **`reversed(x)` calls `__reversed__`**, of an object held in an `any`
-  too. It does not fall back to reading the items by position: of an object
-  whose class has `__len__` and `__getitem__` and no `__reversed__`, which
-  Python reverses, it is refused (E1053, `reversed() expects a sequence or
-  an object with __reversed__`).
+- **`reversed(x)` calls `__reversed__` and is what it returns**: an
+  `Iterator[T]`, or an object of a class that steps itself, whose other
+  methods can then be called (`reversed(cursor).next()`). An object held in
+  an `any` is asked too. It does not fall back to reading the items by
+  position: of an object whose class has `__len__` and `__getitem__` and no
+  `__reversed__`, which Python reverses, it is refused (E1053, `reversed()
+  expects a sequence or an object with __reversed__`).
 - **A comparison or `__eq__` may return an object** rather than a `bool`; its
   truth is then that object's `__bool__`. An `__eq__` declared `-> any` may
   return `NotImplemented`, and `==` is then `False`.
@@ -144,7 +146,8 @@ with entry {
 - **`__getattr__` is asked only for names the class does not declare**, and
   `__setattr__` likewise for assignments.
 - **`__del__` runs when the object's last reference goes**, not at the end
-  of a scope, and once for an object; see [Memory](memory.md).
+  of a scope, and once for an object; see [Memory](memory.md). A struct, which
+  is copied where it goes, cannot declare one (E1577).
 - **Names with two leading underscores are ordinary names.** `has __coins:
   int;` and `def __count` are reached as `x.__coins` and `x.__count()` from
   anywhere; there is no name mangling.

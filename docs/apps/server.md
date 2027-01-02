@@ -1048,14 +1048,19 @@ or `JAC_TRANSPORT_ORIGINS` where the program runs.
 | `Content-Length` that is not a number, or is negative | 400 |
 | `Transfer-Encoding` other than `chunked` | 501 |
 | A first line that is not HTTP | 400 |
-| Open connections with a request still to come | 512; past that the one open longest is closed |
-| Time to send a request | 60 seconds |
+| Open connections with a request still to come | 512; past that the one idle longest is closed |
+| Time to send a request | 60 seconds from its first byte |
+| Time a connection stays open with no request | 120 seconds |
 | A stream's silence | 15 seconds, then the comment `: still here` |
 | A call not yet answered | Each 15 seconds, an interim reply (`HTTP/1.1 100 Continue`), which a client passes over: its caller waits as long as the call takes, and gives up only on a server that says nothing. A client that asked with HTTP/1.0 is sent none |
 
-Each reply closes its connection. Nothing a client sends ends the server: a request it will not
-read is answered with the status that says why, idle connections past the 512 it keeps are closed
-while it goes on answering, and its memory does not grow with the calls it serves.
+A connection stays open after a reply, for the client's next request. It is closed after a reply to
+HTTP/1.0 or to a request with `Connection: close`, at the end of a stream, and after a request the
+server will not read; each of those replies says `Connection: close`.
+
+Nothing a client sends ends the server: a request it will not read is answered with the status that
+says why, idle connections past the 512 it keeps are closed while it goes on answering, and its
+memory does not grow with the calls it serves.
 
 For TLS, compression and many connections at once, put the server behind a reverse proxy.
 

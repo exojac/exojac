@@ -198,6 +198,28 @@ Division and powers follow Python's rules:
 | `2 ** -1` | `0.5`: a negative literal exponent makes a `float` |
 | `2 ** n` for an int `n` that turns out negative | raises `ValueError`: convert the base with `float()` |
 
+### Division toward zero
+
+The builtin `trunc_div(a, b)` rounds the quotient toward zero, as C and Rust
+do, and `trunc_rem(a, b)` gives what that leaves, which has the sign of `a`
+when it is nonzero. They take any two ints, joined to one type as `//` joins
+them.
+
+```jac
+with entry {
+    print(-7 // 3, -7 % 3);
+    print(trunc_div(-7, 3), trunc_rem(-7, 3));
+}
+```
+
+```output
+-3 2
+-2 -1
+```
+
+Both raise `ZeroDivisionError` for a zero divisor. Both raise `OverflowError`
+for a type's least value and -1, whose quotient the type cannot hold.
+
 ## Mixing types
 
 An operator joins its two operands to one type, and computes and checks the

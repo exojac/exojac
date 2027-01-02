@@ -157,7 +157,7 @@ These compile in both and mean something else. Search the code for each:
 - `report x;` does not print. A second spawn of one walker adds to the same reports.
 - `a <++> b` makes two edges, one each way.
 - An ability with the same name in a sub-walker runs after the base's instead of replacing it; `skip` ends every ability still to run at that node.
-- `root` is new in every run of a built program: nothing persists between runs outside an app.
+- `root` is only for data that persists, and only an app's served space keeps it: a built program's `root` is empty at every start. Where the original uses `root` as the start of a graph it only works on, start that graph at a node of its own; where `jac run` kept the graph between runs, make the program an app or write the data to a file.
 - `[a -->]` is a `list[Node]`: read fields through `[a ->:E:->]` or a filter (E1030 otherwise).
 - An `obj` without `__eq__` compares by fields.
 

@@ -198,22 +198,17 @@ hello, node
 
 ```text
 """Where the Python tool starts: it greets Python."""
-import _jac
 
-def __jac_init__():
-    global greet
-
-    def greet(name: str) -> str:
-        return f'hello, {name}'
-    print(greet('python'))
-__dir__ = _jac.shows({'_jac', '__dir__'})
-__jac_init__()
-del __jac_init__
+def greet(name: str) -> str:
+    return f'hello, {name}'
+print(greet('python'))
 ```
 
 That is `py/main.py` for a `main.jac` whose `greet` is `def greet(name: str) -> str`: its
-docstring is the Python module's, its declarations are made where they stand in the module's code, as Python makes them, and its
-`__dir__` leaves the names the emission needs out of `dir()` of the module.
+docstring is the Python module's, and its declarations are made where they stand in the module's
+code, as Python makes them. A module whose emission needs the runtime imports it as `__jac__`, a
+name of the form Python reserves for itself, and gives a `__dir__` that leaves such names out of
+`dir()` of the module.
 
 `exojac python <dir> -m <module>` runs one module of the space as `python -m` runs it, as
 `__main__`, over the space's other modules (`-m pytest` runs a suite the space holds), and

@@ -7,3 +7,8 @@ plugin = "dom"
 [spaces.page.document]
 title = "Star Catch"
 lang = "en"
+
+[apps.starcatch]
+desktop = true
+name = "Star Catch"
+category = "games"

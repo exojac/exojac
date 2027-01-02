@@ -62,6 +62,9 @@ new one. A region may be opened in a function or in module code.
 
 Freeing a region runs the `__del__` of what it made in reverse order of
 making, then gives its memory back to the allocator.
+An `own` local made in the block still ends where its scope does, and its
+`__del__` runs there; once a name with no annotation has shared the value, or a
+field or a container has held it, the region ends it.
 
 ```jac
 obj Res {
@@ -288,7 +291,18 @@ A handle is an owner like any other (see [Ownership](ownership.md)):
   Region)`), which frees the region and what it holds when the task is
   done;
 - frozen with `imm`: a frozen region may be read by a task, and is freed
-  when the frozen handle goes.
+  when the frozen handle goes. The handle is lent to a task it is given to
+  (`k = flow total(fr)`), so it goes after the task has been waited for, and
+  giving `fr` another region before that is E1303. A second name for it
+  (`fs = fr`, or `ft = fs` after that) borrows it. `return fr` from a function
+  declared `-> imm Region` gives the region to the caller, whose handle it then
+  is. Returning a borrow of it is E1306: `return fs`, or a parameter, a field
+  or a global that holds a frozen region.
+
+A region that a call gives and nothing names, as in `total(imm built())`, is
+freed at the end of the statement. A frozen region that an object's field or a
+closure keeps, or that is made in the call of a `flow` task, is not freed
+before the program ends.
 
 ## What is rejected
 

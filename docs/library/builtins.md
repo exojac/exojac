@@ -248,7 +248,10 @@ object with `__iter__`), with items typed `any`; a value that does not iterate r
 
 `sorted`, `min` and `max` compare their items with `<` (`max` with `>`), as `list.sort` does.
 Items whose type has no order are refused (E1110) unless a `key=` gives them one: objects of a
-class with neither `__lt__` nor `__gt__`, dicts, `None`s, complex numbers. Python raises
+class with neither `__lt__` nor `__gt__`, dicts, `None`s, complex numbers. A list of such items
+has no order either, nor a tuple whose first item is one, for `<` as for these four. A tuple's
+later items decide only between equal first ones, so `sorted(d.items())` takes values of any
+type; two that meet and have no order are a `TypeError` when the line runs. Python raises
 `TypeError` for these when the line runs. Sets, and an enum's int members, are not ordered by
 these four yet (E5090).
 
@@ -291,7 +294,7 @@ True True 5
 | `id(x)` | An int that identifies the object while it lives | |
 | `hash(x)` | The hash of a number, str, bytes, tuple, `None`, or an object with `__hash__` | A str's or bytes' hash is the same in every run (CPython seeds it per process). A list, dict or set is refused (E1180). Numbers and tuples hash as in CPython: see below |
 | `getattr(o, name)`, `getattr(o, name, default)` | The attribute `name` of `o`; `default`, or `AttributeError`, when it has none. A method is returned bound to `o` (`<bound method Box.area of Box(x=10, y=4)>`); of a class, the class's own method, called with the object first. Of an optional holding `None`, the default | A literal name the class does not have, with no default, is a compile error (E1030); with a default, the object's own class is asked as the program runs, so a derived class's member is found |
-| `setattr(o, name, v)`, `hasattr(o, name)`, `delattr(o, name)` | Set, test or remove an attribute by name, through the class's `__setattr__` and `__delattr__` where it defines them. A declared field always exists, so `hasattr` of one is `True`; `hasattr(None, name)` is `False`. A name given as the program runs is deleted by the class's `__delattr__`, and raises `AttributeError` where the class defines none | `delattr` of a declared field, by its literal name, is E0083, as `del o.f` is: a field that can be empty is typed `T \| None` and given `None`. `hasattr` of a literal name the class does not have asks the object's own class as the program runs, so a derived class's member counts. In a `cpython` space too, `delattr` of a declared field by a name given as the program runs raises `AttributeError` |
+| `setattr(o, name, v)`, `hasattr(o, name)`, `delattr(o, name)` | Set, test or remove an attribute by name, through the class's `__setattr__` and `__delattr__` where it defines them. `hasattr` of a declared field is `True`, or of one a method of its class [deletes](../language/fields.md#deleting-a-field), whether it is there now; `hasattr(None, name)` is `False`. A name given as the program runs is deleted by the class's `__delattr__`, and raises `AttributeError` where the class defines none | `delattr(self, "f")` in a method is `del self.f`, and `delattr` of any other declared field, by its literal name, is E0083, as `del o.f` is. `hasattr` of a literal name the class does not have asks the object's own class as the program runs, so a derived class's member counts. In a `cpython` space too, `delattr` of a declared field by a name given as the program runs raises `AttributeError` |
 | `vars(o)` | The fields of `o` as a `dict[str, any]`, in the order they are declared: those of `o`'s class as the program runs (a subclass's fields too, whatever `o` is typed); of an object whose class declares a `__dict__` field, that field itself | The dict of fields is a copy: storing into it does not change `o` |
 | `dir(o)` | The sorted names of the fields and methods of `o`'s class as the program runs (a subclass's fields too, whatever `o` is typed); `dir(Class)` lists its methods and only the fields that have a default | `dir()` with no argument is refused (E5090) |
 | `globals()` | The module's globals as a `dict[str, any]`, with `__name__`, `__file__` and `__doc__` | The dict is for reading |
@@ -413,6 +416,7 @@ These names are builtin too, and have no Python counterpart. Each is defined on 
 |---|---|
 | `i8`, `i16`, `i32`, `i64`, `i128`, `u8`, `u16`, `u32`, `u64`, `u128`, `f32`, `f64` | Conversion to a sized number type: `u8(200)` |
 | `popcount`, `clz`, `ctz`, `bswap`, `bitrev`, `rotl`, `rotr`, `wrapping_shl` | Bit operations on ints |
+| `trunc_div`, `trunc_rem` | [Division toward zero](../language/numbers.md) |
 | `jid` | The identity of a node or an edge (of anything else E1053, or, through an `any`, `TypeError: jid() takes a node or an edge`) |
 | `take`, `swap` | Taking a value out of a place, and exchanging two places, under the ownership rules |
 | `pin`, `addressof` | Native memory: addresses given to C |

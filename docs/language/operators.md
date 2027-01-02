@@ -17,7 +17,7 @@ right, except `**`, which groups right to left, and the comparisons, which chain
 | Operators | Meaning | Page |
 |---|---|---|
 | `lambda`, `x if c else y` | A function value; the conditional expression | [Functions](functions.md), below |
-| `flow e`, `wait e` | Start a task; wait for one | [Async](async.md) |
+| `flow e`, `flow own e`, `wait e` | Start a task; start one on a thread of its own; wait for one | [Async](async.md) |
 | `:=` | Assignment expression | [Variables](variables.md) |
 | `by` | Delegation: what answers a `by` function, and a `visit` statement's chooser. Anywhere else it is E5090 | `exojac docs by`, [visit](visit.md#visit--by) |
 | `\|>` | Forward pipe | below |
@@ -390,6 +390,19 @@ The expression `n?.next.val` means `(n?.next).val`.
 is needed. Its type is `a`'s without `None`, joined with `b`'s: an `int | None` and an `int` give
 an `int`. Unlike `or`, it keeps a value that is false but is not `None`: `0 ?? 5` is `0`, where
 `0 or 5` is `5`.
+
+A `do` block that always exits the enclosing function contributes no value
+to the result type. The other branch determines the type, including when
+the variable has no annotation. This also applies to either arm of a
+conditional expression. A block that can fall through without producing a
+value still gives E1175.
+
+```jac
+def double(x: int | None) -> int | None {
+    n = x ?? do { return None; };
+    return n * 2;
+}
+```
 
 `??` binds as `or` does, and the two group left to right: `a or b ?? c` is `(a or b) ?? c`.
 

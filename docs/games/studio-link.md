@@ -55,6 +55,27 @@ coordinates and extents `[x,y,width,height]`. A separate window uses
 positive parent handle. Each extent is at most 65535 and must be
 positive while visible. Placement works before inspection starts.
 
+`rest` with a Boolean `value` stops a native game's drawing, time and lasting sounds, or starts
+them again. It carries no `channel`, works before inspection starts, and has no reply. A resting
+game still answers the other requests. The App card sends it while an agent tests in a browser of
+its own.
+
+`size` with a `value` of `[width, height]` in pixels tells a native game that waits for its turn how
+large Studio will mirror it, so it loads at that size. It carries no `channel` and has no reply.
+
+What concerns a game's page and not the game has `page` in the place of `op`, the `channel`, and
+neither a `request` nor a reply. `Player` acts on it, and the game's own operations keep every name.
+
+* `"page": "frame"` says a frame of the page around the game has begun. While they come, the game
+  draws at each instead of at its own animation frames, which a browser holds back in another
+  origin's frame nobody has clicked in.
+* `"page": "yield"` says another build is about to take the game's place, so it stops looking for
+  files that changed, and does not share the page's thread with the one that loads.
+* `"page": "mute"` with a Boolean `value` keeps the game from being heard, or lets it be heard again.
+
+When a game is built again, Studio loads the new one beneath the one that runs, muted, and puts it
+in its place once it has answered and drawn some frames.
+
 All other requests carry a nonempty string `channel` and a positive,
 strictly increasing `request` within that channel. Start with `inspect`
 to bind the channel. Use `read` to refresh state. Browsers exchange the
@@ -85,7 +106,8 @@ has, as `Inspector` does, so that an edit of a large scene costs what it changed
 as they were and `fresh` holds the new values of others. `rows` has `entities` and `places`, each as
 `{"gone": [ids], "put": [[id, row], ...]}`, where a row whose ID Studio has replaces it and
 another goes after the row with that `id`, or first for `""`. `{"all": [...]}` replaces them all. A game that
-no longer has that reply sends the whole scene.
+no longer has that reply sends the whole scene. `state.items` may be `null` where the items are as
+they were in that reply.
 
 Optional records may be absent or JSON `null`. For example, a static mesh
 can omit `rig` or send `"rig":null`.
@@ -95,8 +117,9 @@ color in the same order. A flat finish needs only a `type`, such as
 `{"type":"Flat shaded"}`. For a physically based finish, send finite
 `roughness` and `metalness` values together to show both in Assets.
 
-* `capture` takes no argument. Return a JPEG or PNG data URL in
-  `state.capture`. When supporting `recording`, return `state.inputs`
+* `capture` takes the width in pixels Studio has use for, or nothing for the whole
+  frame. Return a JPEG or PNG data URL in
+  `state.capture`; a wider one than asked is accepted, and costs its size. When supporting `recording`, return `state.inputs`
   with one integer per recorded tick. A cinematic without player
   input can omit this track. Studio checks live captures and imported
   takes before retaining them.
@@ -121,11 +144,17 @@ color in the same order. A flat finish needs only a `type`, such as
   `reshape` works on a whole terrain: a `mode` of `rain`, `settle`, `smooth` or a paint, a `strength`, and for
   a paint the slopes and heights it goes on, `steep` and `high`. `redraw` changes an image, named in
   `entity` as `image:<name>`, by `crop`, `size` or `format`, and `weave` makes one, `name`, of a channel of
-  others: `red`, `green` and `blue` are each `{"image": ..., "channel": ...}`. An asset is edited as an entity,
-  `material:<name>` with part `Material`, and so `effect:`, `fitting:`, `mix:` and `moves:`. An operation on
+  others: `red`, `green` and `blue` are each `{"image": ..., "channel": ...}`. An asset of fields is edited as an entity,
+  `material:<name>` with part `Material`, and so `effect:`, `fitting:` and `mix:`. Any other text asset is changed by
+  `write`, with its `kind:name` in `entity` and `changes`, a list of steps, each with `at`, the path to what it changes:
+  `{"op": "set", "at": ["clip", "run", "seconds"], "value": 0.6}`. A row is found by its name or its number, counted from 0, `add` puts
+  one more in a list, `remove` takes one out, `unset` takes a key away and `move` puts a row at another number, `to`. The rest of the
+  file stays as it was written. `new` with a `kind` and `value`, or the whole `text`, makes one. `strokes` changes strokes of a
+  drawing and `frames` its frames, `pour` fills a part of it, and `bend` gives a puppet's part spots that bend. An operation on
   what a placed scene holds changes the scene, or with `only` that copy alone. `reset` gives a field of a copy back
   to its scene. An operation that makes no sense is refused like any other.
-  `save` adds `files` to the state until the next command, one for each file that changed: its `path`,
+  `text` adds `told` to the state until the next command: the `asset` its value names, `scene` or a `kind:name`, with its
+  `file` and its `text` as it stands, saved or not. `save` adds `files` to the state until the next command, one for each file that changed: its `path`,
   with its new `text` and the text it replaces in `was`, or for an image its `data` in base 64, and the
   SHA-256 digests `mark` and `was`. Studio writes them and answers with `saved` and the revision number.
   Give `Editor` a `Layout` so `places` says where each entity stands, as a
@@ -183,6 +212,9 @@ scene, `studio.look` flies to an entity, `studio.asset` opens an asset by itself
 operations on the IDs and fields in `studio.scene` with a `label` and a `why` the
 person reads as it happens,
 `studio.history` undoes, redoes or shows a revision, and `studio.save` writes the file.
+`studio.scene.unsaved` names the assets that differ from their files, and `studio.read` gives the text of one as it
+stands, in `studio.read` of the state. While the person works by hand, following is paused and the agent cannot move
+their view, but `studio.read`, `studio.edit` and `studio.save` still work: a step lands beside what the person is doing.
 `studio.take` keeps the current frame, then compares it with the edited scene at the same
 tick, so the person sees both images side by side. The raw image and input log stay
 out of the observation.

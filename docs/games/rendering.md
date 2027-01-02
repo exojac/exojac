@@ -1,6 +1,6 @@
 ---
-description: Drawing a 3D scene with jacgame's frame graph - placed objects, culling, timings, following the window, a native viewport, cooked meshes, levels of detail and streamed landscapes.
-keywords: frame graph, deferred, culling, occlusion, MeshPack, level of detail, streaming, shadows, probes, fog
+description: Drawing a 3D scene with jacgame's frame graph - placed objects, quality levels, shadows, reflections, clouds, the camera's look, timings, a native viewport, cooked meshes, levels of detail and streamed landscapes.
+keywords: frame graph, deferred, quality, culling, reflections, depth of field, motion blur, MeshPack, level of detail, streaming, shadows, probes, fog
 ---
 # Drawing with your own frame graph
 
@@ -48,34 +48,65 @@ frame. Only the rows that changed are uploaded. When `objects.outgrown` is
 set, call `gpu.restart()` and declare the passes again with `deferred`. The window and the
 device stay, and so do the compiled shaders. A `Game` does all of this.
 
-Each frame, **Placed clusters** moves the bounds of every object's clusters
-to where the object is. A cluster is up to 64 triangles. Each view then
-tests the clusters, lists the ones it sees and draws them with one indirect
-draw. A cluster drawn by one object is a *candidate*, and a scene has at most
-2,097,152 of them.
+## How a scene is drawn
 
-## Culling hidden geometry
+A mesh is stored as clusters of up to 64 triangles. Each view first counts, for every object it can see,
+the clusters whose detail the object could need at its distance. It then tests those clusters and draws
+the ones it sees with one indirect draw. An object out of sight, or too small to see, costs one row of
+the first step, so 10,000 copies of a mesh of 590,000 triangles draw in a few milliseconds.
 
-Set `occlusion=True` in `deferred` to test clusters against a
-hierarchical depth buffer. **Frustum visibility** selects candidates
-by distance, view and mesh detail. **Occluder depth** draws those candidates
-at the current pose, with the current jitter.
-**Depth 2x** through **Depth 128x** repeatedly take the farthest depth in
-each 2 × 2 region. Odd edges retain the final row and column. An empty
-pixel contributes the far plane.
+**Geometry** writes only which triangle each pixel sees, and its depth. **Surfaces** then works out each
+pixel's position, color, normal, finish and motion once, however many triangles overlapped there. Every
+later pass reads those.
 
-**Camera visibility** tests the projected bounding sphere against four
-neighboring cells at each of three scales. A cluster is rejected if the
-cells cover its entire projected extent and even the farthest sample
-lies in front of the nearest point on the sphere, allowing for depth
-precision. Near-plane crossings, oversized bounds and uncertain coverage
-stay visible. Give moving geometry bounds that include its full travel.
-Shadow casters use independent views.
+| Texture slot | Holds |
+|---|---|
+| 5 | Color, on a square-root curve in 8 bits a channel, and metal |
+| 6 | Normal and roughness |
+| 7 | Light the surface gives off, and its occlusion map |
+| 8 | Motion in UV units, previous depth and the kind of material |
+| 101 | Depth, 32 bits |
 
-This option reserves texture slots 67–74 and adds nine passes. Compare
-the clusters the two draws cover and the combined GPU times for depth, culling
-and **Geometry** with the option off and on. For an open landscape the
-extra draw can cost more than the work it removes.
+A surface's position follows from its depth and three rays of the camera, so none is stored.
+
+## Choosing a quality
+
+`deferred` takes a `Quality`. `quality(level)` makes one of `"low"`, `"medium"`, `"high"` and `"ultra"`,
+and each field can be set on its own:
+
+```jac
+import from jacgame.deferred { Clouds, deferred, quality }
+import from jacgame.objects { Objects }
+import from jacgame.probes { Probes }
+import from jacgame.render { FrameGraph }
+
+def lay(gpu: FrameGraph, objects: Objects) {
+    chosen = quality("medium");
+    chosen.lamp_shadows = 8;
+    deferred(gpu, objects, chosen, probes=Probes(), clouds=Clouds(cover=0.4));
+}
+```
+
+| Field | Is | `high` |
+|---|---|---|
+| `render_scale` | The part of the picture's width and height that is drawn; the rest is reconstructed over frames | 1.0 |
+| `shadow_size` | Texels along each side of each of the four sun maps | 2048 |
+| `sun_blockers`, `sun_taps` | Samples that find how soft a shadow is, and that soften it | 6, 10 |
+| `contact` | How far a short ray toward the sun looks for small blockers, in metres. 0 is off | 0.25 |
+| `cloud_steps` | Steps through the clouds | 40 |
+| `shade_slices`, `shade_steps` | Directions and steps of ambient occlusion | 2, 4 |
+| `lamp_samples` | The most lamps that light one pixel in a frame | 12 |
+| `lamp_shadows`, `lamp_shadow_size` | Lamps with shadows at a time, up to 42, and the size of each face | 4, 256 |
+| `mirror` | The roughness up to which a surface reflects the scene. 0 is off | 0.6 |
+| `mirror_reach` | How far a reflection looks on the screen, in metres | 80 |
+
+A `Level` has `quality="high"`. Setting it during play takes effect in the next frame.
+
+GPU time of a large outdoor level on an Apple M5 Ultra, at 2560 × 1440:
+
+| `low` | `medium` | `high` | `ultra` |
+|---|---|---|---|
+| 2.1 ms | 2.6 ms | 3.0 ms | 4.9 ms |
 
 ## Measuring a frame
 
@@ -89,10 +120,11 @@ GPU times need a device with timestamp queries. A page's browser rounds them.
 
 **Device allocations** totals the memory the frame graph has taken for
 geometry, uniforms, culling scratch, transfers and textures, with every mip
-level, array layer, depth attachment and history image. Passes of the same
-width and height share one depth attachment. Each pass clears it, and its
-contents expire at the end of that pass. To sample depth later, write it to
-a color attachment. The driver, the window's images and shader code are
+level, array layer, depth attachment and history image. Targets of the same
+width and height share one depth attachment. A target clears it, and its
+contents expire at the end of the pass, unless the target was made with
+`share="leave"`, which keeps them for one made with `share="take"`. To sample
+depth later, write it to a color attachment. The driver, the window's images and shader code are
 outside the total.
 
 If only the frame interval is high, check the display's refresh rate and,
@@ -218,8 +250,8 @@ linear base colors with `Mesh.vertex`, then connect indices with `Mesh.triangle`
 Draw one mesh with `deferred(gpu, single(mesh))`, with `single` from `jacgame.objects`,
 or [place many objects](#placing-objects). Pass `camera.parameters(gpu, sun)` to
 `gpu.frame` each frame. A camera at zero yaw looks along positive Z, with
-positive Y up. Angles are in radians. Geometry outside the sun's orthographic
-volume receives direct light without shadows.
+positive Y up. Angles are in radians. Geometry farther from the camera than
+`Sun.reach` receives direct light without shadows.
 
 To paint a mesh, put same-sized sRGB `Image` objects in `mesh.images`.
 Supply one `(u, v, layer)` triple per vertex in the flat `mesh.mapping`
@@ -252,7 +284,8 @@ The sun direction determines which part of the sky is bright.
 `Sun.aerosol_depth` controls the vertical optical depth of airborne
 particles from 0 to 2. The default is 0.035. Increase it to spread
 more light around the sun. `Sun.haze` mixes surfaces with sky color as
-distance increases. The sky uses single scattering for a ground-level observer.
+distance increases. The sky scatters light more than once around a round earth, so a
+low sun reddens it and an evening sky stays lit. The ground below the horizon fades into haze.
 The light color and power remain art controls. For a metallic mirror
 test, start with low roughness, zero bloom and no local fog.
 
@@ -267,18 +300,22 @@ Lamps belong to the scene's objects. For example,
 three values are linear red, green and blue intensities. Light falls off
 with the square of distance and fades to zero at the boundary. Set
 `radius` to limit intensity close to the source. Call `light` again with the same key to move or
-change the lamp and `dim` to remove it, then `gpu.place(objects)`. A scene holds up to 256 lamps.
+change the lamp and `dim` to remove it, then `gpu.place(objects)`. A scene holds up to 16,384 lamps
+and as many decals.
 Set `outer` for a spotlight. It is the angle in radians between `aim`, the direction the light
 points, and the edge of its beam. The light starts to fade at `inner`.
 
-The renderer divides the view into 3,456 cells and lists the lamps that reach each one, so a pixel
-is only lit by the lamps near it. Both backends include lamps in direct shading, bounced light, bloom, fog and transparent surfaces. Select **Lamps** in Studio to inspect their pass and
-**Lamps in each cell** for the pass that sorts them.
+The renderer divides the view into 3,456 cells and lists up to 64 lamps for each. Where more reach a cell
+it picks among them by strength, a new pick each frame, and makes up for the rest, so the light stays
+right on average. A pixel is lit by at most `Quality.lamp_samples` of its cell's lamps, picked by what
+each gives there. A second set of cells around the camera serves probes and reflections. So the cost
+stays level: 16,384 lamps take 1.5 ms more than 256 at 2560 × 1440 on an Apple M5 Ultra. A cell shows
+the last 64 decals that touch it. Both backends include lamps in direct shading, bounced light,
+reflections, fog and transparent surfaces. **Lamps listed** is the pass that sorts them.
 
 A lamp with `shadow=True` casts shadows in every direction while it is among the lamps that matter
-most to the camera, by reach over distance. `deferred` draws shadows for four lamps at a time.
-Change the number with `lamp_shadows`, up to 42, and the size of each square face with
-`lamp_shadow_size`, 256 pixels unless said. Each shadowed lamp costs one visibility pass and six
+most to the camera, by reach over distance. `Quality.lamp_shadows` says how many at a time, up to
+42, and `lamp_shadow_size` the size of each square face. Each shadowed lamp costs one visibility pass and six
 depth passes, which are kept from frame to frame until the lamp or a caster near it changes. Check
 their GPU time and texture memory in **Build**. Casters within the first 0.1% of
 the light’s reach along a face axis are clipped. The maps store raw face
@@ -313,7 +350,19 @@ A `Surface` with `blended=True` is drawn as glass, after the solid scene is lit.
 much of its own color covers what lies behind. Highlights and reflections of the sky stay
 bright on clear glass. Transparent surfaces need no sorting: overlapping layers are weighted by their
 distance from the camera, so the order of two layers close together is approximate. They cast no
-shadows. A surface with `cutoff` above zero drops the texels whose alpha is below it, in the picture
+shadows.
+
+A `clear` above zero makes a blended surface water. It is how many metres of it hide what lies
+under it. Water reflects what is on the screen, and the sky or the probes where nothing is. The bed
+shows through it, bent by its `waves`, and `foam` lays a moving lace of foam where it is that many metres
+deep or less, and on the crests of its waves.
+
+`grain` covers a surface with a [texture](sculpting.md#textures) that needs no UVs, `wrap` metres to a tile. A
+surface of two `layers` shows one or the other at each pixel, by the vertices' share of the second. With `steep`
+above zero the slope decides instead: the second lies where the surface faces up to that many degrees from
+level. `ragged` is how uneven the line between them is.
+
+A surface with `cutoff` above zero drops the texels whose alpha is below it, in the picture
 and in every shadow map.
 
 The renderer retains visibility results and directional and local shadow
@@ -344,53 +393,37 @@ def draw(gpu: FrameGraph, camera: Camera, sun: Sun, history: Temporal, cut: bool
 }
 ```
 
-With `deferred(gpu, mesh, render_scale=0.75)`, geometry and direct light
-use 75 percent of the display width and height. The scale is fixed when
-building the plan and defaults to 1.0. **Previous positions** runs before
-position modifiers. **Geometry** projects the current and previous vertices
-into their respective views. Slot 8 carries motion in UV units, previous
-view depth and shadow visibility. Reflections, fog, glass, water, smoke and
-sparks are drawn at that size too, each over what came before. **Resolve**
-comes after them, so that a shoreline is as smooth as a hill. It reads previous HDR
-color and depth in slot 19 and reconstructs slot 85 at display resolution.
-It checks visibility against nearby depths and clips old colors to the
-current neighborhood. Calling `camera.parameters` without a history gives
+With a `render_scale` of 0.75, everything up to **Resolve** is drawn at 75 percent
+of the display's width and height. The scale is fixed when building the plan.
+**Previous positions** runs before position modifiers. **Resolve** comes after
+reflections, fog, glass, water, smoke and sparks, so that a shoreline is as smooth
+as a hill. It reads previous HDR color and depth in slot 19 and reconstructs slot 85
+at display resolution. It checks visibility against nearby depths and holds old
+colors to the spread of the current neighborhood. Calling `camera.parameters` without a history gives
 a single unjittered view.
 
-**Sun shadows** covers the light volume. **Near shadows** follows the
-camera at four times the linear texel density. The center moves in whole
-light texels. Each pass culls its own casters, including objects off camera.
-The surface shader blends the two filtered results near the edge of the
-inner map. Set `Sun.radius` to cover the scene and `shadow_size` in
-`deferred` for the width and height of **each** map. Each stores an
-`r16f` distance and a depth attachment. For custom passes, allocate
-`span = gpu.index(vertex_count, mesh.indices)` once per mesh and use
-`indices=span` on all draws in that frame plan.
+The sun's shadows are four square maps around the camera, **Sun shadows 1** to **4**, each 3.2 times
+as wide as the one before. `Sun.reach` is how far the widest goes to each side, 400 metres unless set.
+A shadow is sharp where it touches what casts it and softens with distance, by `Sun.softness`, the
+width of the sun in radians. The two wider maps are redrawn every third and fifth frame unless the sun
+or their center moves, so a moving object's shadow far away follows in steps. `Sun.power` of zero
+draws none.
 
-For a higher density near the viewer, pass `shadow_page=1024` to
-`deferred`. This replaces the inner map with a moving window over a
-16 × 16 grid, equivalent to 16,384 texels along each axis. Nine pages
-stay resident. Each has a one-texel border for filtering. The fine
-region spans one eighth of the sun volume's width. In **Assets**, inspect
-**Page 1 visibility** and **Shadow page 1**. These numbers identify
-physical layers. Moving the window by one cell replaces one row or
-column. Unchanged pages can be reused when the light, casters, detail
-and visibility inputs are stable. Moving the sun or animating the shared
-positions invalidates the maps.
+**Sunlight** also sends a short ray toward the sun over the picture, `Quality.contact` long, for
+blockers too small for the maps. Clouds shade the ground in the same pass. For custom passes, allocate
+`span = gpu.index(vertex_count, mesh.indices)` once per mesh and use `indices=span` on all draws in
+that frame plan.
 
-Each page needs a visibility dispatch and a depth draw, adding 16 passes
-over the single inner map. Budget for the extra work in **Build**.
-The parameter is the interior size of a page, from 16 to 4096 texels.
-Use zero for the single inner map.
+**Occlusion** darkens creases and corners at half size, from the depth of the picture. It takes light
+of the sky and the probes, not of the sun and the lamps.
 
-Set `contact_length` in `deferred` to the length of a short ray toward the
-sun in world units. Zero disables contact shadows. **Contact shadows**
-checks six projected points against the visible surface positions, fading
-at the screen boundary and toward the end of the ray. It writes a single
-`r16f` mask in slot 23 at the surface resolution. **Lighting** uses the
-darker of this result and the directional shadow maps for direct sunlight.
-Use a short distance for fine details. Offscreen and hidden blockers are
-absent from this pass and long rays can miss thin objects.
+For clouds, pass `clouds=Clouds(cover=0.5)`. They have a base, a height and a size in metres, a
+`density` and a `wind`, are lit through themselves by the sun and shade the ground. They show in the
+sky when there is no panorama. In a `Level`, a [`Weather` component](worlds.md#the-weather) does this.
+
+`Camera.air` is an `Air`, read every frame: the clouds, the mist, a `tint` for the sky and `stars`. It
+replaces the clouds and the fog the passes were declared with, and may change at any time. Clouds and
+mist show only where `clouds=` and `fog=` were given.
 
 To light mist between the camera and the scene, import `Fog` from
 `jacgame.deferred` and pass `fog=Fog(distance=105.0, density=0.0038,
@@ -404,7 +437,7 @@ Use 0 for isotropic scattering. The accepted range is −0.95 to 0.95.
 adding mist or set it to zero to examine the volume alone.
 
 In **Assets**, inspect **Fog scattering** for sunlight filtered by the
-wide shadow map, light from the sky and the probes, and the lamps
+shadow maps, light from the sky and the probes, and the lamps
 that reach each cell. A shadowed lamp’s six depth
 maps say how much of a cell receives its light. Lamps add light
 without changing extinction. The camera grid has 64 depth slices spaced
@@ -417,11 +450,6 @@ Budget five passes and texture slots 75–79. At 1280 × 720, the four
 80 × 45 × 64 grids and the full-size result use about 14.1 MiB together.
 Cells span 16 surface pixels per axis, coarsened as needed to keep the
 slice stack at most 8192 rows tall.
-
-**Surface** stores linear base color and metallic weight in a half-float
-attachment. This keeps dark colors through the lighting pass, including
-emissive materials with color values below one 8-bit step. Budget 32 bytes
-per surface pixel for the four color attachments, plus depth.
 
 Light from the sky and from other surfaces needs no setting to begin with. **Sky light** sums the sky
 once a frame, so shade takes the color of the sky at that hour and goes dark at night. For light that
@@ -452,28 +480,44 @@ meshes, blended glass and foliage that is mostly holes receive bounced light but
 probes, their rays and the trees over the triangles use about 9 MB of buffers for a small scene. At
 1280 × 720 a scene of 5,000 moving spheres took 1.5 ms more on an Apple M5 Ultra.
 
-For reflections of visible objects, set `reflection_length` on `deferred`
-to a positive distance in world units. Zero leaves sky reflections alone.
-**Screen reflections** projects the reflected ray into the current view.
-It checks twelve positions along the ray and refines the first crossing
-five times. Hits replace the reflection
-of the sky and the probes with light from the surface. Misses retain it. Thin objects may fall between samples.
-Hidden objects, offscreen geometry and reflections of reflections are
-outside the scope of this pass.
+Surfaces reflect the scene up to a roughness of `Quality.mirror`. **Mirror rays** marches a ray over
+the depth of the picture. Where it leaves the picture or passes behind something, it goes on through
+the triangles the probes hold and lights what it meets by the sun with its shadows, the lamps and the
+probes. So a mirror shows what is behind the camera, if with an object's coarsest detail and average
+color. **Mirrored scene** steadies the result over nearby pixels and frames, and **Reflections** adds it. A
+surface rougher than the limit reflects the sky and the probes. Without `probes`, a ray that leaves the
+picture finds the sky.
 
-Slot 66 holds the signed reflection adjustment and receiver depth in
-`rgba16f` at the surface resolution. At 1280 × 720 this costs about 7 MiB.
-**Reflections** filters the adjustment across nearby depths according
-to material roughness, and adds it to the light before fog and glass. Use a smooth metallic
-plane with bloom off to check placement. Increase roughness to soften the
-reflected edge. Screen reflections fade out by roughness 0.52.
+## The look of the picture
 
-The deferred renderer filters linear HDR light at half, quarter, eighth
-and sixteenth resolution. `Camera.bloom` is the fraction of light spread
-by this filter before tone mapping. The default is 0.06. Set it to zero
-to inspect a material without light from adjacent pixels. The four
-intermediate targets occupy slots 13 through 16. Inspect their dimensions
-and texture offsets in **Assets**.
+`Camera.look` is a `Look`, read every frame. It may change at any time without planning the passes
+again:
+
+```jac
+import from jacgame.deferred { Camera, Look }
+
+def close_up(camera: Camera, away: float) {
+    camera.look = Look(focus=away, aperture=0.05, shutter=0.5, vignette=0.2);
+}
+```
+
+| Field | Does | Unset |
+|---|---|---|
+| `exposure` | Multiplies the light | 1.0 |
+| `adapt` | How far exposure follows the brightness of the picture, 0 to 1 | 0 |
+| `bloom` | The part of the light that spreads around bright things | 0.06 |
+| `sharpen` | Brings out fine detail | 0.35 |
+| `contrast`, `saturation` | 1 leaves them | 1.0 |
+| `warmth`, `tint` | Toward orange or blue, and magenta or green, -1 to 1 | 0 |
+| `vignette`, `grain` | Darker corners, and film grain | 0 |
+| `focus`, `aperture` | The distance that is sharp, and the width of the lens's opening, both in metres. An aperture of 0 keeps everything sharp, 0.02 is gentle and 0.1 is strong | 10, 0 |
+| `shutter` | The part of a frame the shutter is open, which is how far motion blurs. Film is 0.5 | 0 |
+
+The passes of the lens run only while `aperture` or `shutter` is above zero. A pass of your own does the
+same with `gpu.draw(..., when="name")`, which skips it while that frame value is zero. A `Game` asks
+its rules for the look with [`look`](index.md#the-look-of-the-picture).
+
+Set `bloom` to zero to inspect a material without light from adjacent pixels.
 
 To animate vertices before drawing, pass a list of `(name, count, shader)`
 tuples as `modifiers`. State how far a vertex can move from the stored mesh
@@ -499,7 +543,7 @@ where triangle order matters, including intentional depth ties.
 
 `mesh.layout()` returns the number of indices in each cluster. Without
 partitioning, the renderer groups consecutive triangles in clusters of up
-to 64. The camera and sun each test the bounds of every cluster.
+to 64.
 
 Use `jacgame.assets.cook(path, meshes)` to write a ZIP of named meshes from
 a dictionary. Names accept letters A–Z and a–z, digits, dashes and underscores.
@@ -518,7 +562,7 @@ Open a `MeshPack(path, budget=67108864)` in a loading phase. Call
 `pack.load(name)` for a shared mesh. Loading a new entry reads it
 synchronously and evicts the least recently used entries until it fits.
 The budget charges the larger of the inflated entry and the decoded
-payload, including the 40-byte header, 32 bytes per adaptive detail range,
+payload, including the 40-byte header, the adaptive detail ranges,
 48 bytes per static vertex or 80 per skinned vertex, four bytes per index
 and one byte per cluster. Skinned meshes add four unsigned 32-bit joint IDs
 and four normalized float32 weights to each vertex. A textured mesh adds
@@ -546,18 +590,18 @@ subsequent snapshots.
 ### Selecting detail on the GPU
 
 Use `partition(mesh, max_error=1.5)` on a static mesh to build adaptive
-geometry. The limit is in world units. The simplifier groups nearby
-clusters, keeps patch borders fixed and estimates the error of progressively
-simpler triangle sets using positions, normals, UVs and material data. Levels
+geometry. The limit is in world units. Nearby clusters are grouped, simplified together
+and split again, level after level, until a whole mesh is a few triangles. The border of a
+group is kept as it is, and the next level groups across it, so no gap opens and no border
+stays dense. The error of each level counts positions, normals, UVs and material data. Levels
 reuse the same vertices. All their indices occupy memory. Use the default
 `max_error=0.0` to build clusters at the original detail only.
 
-Both shadow views and the camera choose detail independently for each
-patch using the same lens, distance to the patch bound and output height.
-`Camera.detail_pixels` defaults to one pixel. Reduce it for finer detail.
-The estimate describes the source geometry. Use a fixed topology for
-surfaces that deform independently of that shape. An object with a range of
-distances keeps its internal patch selection.
+Every view picks each group's detail by the error it would show at that distance.
+`Camera.detail_pixels` is how large an error may be, half a pixel unless set. Reduce it for
+finer detail. A shadow map picks from a camera position rounded to its own grid, so that it can
+be kept from frame to frame. Use a fixed topology for surfaces that deform independently of that
+shape. An object with a range of distances keeps its internal selection.
 
 Cook meshes again after moving to an exojac that reports an unsupported cooked mesh format. **Assets** reports
 stored triangles and the counts at the two extremes of patch selection.
@@ -568,7 +612,8 @@ order of increasing camera distance. Start at zero. For example,
 `objects.levels("Grove", pivot, [(0.0, trees), (48.0, silhouettes)])`
 adds both and returns their keys, `Grove:0` and `Grove:1`.
 The camera and sun passes select the same level by squared
-camera distance. Exactly at 48 metres the second level takes over.
+camera distance. Exactly at 48 metres the second level takes over in the picture, and near
+it in the shadow maps.
 The two views still test each cluster against their own frustums.
 
 Both meshes are resident. Budget for their **combined** vertex and

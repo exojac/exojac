@@ -207,7 +207,9 @@ there (E1308).
 An `Atomic` keeps its cell alive as long as the object is reachable, including
 when a cycle finalizer retains the object. Code that shares a cell with C, or lays its cells
 out itself, works on an `int` address with the atomic intrinsics. A program
-calls them by name, with no import.
+calls them by name, with no import. Nothing checks that the address is a cell's, so each but the
+two fences is written in an
+[`unsafe` block](../interop/pointers-and-native-memory.md#unsafe-code) (E1351).
 
 | Call | What it does | Gives |
 |---|---|---|
@@ -243,13 +245,17 @@ import from c {
 
 with entry {
     p = calloc(1, 8);
-    __atomic_store_i64(p, 40, 5);
-    print(__atomic_add_i64(p, 2, 5), __atomic_load_i64(p, 2));
-    print(__atomic_cas_i64(p, 42, 7, 4, 0), __atomic_cas_i64(p, 42, 9, 5, 2));
-    print(__atomic_max_i64(p, 10, 5), __atomic_xchg_i64(p, 3), __atomic_load_i64(p, 0));
-    __atomic_store_u8(p, u8(255), 5);
-    __atomic_fence(5);
-    print(__atomic_load_u8(p, 5), __atomic_load_i8(p, 5));
+    unsafe {
+        __atomic_store_i64(p, 40, 5);
+        print(__atomic_add_i64(p, 2, 5), __atomic_load_i64(p, 2));
+        print(__atomic_cas_i64(p, 42, 7, 4, 0), __atomic_cas_i64(p, 42, 9, 5, 2));
+        print(
+            __atomic_max_i64(p, 10, 5), __atomic_xchg_i64(p, 3), __atomic_load_i64(p, 0)
+        );
+        __atomic_store_u8(p, u8(255), 5);
+        __atomic_fence(5);
+        print(__atomic_load_u8(p, 5), __atomic_load_i8(p, 5));
+    }
     free(p);
 }
 ```
@@ -287,9 +293,11 @@ with entry {
     b = Atomic();
     c = Atomic[bool]();
     d = Atomic[i128]();
-    print(__atomic_load_i64(0, 3));
-    print(__atomic_cas_i64(0, 1, 2, 5, 3));
-    __atomic_store_i64(0, 1, 2);
+    unsafe {
+        print(__atomic_load_i64(0, 3));
+        print(__atomic_cas_i64(0, 1, 2, 5, 3));
+        __atomic_store_i64(0, 1, 2);
+    }
 }
 ```
 

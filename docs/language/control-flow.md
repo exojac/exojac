@@ -451,7 +451,7 @@ failed ['body', 'second', 'first']
 ## `do` blocks
 
 ```ebnf
-do_block ::= "do" (":" NAME)? "{" do_stmts "}"
+do_block ::= ("unsafe" | "do") (":" NAME)? "{" do_stmts "}"
 
 do_stmts ::= stmt* expression?
 ```
@@ -522,12 +522,16 @@ big (15) small (2)
 - **Its type** is the type of its final expression joined with that of every `break:name value`
   that leaves it, as the two branches of `a if c else b` are joined. It gives a value on every way
   it is left, or on none: one whose end can be reached, or that a `break:name;` leaves, while
-  another way gives a value, is an error (E1172). A `break` gives a value only to a `do` block
-  (E0119).
+  another way gives a value, is an error (E1172). A final `do` or `unsafe` block that gives no
+  value gives none here either, so `do:out { unsafe { .. break:out; .. } }` is on none. A `break`
+  gives a value only to a `do` block (E0119).
 - **Where a statement starts with a `do` block, the block is the whole statement**, and it takes no
   `;`, as `if` takes none. To go on with an expression from it, parenthesize it. The one exception
   is a `do` block that stands last in a `do` block, with nothing after it: like any expression
   there, it is that block's final expression, so `do { do { 1 } }` is 1.
+- **An `unsafe` block is a `do` block** that may hold what nothing checks
+  ([Unsafe code](../interop/pointers-and-native-memory.md#unsafe-code)): `unsafe { p[0] }` gives a
+  value, `unsafe:found { ... }` is left by `break:found`.
 - **`do` is a word only where an expression starts with `do {` or `do:name {`**: elsewhere it is an
   ordinary name.
 - **Some places hold no block.** A `do` block among a generator expression's items leaves none of

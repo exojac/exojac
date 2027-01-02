@@ -1,6 +1,6 @@
 ---
 name: using-python-packages
-description: Use when a native Jac program needs a PyPI package (numpy, tabulate, requests...) or a CPython standard-library module exojac has no native version of (pickle, ast, tokenize...) - exojac install --pypi, importing, converting Python values, catching Python exceptions, and building the program.
+description: Use when Jac code needs a PyPI package (numpy, tabulate, requests...) or a CPython standard-library module exojac has no native version of (pickle, ast, tokenize...) - exojac install --pypi, importing, converting Python values, catching Python exceptions, and building the program.
 ---
 # Using Python packages
 
@@ -11,8 +11,11 @@ standard library that the native library lacks.
 
 - Load `writing-jac` first.
 - Translating Python source into Jac is `porting-from-python`, not this.
-- Code whose whole space runs on CPython (a `cpython` space of an app, with the project's own
-  `.py` files) is `exojac docs interop/python-modules` and `building-an-app`.
+- **A program that is mostly calls to Python,** such as one that paints or measures with NumPy,
+  is still Jac: put it in [a `cpython` space](#a-program-that-lives-in-numpy).
+- A space with `.py` files of the project's own is `exojac docs interop/python-modules`.
+
+**Needing a Python package is no reason to write Python.** The code that calls it is Jac.
 
 ## Before you start
 
@@ -129,6 +132,52 @@ exojac run cli                      # build the app, then run it
    `.jac/venv/bin/python -c 'import tabulate'`. Avoid `exojac python` for that for now: it does
    not see the project's packages yet.
 
+## A program that lives in NumPy
+
+In a native program each value that crosses to Python and back is converted. A program whose work
+is all NumPy's belongs in a `cpython` space: its Jac is checked as any is, and runs on Python
+itself, so an array stays Python's from one line to the next. It is a project with an app:
+
+<!-- example: not checked: an archwire is one file of a project -->
+```jac
+graph spaces {
+    space tools: cpython { entry main; }
+
+    app art { run tools; }
+}
+```
+
+<!-- example: not checked: needs numpy and pillow installed in the project's .jac/venv -->
+```jac
+"""Paints a soft light: `exojac run art -- glow.png`."""
+import sys;
+import numpy as np;
+import from PIL { Image }
+
+def light(n: int) -> np.ndarray;
+
+impl light(n: int) -> np.ndarray {
+    (y, x) = np.mgrid[0:n, 0:n] / n - 0.5;
+    return (np.exp(-(x * x + y * y) * 12.0) * 255.0).astype(np.uint8);
+}
+
+with entry:__main__ {
+    Image.fromarray(light(256)).save(sys.argv[1]);
+}
+```
+
+```sh
+exojac install --pypi numpy pillow
+exojac run art -- glow.png
+```
+
+- **Give one program one entry.** Where Python would have a script for each task, write a module
+  for each and a `main` that runs the one it is asked for. The space holds what `main` reaches.
+- **A local bound first to an int is an int.** `x = 4;` and later `x = x + r.uniform(0, 1);`
+  passes `check`, because what NumPy returns could be an int, and is a `TypeError` as it runs.
+  Write `x = 4.0;` or declare `x: float;`. A list that will take arrays is `pts: list[any] = [];`.
+- **Seeds give what they give in Python,** since it is the same NumPy.
+
 ## What a correct result looks like
 
 - `exojac check main.jac` prints nothing; the program prints what the example's output shows.
@@ -163,6 +212,7 @@ with entry {
 | E5143 | A submodule the native package lacks (`json.tool`) | `importlib.import_module("json.tool")` |
 | E2191 | A class deriving from a Python class and something else | Derive from the Python class alone |
 | `TypeError: expected int, found Decimal` at run time | A Python value that is not the Jac type wanted | Convert explicitly (`int`, `str`) |
+| `TypeError: expected int, found float` at run time, where a local is set again | The local was first bound to an int | Bind it to a float first (`x = 0.0;`), or declare `x: float;` |
 
 A package with no stubs is dynamic: nothing about it is checked, and a mistake is Python's
 exception at run time.

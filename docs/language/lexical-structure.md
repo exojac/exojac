@@ -99,9 +99,10 @@ KEYWORD ::=
     | "forever" | "match" | "switch" | "case" | "default" | "try" | "except" | "finally"
     | "awaiting" | "with" | "return" | "yield" | "break" | "continue" | "raise" | "del"
     | "assert" | "skip" | "report" | "visit" | "spawn" | "entry" | "exit" | "disengage"
-    | "here" | "visitor" | "root" | "async" | "await" | "flow" | "wait" | "and" | "or"
-    | "not" | "in" | "is" | "lambda" | "own" | "lin" | "mut" | "imm" | "pub" | "priv"
-    | "prot" | "self" | "init" | "super" | "postinit" | "True" | "False" | "None"
+    | "here" | "visitor" | "root" | "async" | "unsafe" | "await" | "flow" | "wait"
+    | "and" | "or" | "not" | "in" | "is" | "lambda" | "own" | "lin" | "mut" | "imm"
+    | "pub" | "priv" | "prot" | "self" | "init" | "super" | "postinit" | "True"
+    | "False" | "None"
 ```
 
 Five points a reader coming from Python or from the reference design will not expect:
@@ -407,7 +408,7 @@ stmt ::=
 | Statement | Page |
 |---|---|
 | `expression ;` and assignment (`=`, `+=`, annotations), `del` | [Variables](variables.md) |
-| `if`, `while`, `for`, `forever`, `switch`, `break`, `continue`, `defer`, a `do` block | [Control flow](control-flow.md) |
+| `if`, `while`, `for`, `forever`, `switch`, `break`, `continue`, `defer`, a `do` or `unsafe` block | [Control flow](control-flow.md) |
 | `match` | [Pattern matching](pattern-matching.md) |
 | `def` inside a function, `return` | [Functions](functions.md) |
 | `try`, `raise`, `assert` | [Exceptions](exceptions.md) |

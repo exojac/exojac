@@ -119,7 +119,9 @@ whole value argument there (`a: Vec[N]`). Once found, the other arguments'
 types are checked against it: for `paired(a: Vec[N], b: Vec[N * 2])`,
 `paired(Vec[3](), Vec[5]())` is E1053 (`b` expects `Vec[6]`). Where it
 appears only inside arithmetic (`a: Vec[N + 1]`, `a: Vec[2 * N]`), it is not
-found: the call writes it (`tail[2](v)`), and leaving it out is E1194.
+found: the call writes it (`tail[2](v)`), and leaving it out is E1194. Where an
+instance is made without its brackets, a parameter its fields do not give is
+taken from the type wanted there (`v: Vec[3] = Vec()`).
 
 **A type's value argument is kept in a normal form** where it names a
 parameter not yet known, so `Vec[N + N]` and `Vec[2 * N]` are one type:
@@ -174,10 +176,31 @@ Each value of an archetype's parameters makes a class of its own, named as
 written: `Vec[3]` in diagnostics, in `repr` and as `type(v).__name__`.
 `Vec[3]` and `Vec[4]` are unrelated types (E1001 where one is given for the
 other), and `isinstance(v, Vec[3])` tells them apart. The name alone is no
-class: `isinstance(v, Vec)` is E1036. An archetype may have type parameters
+class: `isinstance(v, Vec)` is E1036, and so is `v: Vec` unless each parameter
+has a default. In a `case` the name alone is the subject's own instance
+(`case Vec(data)`). An [`enum` whose members hold fields](enums.md) takes value
+parameters as an `obj` or a `struct` does. An archetype may have type parameters
 beside its value parameters, and they are its instances' too. Every method is checked for
 each instance's arguments, so a `comptime assert` in a method holds of each
 instance that is made.
+
+A method declared without its body takes it from an [impl](impl.md), in the
+module or in its annex, as any archetype's does: `impl Fixed.push(v: T) -> bool { ... }`
+names the archetype alone, and `T` and `N` are the instance's in it. A
+[compile-time member](compile-time.md#compile-time-members) is worked out in
+each instance (`Fixed[str, 2].LAST` below), and the name alone has none
+(`Fixed.LAST` is E1036). A static field belongs to the archetype, so every
+instance reads and writes the one (`Fixed.made`), its default is worked out
+once, and neither its type nor its default names a parameter.
+
+A type parameter beside a value one may have a [bound](interfaces.md#interfaces-as-bounds)
+(`obj Shelf[T: Shown, comptime N: int]`). An impl conforms the archetype to an
+interface as it does any generic type: `impl Fixed(Shown) { ... }` conforms every
+instance, with `T` and `N` in scope in its methods, its compile-time members and
+the interface's own arguments (`impl Fixed(From[array[T, N]])`). One that bounds
+a type parameter restates them all, a value parameter with its type:
+`impl Fixed[T: Shown, comptime N: int](Shown)`. Each instance is checked as it is
+made.
 
 ```jac
 comptime W = 4;
@@ -195,16 +218,38 @@ obj Ring[comptime N: int] {
     }
 }
 
-obj Fixed[T, comptime N: int] {
-    has items: list[T] = [];
+obj Shown {
+    def show -> str abst;
+}
 
-    def push(v: T) -> bool {
-        if len(self.items) >= N {
-            return False;
-        }
-        self.items.append(v);
-        return True;
+obj Fixed[T, comptime N: int] {
+    static has made: int = 0;
+    has items: list[T] = [];
+    comptime LAST: int = N - 1;
+
+    def postinit {
+        Fixed.made += 1;
     }
+
+    def push(v: T) -> bool;
+}
+
+impl Fixed.push(v: T) -> bool {
+    if len(self.items) >= N {
+        return False;
+    }
+    self.items.append(v);
+    return True;
+}
+
+impl Fixed(Shown) {
+    def show -> str {
+        return f"{len(self.items)} of {N}";
+    }
+}
+
+def shown[T: Shown](x: T) -> str {
+    return x.show();
 }
 
 struct Cell[comptime N: int] {
@@ -220,7 +265,8 @@ with entry {
     print(r, isinstance(r, Ring[3]), isinstance(r, Ring[4]), type(r).__name__);
     print(Ring[W + 1]().cap(), Ring[half(10)]().cap());
     f = Fixed[str, 2]();
-    print(f.push("a"), f.push("b"), f.push("c"), f);
+    print(f.push("a"), f.push("b"), f.push("c"), f, Fixed[str, 2].LAST);
+    print(shown(f), shown(Fixed[int, 5]()), Fixed.made);
     c = Cell[3](v=2);
     d = c;
     d.v = 5;
@@ -231,7 +277,8 @@ with entry {
 ```output
 Ring[3](items=[]) True False Ring[3]
 5 5
-True True False Fixed[str, 2](items=['a', 'b'])
+True True False Fixed[str, 2](items=['a', 'b']) 1
+2 of 2 0 of 5 2
 6 15 Cell[3](v=5)
 ```
 
@@ -296,7 +343,6 @@ An archetype with value parameters:
   `edge` or `walker`;
 - has bases as any generic class has (below), and is not a base by its name
   alone (`obj Sub(Vec)`);
-- has no static fields;
 - is native code's: a `cpython`, `node`, `browser` or `hermes` space does
   not build one.
 
@@ -425,17 +471,15 @@ with entry {
 | E1163 | A value where a type parameter is (`Pair[3]`) |
 | E1194 | A value parameter that appears in the arguments' types only inside arithmetic, and the call does not write |
 | E1001 | One instance given for another (`Vec[3]` where `Vec[4]` is wanted) |
-| E1036 | An archetype with value parameters named without its arguments (`isinstance(v, Vec)`) |
+| E1036 | An archetype with value parameters named without its arguments (`isinstance(v, Vec)`, `v: Vec`) |
 | E0109 | A `comptime assert` in a body does not hold for one call's or instance's arguments |
 | E1229 | The use that asked for an instance or a call whose body fails so |
 | E1040 | A subscript after a method that has no parameter in brackets (`Box().cell[3]()`): its value, a function, is not subscriptable |
-| E5090 | An archetype with value parameters that is not an `obj` or a `struct`, has static fields, is a base by its name, or is built for a `cpython` or JavaScript space; an override of a method with value parameters |
+| E5090 | An archetype with value parameters that is not an `obj`, a `struct` or an `enum`, is a base by its name, or is built for a `cpython` or JavaScript space; an override of a method with value parameters |
 
 ```jac
-# expect: E1479, E1480, E5090 x4
-obj Counted[comptime N: int] {
-    static has made: int = 0;
-}
+# expect: E1479, E1480, E5090 x3
+obj Counted[comptime N: int] {}
 
 node Spot[comptime N: int] {
     has v: int = 0;
