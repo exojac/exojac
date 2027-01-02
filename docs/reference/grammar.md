@@ -60,13 +60,13 @@ archetype ::= decorators "async"? ("union" | "struct" | "class" | "walker" | "ed
 
 enum_decl ::= decorators "enum" access_tag NAME ("[" type_params "]")? (":" atomic_chain | "(" conformance_list ")")? ("{" (enum_member "," | module_code)* "}" | ";")
 
-test_decl ::= decorators "test" STRING* block
+test_decl ::= decorators "manual"? "test" STRING* block
 
 docstring_target ::= STRING (test_decl | enum_decl | type_alias | ability | global_vars | comptime_element | asm_template | impl_def | module_code | default_element | decorated)
 
 default_element ::= "default" (ability | global_vars | decorated)
 
-ability ::= decorators "glob"? "comptime"? "override"? "class"? "static"? "async"? ("def" | "can") access_tag (PRIVATE_NAME | NAME | "init" | "postinit")? (":" "any")? ("[" type_params "]")? (event_sig | func_signature) where_clause? (block | ("by" expression | "abst")? ";")
+ability ::= decorators "glob"? "comptime"? "override"? "class"? "static"? "async"? "unsafe"? ("def" | "can") access_tag (member_key | PRIVATE_NAME | NAME | "init" | "postinit")? (":" "any")? ("[" type_params "]")? (event_sig | func_signature) where_clause? (block | ("by" expression | "abst")? ";")
 
 global_vars ::= decorators "glob" ("*" | access_tag global_var ("," global_var)*) ";"
 
@@ -79,14 +79,14 @@ comptime_element ::=
 
 asm_template ::= "asm" access_tag NAME "(" (NAME ("," NAME)*)? ")" asm_block
 
-impl_def ::= decorators "impl" (conformed_builtin | impl_target_name ("." impl_target_name)*) ("[" type_params "]")? (func_signature | "(" conformance_list? ")" | event_sig)? ("asm" NAME asm_block | "{" ((NAME (":" pipe)? ("=" expression)? ",")* "}" | block_rest) | "by" expression ";")
+impl_def ::= decorators "impl" (conformed_builtin | impl_target_name ("." impl_target_name)*) ("[" impl_params "]")? (func_signature | "(" conformance_list? ")" | event_sig)? ("asm" NAME asm_block | "{" ((NAME (":" pipe)? ("=" expression)? ",")* "}" | block_rest) | "by" expression ";")
 
 sem_def ::= "sem" impl_target_name ("." impl_target_name)* "=" STRING+ ";"
 
 module_code ::= "with" ("entry" | "exit")? (":" NAME)? block
 
 decorated ::=
-    ("@" atomic_chain)* (archetype | ability)
+    ("@" atomic_chain)* (has_stmt | archetype | ability)
     | global_vars
     | test_decl
     | ability
@@ -136,9 +136,11 @@ atomic_chain ::= atom ("?" (("<." | "." | ".>")? attr_name | index_slice) | ("<.
 
 conformance_list ::= atomic_chain ("," atomic_chain)* ","?
 
-enum_member ::= NAME ("(" member_fields ")")? ("=" expression)?
+enum_member ::= decorators NAME ("(" member_fields ")")? ("=" expression)?
 
 block ::= "{" block_rest
+
+member_key ::= "[" expression "]"
 
 event_sig ::= "with" expression? ("entry" | "exit")
 
@@ -157,7 +159,11 @@ comptime_global ::= "comptime" access_tag global_var ("," global_var)* ";"
 asm_block ::= "{" asm_stmt* "}"
 
 conformed_builtin ::=
-    "f64"
+    "tuple"
+    | "set"
+    | "dict"
+    | "list"
+    | "f64"
     | "f32"
     | "u128"
     | "i128"
@@ -190,7 +196,11 @@ impl_target_name ::=
     | "deleter"
     | "return"
 
+impl_params ::= impl_param ("," impl_param)* ","?
+
 block_rest ::= stmts "}"
+
+has_stmt ::= decorators "static"? "has" access_tag has_var ("," has_var)* ";"?
 
 wired_name ::= ARCHWIRE_KEYWORD | NAME
 
@@ -207,8 +217,6 @@ pipe_back ::= logical_or ("<|" logical_or)*
 import_item ::= ("*" | "default" | any_word | NAME) ("as" NAME)?
 
 call_arg ::= kw_arg | ("**" | "*") expression | expression compr_clauses?
-
-has_stmt ::= "static"? "has" access_tag has_var ("," has_var)* ";"?
 
 members_if ::= "comptime"? "if" expression members_block ("elif" expression members_block)* ("else" members_block)?
 
@@ -285,7 +293,7 @@ func_params ::= (("*" | "/" | param) ("," ("*" | "/" | param))* ","?)?
 
 lambda_expr ::= "lambda" ("(" func_params ")")? ("->" expression)? ("{" expression stmts? "}" | block)
 
-concurrent ::= ("flow" | "wait") concurrent | walrus
+concurrent ::= "flow" "own"? concurrent | "wait" concurrent | walrus
 
 ownership_prefix ::= ("own" | "lin" | "imm" | "&" "mut"?)?
 
@@ -298,13 +306,15 @@ asm_stmt ::=
     | asm_use
     | any_word ("." any_word)* (asm_operand ("," asm_operand)*)? ";"
 
+impl_param ::= type_param | pipe
+
 stmts ::= stmt*
+
+has_var ::= (member_key | PRIVATE_NAME | NAME) ":" pipe (":" expression)? ("=" expression | "postinit")? ("{" accessor* "}")?
 
 logical_or ::= logical_and (("or" | "??") logical_and)*
 
 compr_clauses ::= compr_clause+
-
-has_var ::= (PRIVATE_NAME | NAME) ":" pipe (":" expression)? ("=" expression | "postinit")? ("{" accessor* "}")?
 
 members_block ::= "{" archetype_member* "}"
 
@@ -336,7 +346,7 @@ with_stmt ::= "async"? "with" with_item ("," with_item)* block
 
 defer_stmt ::= "defer" block (do_stmts | stmts)
 
-do_block ::= "do" (":" NAME)? "{" do_stmts "}"
+do_block ::= ("unsafe" | "do") (":" NAME)? "{" do_stmts "}"
 
 try_stmt ::= "try" block ("awaiting" block)? except_clause* else_stmt? ("finally" block)?
 
@@ -380,7 +390,7 @@ compare ::=
     PRIVATE_NAME "in" cast
     | cast (("==" | "!=" | "<" | ">" | "<=" | ">=" | "in" | "is" | "not in" | "is not") cast)*
 
-member_field ::= NAME ":" pipe ("=" expression)?
+member_field ::= decorators NAME ":" pipe ("=" expression)?
 
 param ::= "comptime"? ("*" | "**")? ("self" | NAME) ("as" "tuple")? (":" ownership_prefix pipe)? (("=" | ":=") expression)?
 
@@ -394,11 +404,11 @@ asm_use ::= NAME "(" (asm_operand ("," asm_operand)*)? ")" ";"
 
 asm_operand ::= ("int" | "float" | "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" | "i128" | "u128" | "f16" | "f32" | "f64" | "simd" "[" ("int" | "float" | "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" | "i128" | "u128" | "f16" | "f32" | "f64") "," INT "]")? ("[" expression (("+=" | "-=") expression)? "]" | expression)
 
+accessor ::= ("deleter" | "getter" | "setter") func_signature? (block | ";")
+
 logical_and ::= logical_not ("and" logical_not)*
 
 compr_clause ::= "async"? "for" (":"? "shared")? atomic_chain "in" pipe ("if" walrus)*
-
-accessor ::= ("deleter" | "getter" | "setter") func_signature? (block | ";")
 
 jsx_children ::= (jsx_child | JSX_TEXT)*
 
@@ -454,7 +464,7 @@ jsx_child ::=
     | "{" (stmts "}" | expression (";" stmts "}" | "}"))
     | jsx_element
 
-pattern ::= or_pattern ("as" NAME)?
+pattern ::= or_pattern ("as" place_mark NAME)?
 
 fstring ::= FSTRING_START (FSTRING_TEXT | formatted_value)* FSTRING_END
 
@@ -465,6 +475,8 @@ bitwise_or ::= bitwise_xor ("|" bitwise_xor)*
 cast_type ::= atomic_chain ("|" atomic_chain)*
 
 or_pattern ::= single_pattern ("|" single_pattern)*
+
+place_mark ::= ("&" "mut")?
 
 formatted_value ::= "{" value_or_yield CONVERSION? (":" (FSTRING_TEXT | formatted_value)*)? "}"
 
@@ -478,6 +490,7 @@ single_pattern ::=
     | mapping_pattern
     | singleton_pattern
     | literal_pattern
+    | place_pattern
     | name_pattern
     | expression
 
@@ -494,6 +507,8 @@ mapping_pattern ::= "{" (mapping_entry ("," mapping_entry)* ","?)? "}"
 singleton_pattern ::= "True" | "False" | "None"
 
 literal_pattern ::= signed_number | multistring | expression
+
+place_pattern ::= place_mark NAME
 
 name_pattern ::= (NAME pattern_attr* | KEYWORD) class_pattern?
 
@@ -533,7 +548,7 @@ spawn_expr ::= "spawn" unpack | unpack ("spawn" unpack)*
 
 unpack ::= "*" ref | ref
 
-ref ::= ("own" | "imm") referred | "&" ("mut" referred | referred) | referred
+ref ::= ("own" | "imm") referred | "&" "mut"? referred | referred
 
 referred ::= dyn_type | await_expr
 
@@ -562,9 +577,10 @@ KEYWORD ::=
     | "forever" | "match" | "switch" | "case" | "default" | "try" | "except" | "finally"
     | "awaiting" | "with" | "return" | "yield" | "break" | "continue" | "raise" | "del"
     | "assert" | "skip" | "report" | "visit" | "spawn" | "entry" | "exit" | "disengage"
-    | "here" | "visitor" | "root" | "async" | "await" | "flow" | "wait" | "and" | "or"
-    | "not" | "in" | "is" | "lambda" | "own" | "lin" | "mut" | "imm" | "pub" | "priv"
-    | "prot" | "self" | "init" | "super" | "postinit" | "True" | "False" | "None"
+    | "here" | "visitor" | "root" | "async" | "unsafe" | "await" | "flow" | "wait"
+    | "and" | "or" | "not" | "in" | "is" | "lambda" | "own" | "lin" | "mut" | "imm"
+    | "pub" | "priv" | "prot" | "self" | "init" | "super" | "postinit" | "True"
+    | "False" | "None"
 
 ARCHWIRE_KEYWORD ::=
     "layers" | "layer" | "spaces" | "space" | "app" | "run" | "serve" | "package"

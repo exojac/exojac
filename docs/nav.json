@@ -718,6 +718,10 @@
           "page": "interop/rust.md"
         },
         {
+          "title": "Blood packages",
+          "page": "interop/blood.md"
+        },
+        {
           "title": "Porting C",
           "page": "interop/port-c.md"
         },
@@ -837,6 +841,18 @@
         },
         {
           "title": "2D games",
+          "page": "games/painting.md"
+        },
+        {
+          "title": "Menus and meters",
+          "page": "games/screens.md"
+        },
+        {
+          "title": "Rules, talks and behavior",
+          "page": "games/story.md"
+        },
+        {
+          "title": "A pixel canvas",
           "page": "games/canvas.md"
         },
         {
@@ -989,7 +1005,7 @@
               "page": "reference/diagnostics/e01-1.md"
             },
             {
-              "title": "E0120 to E0183: parameters, assignments, patterns, spellings, layers, connects, defaults, defer, bit-fields, access tags and misplaced edge rules",
+              "title": "E0120 to E0184: parameters, assignments, patterns, spellings, layers, connects, defaults, defer, bit-fields, access tags, misplaced edge rules and alternatives that bind differently",
               "page": "reference/diagnostics/e01-2.md"
             },
             {
@@ -1021,11 +1037,11 @@
               "page": "reference/diagnostics/e12-2.md"
             },
             {
-              "title": "E1229-E1255: specialization, fields, tensors, reflection, C data, calls from C and defaults",
+              "title": "E1229-E1255: specialization, fields, tensors, reflection, C data, calls from C, spans and defaults",
               "page": "reference/diagnostics/e12-3.md"
             },
             {
-              "title": "E1263-E1296: archwire rules, reports, coroutines, interfaces, apps, Rust and sums",
+              "title": "E1263-E1299: archwire rules, reports, coroutines, interfaces, apps, Rust, sums, instances and spans",
               "page": "reference/diagnostics/e12-4.md"
             },
             {
@@ -1033,7 +1049,7 @@
               "page": "reference/diagnostics/e13-1.md"
             },
             {
-              "title": "E1313-E1346: parallel loops, views, borrowed places and C++ lifetimes",
+              "title": "E1313-E1348: parallel loops, views, borrowed places and C++ lifetimes",
               "page": "reference/diagnostics/e13-2.md"
             },
             {
@@ -1057,11 +1073,11 @@
               "page": "reference/diagnostics/e15-1.md"
             },
             {
-              "title": "E1540 to E1576: places, Synchronized, compile-time type functions, abilities that never run, a choice with no nodes, an undeclared import, and a C module wired whole",
+              "title": "E1540 to E1577: places, Synchronized, compile-time type functions, abilities that never run, a choice with no nodes, an undeclared import, a C module wired whole, and a struct with an end",
               "page": "reference/diagnostics/e15-2.md"
             },
             {
-              "title": "E1615 to E1655: type parameter packs, wide text, C++ and Rust templates, C++ comparisons, C++ constructors, C++ function pointers, objects lent to C, sizeof and alignof, managed places, objects found by a field, statics written through a subclass, C++ templates deduced from a function, several C++ functions written as one name, @reads functions that change something, what markup cannot hold, C's variadic arguments read as what `...` does not carry, arrays of no length where none may be, C arrays declared lists, function parameters given no function's name, @jac/mobui without react-native, const[T] outside a C++ template argument or native handle result, a C name of a C++ number type outside a template argument, a C++ class's comparison called by its function's name, and receiver access in an @interior method",
+              "title": "E1615 to E1656: type parameter packs, wide text, C++ and Rust templates, C++ comparisons, C++ constructors, C++ function pointers, objects lent to C, sizeof and alignof, managed places, objects found by a field, statics written through a subclass, C++ templates deduced from a function, several C++ functions written as one name, @reads functions that change something, what markup cannot hold, C's variadic arguments read as what `...` does not carry, arrays of no length where none may be, C arrays declared lists, function parameters given no function's name, @jac/mobui without react-native, const[T] outside a C++ template argument or native handle result, own marks inside a type, a C name of a C++ number type outside a template argument, a C++ class's comparison called by its function's name, and receiver access in an @interior method",
               "page": "reference/diagnostics/e16.md"
             },
             {
@@ -1117,7 +1133,7 @@
               "page": "reference/diagnostics/e51.md"
             },
             {
-              "title": "E5173 to E5282: host restrictions, runtime modules and crossing language boundaries",
+              "title": "E5173 to E5286: host restrictions, runtime modules and crossing language boundaries",
               "page": "reference/diagnostics/e51-2.md"
             },
             {
@@ -1131,6 +1147,10 @@
             {
               "title": "W3021 to W3058: lint rules and probable mistakes",
               "page": "reference/diagnostics/w30-2.md"
+            },
+            {
+              "title": "W4001: a size of Jac's layout that a ported function returns",
+              "page": "reference/diagnostics/w40.md"
             },
             {
               "title": "W5021: a C library the target does not have",

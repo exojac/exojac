@@ -332,8 +332,13 @@ with entry {
 }
 ```
 
-An optional second argument to `program_files` receives the number loaded and
-the total after each download. `run_program` starts the program anew each time. It returns when the
+`program_files` gives a `Map` of every path the space has, as soon as the list has come. The files
+arrive while the program runs, and one that the program opens before it is there is waited for by
+itself. A download that is cut short, or brings nothing for 20 seconds, is asked for again, five
+times in all. `await files.arrived(path)` gives the page the bytes of one file.
+
+An optional second argument to `program_files` receives the number of bytes loaded and
+the total as they arrive. `run_program` starts the program anew each time. It returns when the
 program ends and raises when the program exits with a failure or stops with an exception. A game is
 played by [`jacgame.player`](../games/index.md#in-a-page-jacgameplayer), which gives its program
 the page's canvas, input and sound.
@@ -492,7 +497,7 @@ function-local import still runs only when Python reaches it.
 
 An app that runs a cpython space alone is `dist/<app>/`: the launcher `dist/<app>/<app>`, and
 beside it `dist/<app>/@app/`, which holds the code (`@app/py/`, `@app/__main__.py`), CPython
-(`@app/python3.15`, with the library it is, `libneojac-python`, beside it) and its home (the standard library compressed in `@app/lib/python315.zip`,
+(`@app/python3.15`, with the library it is, `libexojac-python`, beside it) and its home (the standard library compressed in `@app/lib/python315.zip`,
 the project's packages in `@app/lib/python3.15/site-packages`). On Windows the home is laid out as
 CPython's is there: `@app/python315.zip`, and the packages in `@app/Lib/site-packages`.
 
@@ -585,7 +590,9 @@ def:pub app -> JsxElement {
 
 ## Desktop apps
 
-An app that **runs** a browser space is a desktop app: the space in a window of its own.
+An app that **runs** a browser space is a desktop app: the space in a window of its own. So is an app
+whose native program opens its own window, as a game does, once `jac.toml` says `desktop = true` for
+it ([Installing a desktop app](installing.md)). This section is about the first kind.
 
 <!-- example: not checked: an archwire is one file of a project -->
 ```jac

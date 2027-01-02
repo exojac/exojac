@@ -73,7 +73,7 @@ accidental corruption. It does not authenticate a publisher.
 | `holders/` | Each file that holds things in the store while it stands as it was: each exojac, with the digest of its file and of the code it runs, computed once per file identity; and each program built with a path into the store ([below](#what-holds-a-thing)) |
 | `projects/` | The path of each project whose commands hold things here, so a collection can tell one that is gone |
 | `kept/` | The last Rust standard library built for each target, the browser `exojac browse` drives, each agent fetched from the registry, the JDK an Android build fetched, and what the last successful run of each command run outside a project used or made |
-| `runs/` | A directory for each command running now: a lock it holds, what it has named in the store, and its scratch. It is removed as the command ends |
+| `runs/` | A directory for each command running now: a lock it holds to its end, what it has named in the store, and its scratch. It is removed as the command ends. The lock takes no descriptor, so a Python or Node program exojac runs in its own process finds none open but its own |
 | `claims/` | An empty file for each Rust crate and build script's run being made, and for each project whose wiring is being judged, which the command doing it holds a lock on ([below](#builds-running-at-once)) |
 | `collect.lock` | The lock shared by commands and held exclusively for each collection batch ([below](#builds-running-at-once)) |
 | `sweep.lock`, `next-sweep.lock` | One collector can run at a time. One automatic collection can wait its turn. |
@@ -158,7 +158,7 @@ A release is built with its runtime's units already made for its platform, and c
 | Carried | What it is |
 |---|---|
 | `lib/store/` | The units of every module of the runtime, the standard library, stdjac and the standard plugins that a program on the platform can import, each with its entry and its compiled parts ([below](#a-units-entry)), made for the platform, managed memory and the platform's baseline processor |
-| `lib/hosts/<platform>/` | CPython and Node, each as one shared library with what Jac code reaches it through (`libneojac-python`, `libneojac-node`; on Windows `neojac-python.dll` and `libnode.dll`, each with its import library). exojac loads each into its own process to be `exojac python`, `exojac node`, `exojac npm` and `exojac npx` and to do its own work with packages, and a program that uses Python or npm links the same library and has a copy beside it. The release's build links them, on every platform, so nothing is linked on your machine and a release carries none of the archives they are made of |
+| `lib/hosts/<platform>/` | CPython and Node, each as one shared library with what Jac code reaches it through (`libexojac-python`, `libexojac-node`; on Windows `exojac-python.dll` and `libnode.dll`, each with its import library). exojac loads each into its own process to be `exojac python`, `exojac node`, `exojac npm` and `exojac npx` and to do its own work with packages, and a program that uses Python or npm links the same library and has a copy beside it. The release's build links them, on every platform, so nothing is linked on your machine and a release carries none of the archives they are made of |
 | `lib/held/<package>.<space>/` | The pages a package exojac carries serves of its own (stdjac's sign-in pages), compiled to JavaScript, so an app's build compiles none of them |
 
 - **A unit of the runtime is taken as any unit is** ([below](#how-a-build-decides-what-to-make-again)): by its key, which is the [contract](#the-contract-libraries-are-built-to), the build's settings and the unit's own files, and by what it read of other units. A program's own modules are not among what a module of the runtime reads, so a program's classes, and its overrides of the runtime's methods, change none of the runtime's units, and the first build of a program makes its own units alone.
@@ -238,6 +238,8 @@ its predecessor. Concurrent publishers update this list under one action lock.
 
 A project's plan, in `.jac/build/<builder>/state/units/`, keeps the settings of its last build, the last eight entries each unit of the project was made into, and which files of each module hold only bodies.
 
+Beside the plans, `wants.json` keeps what each module of the project asked of its foreign imports: the types a Rust value is used by, the instances of a generic, the methods called by name. A check learns these only as it checks bodies, and reads the import again when it learns one it had not asked for. So the next command that loads the module, whichever it is, asks for them from the start. A module's list is replaced each time the module is checked. One that is out of date costs the import a type nobody uses, and changes nothing a program means.
+
 ### What a unit reads of another
 
 A unit's code and its analysis read other units through what they declare and decide. Each read is of one item (a function, a class, one member of a class, a global, a module, a name) and one aspect of it, and is recorded with the aspect's fingerprint. `--explain` names the aspect by its word ([below](#what---explain-says)):
@@ -284,7 +286,7 @@ The program's own unit is kept in the store as any unit is, under a key of its o
 |---|---|
 | A function's body, or a module's code (`with entry`) | The program's unit, which checks and compiles that code with the whole program's answer. The unit that holds the code stands like any other, and is taken |
 | A global whose value the answer decides: its value asks, or it is a `comptime` global whose value asks, or its value reads such a global | The program's unit, which holds the global; its module's unit only declares it. Code that folds the global's value as it compiles (a `comptime` global's) asks the whole program itself |
-| An instance of a generic function or class whose own body asks, made in a body | The program's unit, which makes the instance again from the request that every unit using it keeps in its entry: the template and what the instance is made for, by name. An instance whose body asks nothing is made where it is used, as any instance is, whichever code made it first |
+| An instance of a generic function or class whose own body asks, made in a body | The program's unit, which makes the instance again from the request that every unit using it keeps in its entry: the template and what the instance is made for, by name. An instance whose body asks nothing is made where it is used, as any instance is, whichever code made it first. A unit that gives such an instance a managed value for an `own` parameter keeps the argument's place in its entry too, so that what is wrong with the argument ([E1637](../reference/diagnostics/e16.md#e1637)) is reported at the call whether the unit was made or taken |
 | A declaration: a type (`has items: array[i32, N];`, where `comptime N: int = len(subclasses(Shape));`), a parameter's default, a decorator's argument | The unit that declares it, for its read of the answer (`subs` for `subclasses()`, `holds` for `holds()`, `noted` for `noted()`), and the units that read the declaration |
 | An `@inline` function, or an instance made for a kernel's type or for a function made in a body | The unit that makes the copy, on every build, since nothing in its entry can name the copy for the program's unit to make: `made a copy that asks the whole program and that no request can name` |
 
@@ -300,7 +302,7 @@ The asking unit reads the declaration, the summary and the body of every functio
 
 ### Waves
 
-A unit cannot be judged against a summary whose unit is being made: what it read may change. So the units are made in waves. The first wave is every unit whose key is new or whose reads moved; a unit that read a summary of a unit in that wave, and read nothing else that moved, waits; a unit to be made that imports a unit that waits is made after it. When a wave is made, each waiting unit is judged again against the summaries it made: it is taken if none of what it read moved, and is in the next wave otherwise. An edit inside a body that changes what the function can raise is so made in two waves: its own unit, then its callers' units, those whose read of it moved.
+A unit cannot be judged against a summary whose unit is being made: what it read may change. So the units are made in waves. The first wave is every unit whose key is new or whose reads moved; a unit that read a summary of a unit in that wave, and read nothing else that moved, waits; a unit to be made that imports a unit that waits is made after it. When a wave is made, each waiting unit is judged again against the summaries it made: it is taken if none of what it read moved, and is in the next wave otherwise. An edit inside a body that changes what the function can raise is so made in two waves: its own unit, then its callers' units, those whose read of it moved. A copy the compiler makes of a generic, or of an interface's default, is checked with the unit that holds it, so one a waiting unit holds waits with it.
 
 ### What makes every unit
 
@@ -309,7 +311,8 @@ A program whose analysis cannot be kept apart unit by unit is made whole: every 
 - **`--release`** of a program with no packages, or for WASI, which optimizes the whole program ([build](build.md#--release)). With packages, the modules of each library are one unit, taken or made as any unit is;
 - **a memory contract** judged over the whole program: `--memory nogc`, or `jac.toml`'s `[memory] enforce` ([Memory](../language/memory.md));
 - **a program not built apart**: a bare program, or one for UEFI;
-- **a space that is not native** (wasm, JavaScript, CPython), so `exojac emit-js` and `emit-py` make every unit of the space they write;
+- **a space for wasm or CPython**, so `exojac emit-py` makes every unit of the space it writes;
+- **what `exojac emit-js` writes for Node**. A check of a space that runs on Node is by unit, and so are a check and a build of one that runs in a browser;
 - **`--emit-ir`**, which writes the whole program's IR.
 
 ### Check, build and the editor

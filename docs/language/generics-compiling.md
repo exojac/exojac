@@ -22,7 +22,8 @@ How a generic declaration compiles is the compiler's choice:
   numbers' operators, are then called directly), by several bounds, by
   `Iterable[E]` or by a type its argument fits; a body that calls another
   function copied so; a body that takes, makes or gives a class that is made
-  for each type (`Shelf[T]` where a `Shelf` holds a `list[T]`); a body that
+  for each type (`Shelf[T]` where a `Shelf` holds a `list[T]`, or a Rust
+  generic such as `Vec[T]`); a body that
   reflects on `T` (below); and a body with
   [value parameters](comptime-parameters.md). A copied function may call
   itself.
@@ -41,8 +42,8 @@ The compiler checks the function for each type a call gives. This also
 applies to a generic struct's methods on native and WebAssembly targets.
 For a struct that carries no borrows, `saved: T = slot;` copies the old
 value and `slot = item;` writes through the loan. The caller must lend
-writable storage. A scalar cannot be lent this way (E1330), and a shared
-borrow cannot supply a mutable one (E1331).
+writable storage, of a number or a `str` as of a struct. A shared borrow
+cannot supply a mutable one (E1331).
 
 A pointer to a type parameter, `ptr[T]`, also needs the concrete type: `p[i]` steps by the
 size of a `T` and reads that many bytes. A function or a generic class that names one is copied
@@ -185,7 +186,7 @@ def filled[T](x: f32) -> T {
     return T(x);
 }
 
-def least_by[T, K: Callable[[T], any]](items: list[T], key: K = None) -> T {
+def least_by[T, K: Callable[[T], any] | None](items: list[T], key: K = None) -> T {
     best = items[0];
     comptime if K is None {
         for x in items {

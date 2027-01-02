@@ -441,14 +441,23 @@ with entry {
 ```
 
 - **Where it stands.** An impl that conforms a type stands in the module that
-  declares the type or the interface. For a concrete class and an interface
-  with one concrete class argument, the module that declares the argument
-  may also provide the impl. For example, the module that declares `Span`
-  can supply `impl Source(Into[Span])`. A type alias for a closed class
+  declares the type or the interface. For a builtin type or a concrete class
+  and an interface with one argument that is a concrete class or an enum, the
+  module that declares the argument may also provide the impl. For example, the
+  module that declares `Span` can supply `impl Source(Into[Span])` and
+  `impl int(Into[Span])`, and the one that declares `enum Side` can supply
+  `impl bool(Into[Side])`. A type alias for a closed class
   identifies that same class and confers no ownership. Annexes belong to
   their module (see [Impl blocks](impl.md)). An unrelated module gets E2108.
+  A test annex may conform any type to any interface, for the tests it holds:
+  a program that runs tests has the annex of one module, and no other program
+  has any. An operator is the type's, so only the type's module gives one,
+  in a test annex too (E2405).
   Each combination of a type, an interface and its arguments has at most
   one conformance (E2109).
+- **Its body holds members alone:** methods, compile-time members, and a
+  [`comptime if`](compile-time.md#among-declarations-and-members) that picks
+  them for the build. Anything else is E2112.
 - **Its methods belong to the conformance.** Through a bound (`[T: Shown]`)
   and through `dyn Shown` the conformance's methods run, and so they do when
   called by the interface's name, `Shown.show(x)`, which is never ambiguous.
@@ -460,11 +469,20 @@ with entry {
   type the body makes for itself (`g = Meters(); g.show()`) calls what
   `x.show()` of that type calls anywhere else. Which calls go through the
   bound is decided where the declaration is checked.
-- **Called on a value, `x.show()`,** a method the type itself declares runs.
-  Where the type has none, the method of the one conformance that gives it
+- **Called on a value, `x.show()`,** a method the type itself declares runs,
+  and so does one an [impl under a bound](generics-classes.md#methods-under-a-bound)
+  adds to it. Where the type has none, the method of the one conformance that gives it
   runs, among those the calling module sees: one standing in the type's
   module, or one standing in the interface's module where the calling module
   imports that one. Where several do, the call names the interface (E1186).
+  On a value held in an `any`, `x.show()` finds the same method by its name as
+  the program runs, wherever the conformance stands. Where several conformances
+  give it, it is an `AttributeError`, as nothing says which. A value of
+  a builtin type held in an `any` has no method of a conformance. On CPython and
+  the JavaScript hosts too, a class's attribute `show` is the method `x.show()`
+  names, and what an interface's conformance gives instead is kept under an
+  attribute of the interface's own, which its calls (`Shown.show(x)`, a call
+  through a bound or a `dyn`) read.
 - **An operator it gives is the type's.** A [special method](methods-special.md)
   the impl gives, or takes from the interface's defaults, is what `str(x)`,
   `print`, `x == y`, `len(x)`, `x[k]`, `for v in x` and the other operators
@@ -486,11 +504,13 @@ bound, `x.show()` and `Shown.show(x)`; a `dyn` of one is not built yet
 
 ### Generic types
 
-A conformance of a generic type restates the type's parameters only to bound
-them. `impl Pair(Shown) { ... }` conforms every instance of `Pair`, with the
+A conformance of a generic type says in brackets which instances of the type it
+conforms. `impl Pair(Shown) { ... }` conforms every instance of `Pair`, with the
 type's parameters in scope in its body by their names, as they are in a
 method's impl. `impl Duo[T: Shown](Shown) { ... }` conforms the instances whose
 arguments meet the bounds, and its body may use what they provide.
+`impl Dense[list[int]](Shown) { ... }` conforms
+[one instance](#one-instance-of-a-type).
 
 ```jac
 obj Shown {
@@ -578,8 +598,14 @@ with entry {
   implementation with `first()` returning `T`. For `Crate[Count]` to
   conform, `Count` must provide `FirstItem[Count]`. A `first()` returning
   `int` through `FirstItem[int]` cannot satisfy that bound.
-- **The impl restates every parameter, in order, by its own name**, and with
-  nothing but a bound: `impl Duo[U: Shown](Shown)` is W3010. A list that bounds
+- **A type with [value parameters](comptime-parameters.md#archetypes-with-value-parameters)
+  conforms so too**, and its conformance is checked in each instance the program
+  makes, as its own methods are.
+- **The impl restates every parameter, in order, by its own name**, before any
+  [input of its own](#generic-interfaces-conformed-to-at-an-argument), and with
+  nothing but a bound, or gives the argument that stands in its place:
+  `impl Duo[U: Shown](Shown)` is W3010. A value parameter is
+  restated with its type (`impl Ring[T: Shown, comptime N: int](Shown)`). A list that bounds
   none (`impl Pair[T](Shown)`) says what `impl Pair(Shown)` says, W3057, and
   `exojac fmt --fix` leaves it out.
 
@@ -610,11 +636,92 @@ with entry {
 }
 ```
 
+### One instance of a type
+
+An argument in a parameter's place conforms only the instances that have it:
+
+```jac
+obj Remapped {
+    def remap(k: int) -> str abst;
+}
+
+obj Dense[T] {
+    has held: T;
+}
+
+impl Dense[list[int]](Remapped) {
+    def remap(k: int) -> str {
+        self.held[0] += k;
+        return f"ints {self.held}";
+    }
+}
+
+impl Dense[str](Remapped) {
+    def remap(k: int) -> str {
+        return self.held * k;
+    }
+}
+
+struct Pair[T, U] {
+    has a: T,
+        b: U;
+}
+
+impl Pair[T, T](Remapped) {
+    def remap(k: int) -> str {
+        both: list[T] = [self.a, self.b];
+        return f"{both} {k}";
+    }
+}
+
+def twice[R: Remapped](r: R) -> str {
+    return r.remap(2);
+}
+
+with entry {
+    print(twice(Dense(held=[1, 2])), twice(Dense(held="ab")), twice(Pair(a=1, b=2)));
+    some: list[any] = [
+        Dense(held=[1]),
+        Dense(held=1.5),
+        Pair(a=1, b=2),
+        Pair(a=1, b="x"),
+    ];
+    print([isinstance(x, Remapped) for x in some]);
+}
+```
+
+```output
+ints [3, 2] abab [1, 2] 2
+[True, False, True, False]
+```
+
+- **Each place in the brackets is the parameter's name or an argument.** The
+  parameter's own name is the parameter, as it is in the type's body, even where
+  a type of the same name is in scope. The name of another of the type's
+  parameters, given in its own place too, is the argument that one has
+  (`Pair[T, T]`). A name of a type or of a constant, and any other type or value, is
+  an argument that must be the instance's. A name that means none of these is
+  W3010, so that a misspelled type is not taken for a parameter.
+- **The body is checked where it is declared**, with that argument in the
+  parameter's place (E1284 with the error), whether or not the program makes the
+  instance. An argument the type's own bounds refuse is E1283.
+- **An instance that does not match does not conform.** Under a bound it is E1283,
+  as a `dyn` E1001, a method of the conformance called on it is E1294, and
+  `isinstance` and a `match` pattern of the interface are false for it.
+- **Two impls of one interface may not match one instance** (E2109, at the second):
+  `impl Dense[str](Remapped)` stands beside `impl Dense[list[int]](Remapped)`, and
+  `impl Dense(Remapped)` beside neither.
+- **`impl Dense[list[int]] { ... }`, with no interface, adds methods to that
+  instance** ([Methods under a bound](generics-classes.md#methods-under-a-bound)).
+- Not built yet: a parameter inside an argument, `impl Dense[list[E]](Remapped)` for
+  the instances over any list (E2018).
+
 ### Builtin types
 
 `int`, `float`, `str`, `bool`, `bytes` and the sized numbers (`i32`, `u8`,
 `u128`, `f32`, ...) conform by an impl that stands in the interface's module,
-the value the methods' `self` and `Self` the type.
+or in that of the one class the interface is given (`impl str(Into[Input])` beside
+`Input`), the value the methods' `self` and `Self` the type.
 
 ```jac
 obj Shown {
@@ -653,6 +760,105 @@ method of that name and the calling module sees the conformance) and as
 interface that requires `def upper -> str`, is the conformance's where the impl
 gives none. A builtin value cannot be a `dyn` (E5090). A `dyn` dispatches on
 the class of the object it holds.
+
+`list`, `dict`, `set` and `tuple` conform the same way, as
+[one instance of a type](#one-instance-of-a-type) does: by what the brackets give.
+
+```jac
+obj Sink {
+    def put(self: &mut Self, n: int) abst;
+    def total -> int abst;
+}
+
+impl list[int](Sink) {
+    def put(self: &mut Self, n: int) {
+        self.append(n);
+    }
+
+    def total -> int {
+        return sum(self);
+    }
+}
+
+impl tuple[int, str](Sink) {
+    def put(self: &mut Self, n: int) {
+        made = (self[0] + n, self[1] + "+");
+        at = &mut self;
+        at = made;
+    }
+
+    def total -> int {
+        return self[0];
+    }
+}
+
+obj Told {
+    def told -> str abst;
+
+    def count(x: int) -> str {
+        return "";
+    }
+}
+
+impl int(Told) {
+    def told -> str {
+        return f"#{self}";
+    }
+}
+
+impl list[T: Told](Told) {
+    def told -> str {
+        return "[" + " ".join([x.told() for x in self]) + "]";
+    }
+
+    def count(x: int) -> str {
+        return f"told {x}";
+    }
+}
+
+impl dict[K, V: Told](Told) {
+    def told -> str {
+        return " ".join([f"{k}={v.told()}" for (k, v) in self.items()]);
+    }
+}
+
+def fill[S: Sink](to: &mut S) -> int {
+    to.put(3);
+    to.put(4);
+    return to.total();
+}
+
+with entry {
+    xs = [1];
+    pair = (1, "a");
+    print(fill(&mut xs), xs, fill(&mut pair), pair);
+    print([[1], [2, 3]].told(), {"a": [4]}.told());
+    print([1, 1].count(1), Told.count([1, 1], 1));
+}
+```
+
+```output
+8 [1, 3, 4] 8 (8, 'a++')
+[[#1] [#2 #3]] a=[#4]
+2 told 1
+```
+
+- **`T` is the parameter of `list` and of `set`, `K` and `V` those of `dict`**:
+  `impl list[T](Sized)` conforms every list, `impl list[T: Told](Told)` those whose
+  items meet the bound, `impl list[int](Sink)` the lists of `int` alone. A name that
+  is neither the parameter nor a type is W3010.
+- **A tuple conforms with the type of each of its items given**,
+  `impl tuple[int, str](Sink)`. `impl tuple(Sink)` and `impl tuple[T, ...](Sink)`
+  are E5090.
+- **A method the container has is always its own.** `xs.count(1)` counts in the
+  list, whatever a conformance gives under that name. The conformance's is called
+  under a bound and as `Told.count(xs, 1)`. An impl that gives none of a required
+  name leaves the container's own to answer for it (E1282 where the two differ).
+- **The type of what the container holds must be known where the conformance is
+  used**: in a function over a `T` without a bound, `xs.told()` of a `list[T]` is
+  E1294.
+- `impl list[int] { ... }`, with no interface, is E0013: a container takes no methods
+  of its own.
 
 The same rules for [compile-time members](#compile-time-members) apply to
 builtin types. A conformance can supply a constant and a type. A generic
@@ -791,7 +997,7 @@ with entry {
 ['one', 'two']
 ```
 
-A concrete type can implement a static interface for a family of inputs.
+A type can implement a static interface for a family of inputs.
 In `impl Mark[T: Ordered](BuiltFrom[T])`, the argument to `make` determines
 `T`. The result always has type `Mark`. A bound such as `BuiltFrom[int]`
 selects this implementation because `int` satisfies `Ordered`.
@@ -824,10 +1030,56 @@ with entry {
 ready 42
 ```
 
-Each input parameter must occur in an interface argument. The implementation
-must provide its static methods directly. It cannot also define associated
-members, inherit a default method or coexist with another implementation of
-the same interface on that type.
+A generic type writes its own parameters first, in order, then the inputs, and a
+[value parameter](comptime-parameters.md) may be an input, as an array's length is. The type
+may conform for other families of inputs too, or at an argument of its own:
+
+```jac
+obj MadeOf[A] {
+    static def made_of(given: A) -> Self abst;
+}
+
+obj Bag[T] {
+    has items: list[T] = [];
+}
+
+impl Bag[T, comptime N: int](MadeOf[array[T, N]]) {
+    static def made_of(given: array[T, N]) -> Self {
+        return Bag[T](items=[x for x in given]);
+    }
+}
+
+impl Bag(MadeOf[list[T]]) {
+    static def made_of(given: list[T]) -> Self {
+        return Bag[T](items=given);
+    }
+}
+
+def bagged[C: MadeOf[array[int, 3]]](given: array[int, 3]) -> C {
+    return C.made_of(given);
+}
+
+with entry {
+    print(Bag[int].made_of(array[int, 2](1, 2)), Bag[str].made_of(["a"]));
+    print(bagged[Bag[int]](array[int, 3](3, 4, 5)));
+}
+```
+
+```output
+Bag(items=[1, 2]) Bag(items=['a'])
+Bag(items=[3, 4, 5])
+```
+
+- **The interface's arguments give each input**: a type input occurs in one, and a value
+  input is the whole of a value argument (`array[T, N]`, not `array[T, N + 1]`). One they do
+  not give is E5090.
+- **Two families of one interface may not share an argument.** `MadeOf[array[T, N]]` and
+  `MadeOf[array[U, 3]]` are a second conformance (E2109), whatever their bounds.
+- **An instance conforms where the interface's arguments are types.** No array holds a
+  `str`, so `Bag[str]` does not conform to `MadeOf[array[str, N]]`: a call that needs it is
+  E1294 or E1283, and the rest of `Bag[str]` is as it was.
+- The implementation provides static methods, each written in it: an instance method, a
+  compile-time member and an inherited default are E5090.
 
 - **A type conforms to a generic interface at several arguments, an impl for
   each** (`impl Span(Plus[Span])` beside `impl Span(Plus[float])`). An explicit
@@ -844,8 +1096,12 @@ the same interface on that type.
   bound, which names the instance (`def toward_of[C: Toward[float]](c: C)`).
   The same conformance at the same argument twice is E2109. Not built yet: a
   further argument's impl of a type that conforms in its bases (E5090), an
-  operator chosen so, `dyn` of each instance, a method read as a value, and a
-  JS or a cpython space, where a class has one attribute of a name (E5090).
+  operator chosen so, a method read as a value, and `dyn` of each instance: a
+  value whose class conforms at several arguments is refused where a `dyn` of the
+  interface is taken (E5090). Where the value's type names one conformance and
+  its class, a class below, adds another, the `dyn` finds no method of the
+  interface (AttributeError). `cpython` and JavaScript spaces take a class's or
+  a struct's conformances at several arguments as native code does.
 - **A subscript is a call of `__getitem__`, and a store through one of
   `__setitem__`**, so a type that conforms to an interface giving them at
   several arguments (`impl Ticket(Lookup[int])` beside
@@ -1387,8 +1643,8 @@ it goes is nothing but the value, as a local's is
 (`def weight(n: int)`, or `def weight(n: &Bead)`), and the interface's default
 and a function bounded by it (`def one[W: Weighed](w: W, n: &W.Node)`) take
 the value as the conformer does. A `&mut` of a type parameter or a type member
-that is a number is E1159, as any `&mut` of a number is: writing it would not
-reach the caller.
+is the caller's place whatever the type is, a number or a `str` too, so a store
+through it reaches the caller.
 
 
 #### A bound that names type members
@@ -1467,12 +1723,67 @@ with entry {
 ['n0', 'n1', 'n2'] ['A', 'B'] n7
 ```
 
+A class's, an enum's and an impl's type parameter take such a bound with the
+same meaning:
+
+- **Where the class is made**, the type given for `G` must have the member named,
+  or it is E1283; a parameter that no field gives is found from it, so
+  `Tour(g=Ring())` is a `Tour[int, Ring]`.
+- **An impl under the bound** gives its methods, or its interface, only to the
+  types it holds for. A call of such a method on another is E1294, which says the
+  bound.
+
+```jac
+obj Labeller {
+    comptime Node: type;
+    def label(n: Self.Node) -> str abst;
+}
+
+obj Ring(Labeller) {
+    comptime Node: type = int;
+
+    def label(n: int) -> str {
+        return f"n{n}";
+    }
+}
+
+obj Tour[N, G: Labeller[Node=N]] {
+    has g: G,
+        seen: list[N] = [];
+
+    def step(n: N) -> str {
+        self.seen.append(n);
+        return self.g.label(n);
+    }
+}
+
+struct Stop[N, G] {
+    has g: G,
+        at: N;
+}
+
+impl Stop[N, G: Labeller[Node=N]] {
+    def shown -> str {
+        return self.g.label(self.at);
+    }
+}
+
+with entry {
+    tour = Tour(g=Ring());
+    print(tour.step(2), tour.seen, Stop(g=Ring(), at=5).shown());
+}
+```
+
+```output
+n2 [2] n5
+```
+
 A name the interface declares no type member of is E1030, one named twice in
 a bound E0065, and two bounds of one parameter that name one member as two
 types E1053. Named members are a bound's: elsewhere, `x: Labeller[Node=int]`
 is E1052. Not built yet (E5090): a `dyn` that names them
-(`dyn Labeller[Node=int]`), and such a bound on a class's or an impl's type
-parameter.
+(`dyn Labeller[Node=int]`), and such a bound on a parameter of an impl that only
+the interface's arguments use (`impl Cell[T: Labeller[Node=int]](Turn[T])`).
 
 #### One member of two interfaces
 
@@ -1672,7 +1983,8 @@ program. A conformance written apart from its type, an `impl`, of a class, a
 struct or an enum, gives the type the conformance's methods, the
 interface's defaults among them, as the module that holds the `impl` loads,
 so a call on the value, through a bound, by the interface's name and
-through a `dyn` runs them there as natively. A builtin type's conformance
+through a `dyn` runs them there as natively. `isinstance` and a `match` pattern
+of the interface hold for its values too. A builtin type's conformance
 is built in a `cpython` space, where each call the compiler binds to it
 calls its function, and refused in a JavaScript space, where a builtin value
 is JavaScript's own (E5090).
@@ -1692,7 +2004,7 @@ the interface requires as `Self.zero()` is refused (E5090).
 | E1126 | A compile-time member's value does not fit its sized integer type |
 | E1283 | A call or a construction gives a type parameter a type that does not conform to its bound, or whose type member is another than the bound names, or a class gives a bounded type member one |
 | E1030 | A bound names a type member its interface does not declare |
-| E1294 | A method an impl gives under a bound, called on an instance whose type arguments do not meet it |
+| E1294 | A method an impl gives under a bound, called on an instance, or a container, whose type arguments do not meet it |
 | E0065 | A bound names one type member twice |
 | E1052 | Type members are named outside a type parameter's bound |
 | E1284 | A body uses what its bounds do not provide (with the error naming the use) |
@@ -1705,14 +2017,15 @@ the interface requires as `Self.zero()` is refused (E5090).
 | E1188 | A static function an interface requires, called through a `dyn` or through the interface itself |
 | E1189 | `dyn` of an interface that requires static functions alone |
 | E1293 | A call of a method that several conformances of one interface at different arguments give, which nothing decides |
-| E2108 | The module does not declare the type, the interface or an eligible sole argument |
-| E2109 | A second conformance of a type to an interface at one argument |
+| E2108 | The module does not declare the type, the interface or an eligible sole argument, and the impl is not in a test annex |
+| E2109 | A second conformance of a type to an interface at one argument, or for two families of arguments that may share one |
 | E2405 | An impl outside the type's module gives it an operator the type does not declare |
 | E2110 | An impl that names several interfaces |
 | E2112 | An impl conforming a type holds what is neither a method nor a compile-time member |
-| W3010 | An impl conforming a generic type restates its type parameters other than in order by their own names, or with more than a bound |
+| E0013 | An impl of a builtin container that names no interface |
+| W3010 | An impl conforming a generic type or a container restates its type parameters other than in order by their own names, or with more than a bound |
 | W3057 | An impl conforming a generic type restates its type parameters and bounds none of them |
-| E5090 | `dyn` of several interfaces, or of one with a compile-time member of type `type`, or one that names type members; a bound naming type members on a class's or an impl's type parameter; `dyn` of a plain enum or of a builtin value; a conformance of every type that meets a bound, of a type with compile-time value parameters, or of a builtin type in a JavaScript space |
+| E5090 | `dyn` of several interfaces, or of one with a compile-time member of type `type`, or one that names type members; a bound naming type members on a class's or an impl's type parameter; `dyn` of a plain enum, of a builtin value or of a value whose class conforms to the interface at several arguments; a conformance of every type that meets a bound, or of a tuple whose items' types are not all given, or of a builtin type in a JavaScript space |
 
 ```jac
 # expect: E1281, E1282, E1280, E1283

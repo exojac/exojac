@@ -106,7 +106,8 @@ walker:prot MyNotes {
      (`{ has since: int = 0; }`), connected with `a +>:Tagged:+> b`. `[a ->:Tagged:->]` reads
      it, `[b <-:Tagged:<-]` reads it backward, and `[edge a ->:Tagged:->]` gives the edges
      with their fields. Owning is a relationship too: a project's tasks hang off it by
-     `project +>:Holds:+> task`. Only a top node hangs off `root` with a plain `++>`.
+     `project +>:Holds:+> task`. Only a top node hangs off `root` with a plain `++>`, and only to be kept: a graph
+     built to work out one call's answer starts at a node of its own.
    - **A link between two of the app's own nodes is an edge, not an id**, also from a record
      kept in a list on a node. A record whose only job is to join two nodes, with data of its
      own (a line of an order, a day in a plan), is an edge with fields:

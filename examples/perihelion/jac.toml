@@ -7,3 +7,8 @@ plugin = "dom"
 [spaces.sky.document]
 title = "Perihelion"
 lang = "en"
+
+[apps.perihelion]
+desktop = true
+name = "Perihelion"
+category = "games"

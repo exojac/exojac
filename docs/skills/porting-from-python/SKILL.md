@@ -56,6 +56,26 @@ For a file governed by `jac.toml` and `archwire.jac`, port reads the file as the
 
 Record what the Python does before you change it: run it on inputs that exercise each path and keep the output (`python3 stock.py > py.out`). That file is the port's acceptance test.
 
+## Port a folder of scripts
+
+Scripts that share modules and use NumPy or another package port whole, into a `cpython` space:
+
+1. **Make it a project:** a `jac.toml`, its packages with `exojac install --pypi`, and an
+   `archwire.jac` that places every module and declares each import between them with `-->`. List
+   every module in the space. One it does not hold is checked as a native program, and is refused
+   with E2388 for a Python default.
+2. **Write out each `from paint import *`** as the names the module uses. A wire of every name is
+   E5090. Move any code that follows `if __name__ == "__main__":` above it (E4005).
+3. **Keep what the Python makes,** run with the packages exojac installed
+   (`.jac/venv/bin/python script.py`), and run it twice, to know that it repeats itself.
+4. `exojac port --check .` shows the plan. `exojac port .` writes the Jac.
+5. **Make one app of the scripts:** a function in each module where its `__main__` was, and a
+   `main` that calls the one it is asked for.
+6. **Then make it read as Jac.** Port keeps Python's meaning in every case, so it writes
+   `(max as any)(a, b)`, `x: any = 1;` and `dict` calls. Take the casts out, declare the fields of
+   each class, write `{"a": 1}`, and let `exojac check` say where a type is needed.
+7. **Compare every file with the Python's, byte for byte.** Delete the Python when they agree.
+
 ## Steps
 
 ### 1. Decide where each import comes from

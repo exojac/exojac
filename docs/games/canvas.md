@@ -1,8 +1,11 @@
 ---
 description: Drawing a 2D game or a display with jacgame - the canvas, sprites, text, layers, dynamic boxes and lines.
-keywords: 2D, 2D game, sprite, HUD, bitmap font
+keywords: 2D canvas, pixel art, pixels, HUD, bitmap font, shapes
 ---
-# 2D games
+# A pixel canvas
+
+A canvas is a small screen of whole pixels that a program draws on itself. For a 2D game with a scene, layers and
+characters, make [a painted one](painting.md).
 
 ## A 2D canvas
 
@@ -115,8 +118,10 @@ the first catch, miss and paddle limits.
 
 The example uses `Canvas` from `jacgame.canvas` to build triangles in logical
 pixels, starting at the top left. Positive Y goes down. Supply colors as
-`0xRRGGBBAA`, with `ff` for full opacity. Use `rect`, `circle`, `line` and
-`triangle` in drawing order. `save()` and `restore()` bracket a local
+`0xRRGGBBAA`, with `ff` for full opacity. Use `rect`, `circle`, `line`,
+`triangle` and `convex` in drawing order. `rect` takes a corner radius as `round`. `convex(points, color)` fills
+an outline without dents. Circles, round corners and convex outlines have smooth edges, and shapes that must
+meet without a seam are triangles. `save()` and `restore()` bracket a local
 `translate(x, y)`, `scale(sx, sy)` or clockwise `rotate(radians)`.
 `camera(x, y, zoom, radians)` replaces the transform and centers that world
 point.
@@ -209,7 +214,7 @@ Angles are in radians. Use `identity()` to return to world coordinates.
 On the native player call `primitives.submit(gpu, geometry)`, submit any HUD,
 then call `gpu.frame(camera.projection(gpu.width, gpu.height))`. Use
 `Perspective` from `jacgame.camera`. The deferred renderer’s `Camera` adds
-exposure, bloom and detail settings to this projection. At zero yaw and
+a look and detail settings to this projection. At zero yaw and
 pitch the camera looks along positive Z with positive Y up. Positive yaw
 turns toward positive X.
 

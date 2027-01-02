@@ -291,6 +291,12 @@ and on Windows, as CPython's does there, two TCP sockets connected over the loop
 needs OpenSSL 3 where the program runs on
 Linux (`libssl.so.3`, `libcrypto.so.3`), and carries it on macOS and Windows.
 
+Windows is installed with few root certificates, and adds each of the others when its own verifier
+first needs it. A context with the system's certificates asks Windows for an authority that is not
+there yet, so a connection that Windows itself would trust works on a new PC too. CPython's `ssl`
+reads only the ones already there, and raises `SSLCertVerificationError`. A context given its own
+authorities (`cafile`, `capath`, `cadata`) trusts those alone.
+
 On Windows a socket's error is Winsock's, as CPython's is: its `winerror` is Winsock's code, and
 its `errno` the number CPython gives that code, for most the same (`[WinError 10061] No
 connection could be made because the target machine actively refused it` has `errno` 10061,

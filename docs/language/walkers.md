@@ -103,15 +103,15 @@ True ['taxes']
 
 `spawn` binds tighter than a connect operator and looser than a call or an
 attribute. To read a field of the result, parenthesize the spawn:
-`(root spawn W()).found`. Without the parentheses, `root spawn W().found`
+`(n spawn W()).found`. Without the parentheses, `n spawn W().found`
 spawns the value of `W().found`.
 
 ## Where a walker can start
 
 | Start | Written | Notes |
 |---|---|---|
-| The root | `root spawn W()` | The walker's `with Root entry` ability runs first; see [root](root.md) |
-| Any node | `n spawn W()` | The graph need not hang off `root` |
+| Any node | `n spawn W()` | A graph starts at whichever node the program made for it |
+| The root | `root spawn W()` | For persistent data. The walker's `with Root entry` ability runs first; see [root](root.md) |
 | Each node of a list | `for n in nodes { n spawn W(); }` | `spawn` takes one node; a list is E1115 |
 | An edge | not allowed | E1115. A walker reaches an edge by `visit` ([visit](visit.md)) |
 
@@ -154,6 +154,11 @@ with entry {
 An ability may itself spawn another walker. That inner walk runs to its end,
 as any spawn does, before the ability continues; the two walkers have separate
 queues and separate state.
+
+An ability may also spawn its own walker, `n spawn self`. That too is a new walk
+with a queue of its own, which ends where it ends: a `disengage` in it stops that
+walk alone. The walk it was spawned from then goes on with what it had left to
+visit. The two share the walker's fields and its reports.
 
 An exception raised in an ability ends the walk and propagates out of the
 `spawn` expression like an exception from a call.

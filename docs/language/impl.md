@@ -1,7 +1,7 @@
 ---
 description: Declaring a function, method, ability or accessor without a body and giving the body in an impl block, in the same module or in an impl annex file; an impl whose body is the target's instructions, an asm body, one for each calling convention; what an asm body chooses and repeats as the program compiles; and asm templates, instructions with a name that an asm body expands.
 keywords: impl, impl block, .impl.jac, declaration, forward declaration, asm, asm body, assembly, instructions, calling convention, sysv, win64, aapcs, asm template, masked, zeroed, broadcast
-grammar: impl_def, conformance_list, conformed_builtin, impl_target_name, asm_block, asm_stmt, asm_if, asm_elif, asm_else, asm_for, asm_use, asm_operand, asm_template
+grammar: impl_def, impl_params, impl_param, conformance_list, conformed_builtin, impl_target_name, asm_block, asm_stmt, asm_if, asm_elif, asm_else, asm_for, asm_use, asm_operand, asm_template
 ---
 # Impl blocks
 
@@ -13,12 +13,20 @@ declarations and their docstrings in one file, the code in another.
 ## Syntax
 
 ```ebnf
-impl_def ::= decorators "impl" (conformed_builtin | impl_target_name ("." impl_target_name)*) ("[" type_params "]")? (func_signature | "(" conformance_list? ")" | event_sig)? ("asm" NAME asm_block | "{" ((NAME (":" pipe)? ("=" expression)? ",")* "}" | block_rest) | "by" expression ";")
+impl_def ::= decorators "impl" (conformed_builtin | impl_target_name ("." impl_target_name)*) ("[" impl_params "]")? (func_signature | "(" conformance_list? ")" | event_sig)? ("asm" NAME asm_block | "{" ((NAME (":" pipe)? ("=" expression)? ",")* "}" | block_rest) | "by" expression ";")
+
+impl_params ::= impl_param ("," impl_param)* ","?
+
+impl_param ::= type_param | pipe
 
 conformance_list ::= atomic_chain ("," atomic_chain)* ","?
 
 conformed_builtin ::=
-    "f64"
+    "tuple"
+    | "set"
+    | "dict"
+    | "list"
+    | "f64"
     | "f32"
     | "u128"
     | "i128"
@@ -55,7 +63,8 @@ impl_target_name ::=
 `impl_target_name` is a name, or one of the listed keywords where it names
 part of a declaration (`init`, `getter`). The same names are the path of a
 [`sem`](by-and-sem.md) declaration. `conformed_builtin` is a builtin value
-type an impl conforms to an interface, `impl int(Shown) { ... }`.
+type or a builtin container an impl conforms to an interface,
+`impl int(Shown) { ... }`, `impl list[int](Shown) { ... }`.
 
 The forms exojac compiles:
 
@@ -71,8 +80,9 @@ The forms exojac compiles:
 An impl with a base list, `impl Meters(Shown) { ... }`, conforms a type to an
 interface: see [Interfaces](interfaces.md#conforming-apart-from-the-type). Its
 body holds the methods and compile-time members the interface requires. Of a
-generic type, the brackets restate its type parameters only to bound them,
-`impl Duo[T: Shown](Shown) { ... }` (see
+generic type, the brackets restate its type parameters to bound them,
+`impl Duo[T: Shown](Shown) { ... }`, or give the arguments of the instance that
+conforms, `impl Dense[list[int]](Shown) { ... }` (see
 [Generic types](interfaces.md#generic-types)). An
 impl whose parentheses hold bare names reads as one of a function where its
 target is a function whose parameters have no types, as a `cpython` space

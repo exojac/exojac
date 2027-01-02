@@ -13,6 +13,7 @@ Use it when native Jac code calls code compiled from C, C++ or Rust. Pick the fo
 | A library already on the system (`c`, `m`, `z`, `sqlite3`) | Declarations in `import from <lib> { ... }` | No: you state its interface |
 | C or C++ source and headers | A C module: a directory with `cmodule.toml` | Yes, headers read by Clang |
 | A Rust crate | A Rust module: a directory with `Cargo.toml` | Yes, with cargo and rustc |
+| A Blood package | A Blood module: a directory with `package.blood` (experimental; `exojac docs Blood`) | Yes, with the Blood compiler it carries |
 | A `.so` / `.dylib` the project builds or vendors | `import from vendor.<name> { ... }` declarations | No |
 
 Load `writing-jac` first. A Python extension or Node addon is `using-python-packages` or
@@ -54,7 +55,7 @@ import from m {
 }
 
 def descending(a: ptr[i32], b: ptr[i32]) -> i32 {
-    return b[0] - a[0];
+    return unsafe { b[0] - a[0] };
 }
 
 with entry {
@@ -68,10 +69,12 @@ with entry {
     print(buf[:k].decode());
     nums = calloc(3, 4);
     for (i, v) in enumerate([5, 30, 10]) {
-        nums[i] = i32(v);
+        unsafe {
+            nums[i] = i32(v);
+        }
     }
     qsort(nums, 3, 4, descending);
-    view = nums.view(3);
+    view = unsafe { nums.view(3) };
     print([view[i] for i in range(len(view))]);
     free(nums);
 }
@@ -180,8 +183,9 @@ API needs no `extern "C"`: `import from std.collections { HashSet }`, and a crat
 lambda's `app: &mut App[i32]` of an `impl Fn(&mut App<S>)`) and by its instance at the call
 where none does (`o.zip[u32](p)`), a lambda for a closure, one Rust keeps included
 (`Hook.new(lambda (x: int) -> int { return x + 1; })`), a
-slice of numbers as `Slice[u32]` (`import from rust { Slice }`, `v.as_slice().sub(a, b)`,
-`bytes(s)` of a `Slice[u8]`), a slice's methods on a `Vec` (`v.sort()`, `v.contains(&x)`), an
+slice as a span, whoever holds it (`v.as_slice()` of a `Vec[u32]` and `&xs[:]` of a list are both a
+`&span[u32]`; `&s[a:b]`, `bytes(s)` of a `&span[u8]`, which a crate's `&[u8]` parameter needs; with
+Rust's checked operations in `rust.slices`: `slice_part(s, a, b)`, `slice_item(s, i)`), a slice's methods on a `Vec` (`v.sort()`, `v.contains(&x)`), an
 iterator stepped by `next()`, a panic as `RustPanic` (`import from rust { RustPanic }`). A value
 whose drop runs code is dropped where an `own` local's scope ends; a local or a field with no
 ownership annotation holds one as a managed place, from which no `own` binding takes it (E1637). A call that waits in C or Rust is written as a task, `wait flow gate.pass(ms)` or
@@ -235,7 +239,9 @@ exojac build app/Cargo.toml -o app                  # a Rust program, through ex
 # expect: E1053, E1195
 import from c {
     def abs(x: i32) -> i32;
-    def qsort(base: ptr[i32], n: int, size: int, cmp: Callable[[ptr[i32], ptr[i32]], i32]) -> None;
+    def qsort(
+        base: ptr[i32], n: int, size: int, cmp: Callable[[ptr[i32], ptr[i32]], i32]
+    ) -> None;
 }
 
 def magnitude(x: i32) -> i32 {
@@ -245,9 +251,14 @@ def magnitude(x: i32) -> i32 {
 with entry {
     n = 5;
     print(magnitude(n));
-    qsort(
-        ptr[i32](), 0, 4, lambda (a: ptr[i32], b: ptr[i32]) -> i32 { return a[0] - b[0] + i32(n); }
-    );
+    unsafe {
+        qsort(
+            ptr[i32](),
+            0,
+            4,
+            lambda (a: ptr[i32], b: ptr[i32]) -> i32 { return a[0] - b[0] + i32(n); },
+        );
+    }
 }
 ```
 
@@ -265,6 +276,7 @@ with entry {
 | E1308 | A task of a foreign call is given what another thread could change, or a Rust value that is not `Send` | Give it numbers, a `str`, `bytes` or a `ptr`; or call it with no `flow`, inside a Jac function |
 | E1637 | An `own` binding takes a Rust value whose drop runs code from a managed local or field | Bind it `own` where it is made (`s: own HashSet[u32] = HashSet[u32].new();`), or keep the binding managed |
 | E5134, E5135, E5140 | The headers, a C source, or a crate fail to compile | Read Clang's or rustc's errors printed above |
+| E1351 | A pointer indexed or stepped, or an `unsafe def` called, where nothing says so | `unsafe { p[0] }`, once you know that `p` points at what is read; `unsafe def` where only the caller can know |
 | E5149, W5021 | A library name that is no file, or absent on the target | `exojac docs C library` (naming the library) |
 | Crash or garbage at run time | A declaration that disagrees with C, or a bad pointer | Recheck the prototype; nothing checks it for you |
 

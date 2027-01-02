@@ -189,6 +189,7 @@ def lend {
 | E1301 | An owner read after it was moved (`b = a` moves a fresh value) | Lend `&a` instead, or read `a` before the move |
 | E1302 | Two live mutable borrows | Use one, then make the next |
 | E1306 | A borrow of a local returned | Return `own T` |
+| E1303, E1322 | A write, by a statement or by a call, that may change what a live borrow reads through | Use the borrow first, or, where only another object is written, say so before the borrow: `assert a.rows is not b.rows;` |
 | E1328 | `&x` lent to a `&mut` parameter | `&mut x` |
 | E1307 | A region's value stored outside it or returned | `own (expr)` or `managed(expr)` |
 | E1401 | A heap parameter with no state (contract) | `&T`, `&mut T`, `own T` or `imm T` |

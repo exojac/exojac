@@ -672,11 +672,19 @@ analysis.
 Select the runtime distributed with the compiler, or rebuild both sides from a
 matching checkout.
 
-The compiler's ordered entry table in `jac/base/model.jac` names each operation
+The compiler's ordered entry table in `jac/base/ids.jac` names each operation
 and its Jac signature. The runtime supplies the implementations. In `rt/core.jac`,
 `RT_ABI_VERSION` identifies conventions that a signature cannot express. Change
 the revision on both sides whenever one of these conventions changes incompatibly.
+The build of exojac then links its first stage with the runtime its builder carries.
 
+- A descriptor of a container, a tuple, an iterator or a function ends with words
+  that say which of its places may be `None`, one bit a place and 32 places a word.
+  Where generated code hands the runtime the type of one place, bit 62 of the
+  descriptor's address says the same.
+- The descriptor of a list, and of a dict, says how its items, or its values, are
+  stored: 0 where each is a word, and otherwise the kind and the width of a packed
+  one, such as an `i32` in 4 bytes. A dict's word is the one after its value's type.
 - A managed reference points to the payload. The preceding two 64-bit words are
   the reference-count state at offset −16 and the header at offset −8. The
   generated retain and release paths share flags with the collector. Pinned
